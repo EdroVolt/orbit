@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "name": "Orbit • Personal work hub",
+  "short_name": "Orbit",
+  "theme_color": "#161333",
+  "background_color": "#161333",
+  "icons": [
+    {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/icon-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}

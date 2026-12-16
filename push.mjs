@@ -1,0 +1,127 @@
+import * as webpush from "web-push";
+import { createHash, ECDH } from "node:crypto";
+
+function subscription(body) {
+  if (typeof body?.endpoint !== "string" || body.endpoint.length > 4096)
+    throw Error();
+  const u = new URL(body.endpoint);
+  const trusted =
+    /^(?:fcm\.googleapis\.com|(?:[a-z0-9-]+\.)*push\.(?:apple\.com|services\.mozilla\.com)|(?:[a-z0-9-]+\.)*notify\.windows\.com)$/;
+  if (
+    u.protocol !== "https:" ||
+    u.port ||
+    u.username ||
+    u.password ||
+    !trusted.test(u.hostname)
+  )
+    throw Error();
+  const { auth, p256dh } = body.keys;
+  if (!/^[\w-]{22}$/.test(auth) || !/^[\w-]{87}$/.test(p256dh)) throw Error();
+  ECDH.convertKey(Buffer.from(p256dh, "base64url"), "prime256v1");
+  return { endpoint: u.href, keys: { auth, p256dh } };
+}
+
+export function setupPush(
+  app,
+  db,
+  send = webpush.sendNotification.bind(webpush),
+) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS vapid (id INTEGER PRIMARY KEY, keys TEXT);
+    CREATE TABLE IF NOT EXISTS devices (endpoint TEXT PRIMARY KEY, sub TEXT);
+    CREATE TABLE IF NOT EXISTS reminders (endpoint TEXT, tag TEXT, PRIMARY KEY(endpoint,tag));
+  `);
+  db.prepare("INSERT OR IGNORE INTO vapid VALUES(1,?)").run(
+    JSON.stringify(webpush.generateVAPIDKeys()),
+  );
+  const keys = JSON.parse(
+    db.prepare("SELECT keys FROM vapid WHERE id=1").get().keys,
+  );
+  const remove = (endpoint) => {
+    db.prepare("DELETE FROM devices WHERE endpoint=?").run(endpoint);
+    db.prepare("DELETE FROM reminders WHERE endpoint=?").run(endpoint);
+  };
+  app.get("/push", (_, res) => res.json({ key: keys.publicKey }));
+  app.post("/push", (req, res) => {
+    let sub;
+    try {
+      sub = subscription(req.body);
+    } catch {
+      return res
+        .status(400)
+        .json({ error: "Unsupported push service or invalid keys" });
+    }
+    db.prepare("INSERT OR REPLACE INTO devices VALUES(?,?)").run(
+      sub.endpoint,
+      JSON.stringify(sub),
+    );
+    res.json({ ok: true });
+  });
+  app.delete("/push", (req, res) => {
+    if (typeof req.body?.endpoint === "string") remove(req.body.endpoint);
+    res.json({ ok: true });
+  });
+  let busy = false;
+  async function tick() {
+    if (busy) return;
+    busy = true;
+    try {
+      const now = Date.now();
+      const devices = db.prepare("SELECT sub FROM devices").all();
+      if (!devices.length) return;
+      const tasks = db
+        .prepare(
+          "SELECT id,data FROM items WHERE json_extract(data,'$.kind')='task'",
+        )
+        .all();
+      for (const row of devices) {
+        const sub = JSON.parse(row.sub);
+        for (const { id, data } of tasks) {
+          const { due, done } = JSON.parse(data);
+          const elapsed = now - Date.parse(due);
+          if (done || !(elapsed >= 0 && elapsed < 3600000)) continue;
+          const tag = createHash("sha256")
+            .update(JSON.stringify([id, due]))
+            .digest("hex");
+          if (
+            db
+              .prepare("SELECT 1 FROM reminders WHERE endpoint=? AND tag=?")
+              .get(sub.endpoint, tag)
+          )
+            continue;
+          try {
+            await send(sub, tag, {
+              TTL: 900,
+              timeout: 10000,
+              vapidDetails: {
+                ...keys,
+                subject:
+                  process.env.VAPID_SUBJECT || "mailto:orbit@example.com",
+              },
+            });
+            db.prepare("INSERT OR IGNORE INTO reminders VALUES(?,?)").run(
+              sub.endpoint,
+              tag,
+            );
+          } catch (error) {
+            if ([404, 410].includes(error.statusCode)) remove(sub.endpoint);
+            else
+              console.warn(
+                "Push delivery failed",
+                error.statusCode || "network",
+              );
+            break;
+          }
+        }
+      }
+    } finally {
+      busy = false;
+    }
+  }
+  const timer = setInterval(
+    () => tick().catch(() => console.warn("Reminder scan failed")),
+    30000,
+  );
+  timer.unref();
+  return { tick, stop: () => clearInterval(timer) };
+}

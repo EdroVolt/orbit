@@ -1,0 +1,18 @@
+# Orbit
+
+[Open Orbit](http://127.0.0.1:4321/) · [Private backlog](https://trello.com/b/VOOtvr3u/orbit-personal-work-hub) · [Plan](PLAN.md)
+
+Orbit runs locally on Node 24. After reboot double-click **Start Orbit.cmd** and open the link above. Keep the terminal running. The initial background instance can be stopped by checking the process listening on 127.0.0.1 port 4321 in Resource Monitor and ending only that Orbit node process. A second instance on the same port produces EADDRINUSE.
+
+## First week
+
+1. Select Orbit in Projects and review the decisions. Add another project and use its Add controls for tasks, decisions and updates. Up next ranks open tasks by reminder time. Inbox messages can be converted to tasks. Review and redact the title and notes before saving a conversion because assistants can read tasks.
+2. Restart your assistant session and ask it to use orbit_list to find the project. At each milestone, ask it to use orbit_record for a decision, rationale or next task. See [assistant setup](MCP.md). The global registrations reference this directory. Update them if you move it. Remove via codex mcp remove orbit, agy mcp remove orbit and claude mcp remove --scope user orbit.
+3. Follow [provider setup](PROVIDERS.md). Connections shows sync results. Delete local items you no longer need. Imported identifiers remain hashed to avoid re-import. There is no two-way sync.
+4. Follow [phone setup](PUSH.md) for private network access. Use a real contact for VAPID_SUBJECT. The server must be awake for sync and push.
+
+## Maintenance
+
+Run npm ci, npm test, npm run build and npm start from this directory. After editing the client rebuild and refresh. After server or .env changes restart the process. Tests use fake providers and a temporary database. The local API trusts other processes on the same computer. Only deploy on a trusted single-user host. Keep data/orbit.db and .env private. They contain plaintext personal data and secrets. Stop the process and copy data and .env to encrypted storage before upgrades. Restore with the process stopped. Never commit backups. The UI needs a connection to the server. Offline launches show a retry page.
+
+The button component is adapted from the [shadcn registry](https://ui.shadcn.com/r/styles/new-york-v4/button.json). See [license](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md).

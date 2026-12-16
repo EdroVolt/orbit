@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import express from "express";
+import { once } from "node:events";
+import { setupAuth } from "./auth.mjs";
+import { createHash } from "node:crypto";
+test("Local consent is bound to the browser, uses PKCE and expires after one use", async (t) => {
+  const app = express(),
+    api = express.Router();
+  app.use("/api", api);
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const port = server.address().port,
+    base = "http://127.0.0.1:" + port;
+  const env = {
+    GOOGLE_CLIENT_ID: "test",
+    GOOGLE_CLIENT_SECRET: "fake",
+    MS_CLIENT_ID: "test",
+  };
+  let saved, challenge;
+  setupAuth(
+    app,
+    api,
+    port,
+    "./test-data",
+    async () => {},
+    env,
+    () => ({ getPassword: () => null, setPassword: (x) => (saved = x) }),
+  );
+  const http = global.fetch;
+  t.mock.method(global, "fetch", async (url, { body }) => {
+    assert.equal(url, "https://oauth2.googleapis.com/token");
+    assert.equal(
+      createHash("sha256")
+        .update(body.get("code_verifier"))
+        .digest("base64url"),
+      challenge,
+    );
+    return Response.json({ refresh_token: "test-value" });
+  });
+  async function start(id) {
+    const r = await http(base + "/api/connect/" + id, { method: "POST" });
+    const params = new URL((await r.json()).url).searchParams;
+    challenge = params.get("code_challenge");
+    const cookie = r.headers.get("set-cookie").split(";")[0];
+    return (code = true, send = true) =>
+      http(
+        params.get("redirect_uri") +
+          "?state=" +
+          params.get("state") +
+          (code ? "&code=demo" : ""),
+        { headers: { cookie: send ? cookie : "" }, redirect: "manual" },
+      );
+  }
+  const cancel = await start("microsoft");
+  assert.equal((await cancel(false)).headers.get("location"), "/#cancelled");
+  const stale = await start("google");
+  const real = Date.now;
+  const clock = t.mock.method(Date, "now", () => real() + 660000);
+  assert.equal((await stale()).status, 403);
+  clock.mock.restore();
+  const finish = await start("google");
+  assert.equal((await finish(true, false)).status, 403);
+  assert.equal((await finish()).headers.get("location"), "/#connected");
+  assert.equal(saved, "test-value");
+  assert.equal((await finish()).status, 403);
+});

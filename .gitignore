@@ -1,0 +1,17 @@
+node_modules/
+dist/
+data/
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite*
+*.pem
+*.key
+*.pfx
+client_secret*.json
+google-client.json
+credentials.json
+token.json
+*.log

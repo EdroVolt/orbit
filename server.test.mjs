@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { mkdtempSync } from "node:fs";
+test("CRUD, project links, origin protection and restart", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-db-"));
+  let child;
+  async function start() {
+    child = spawn(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        "process.stdin.resume();process.stdin.on('end',()=>process.exit());await import('./server.mjs')",
+      ],
+      {
+        env: {
+          PORT: "19365",
+          ORBIT_ORIGIN: "https://orbit.test",
+          ORBIT_TAILSCALE_USER: "owner@example.com",
+          ORBIT_DATA: dir,
+          SystemRoot: process.env.SystemRoot || "",
+        },
+      },
+    );
+    await Promise.race([
+      once(child.stdout, "data"),
+      once(child, "exit").then(() => {
+        throw Error("Server exited");
+      }),
+    ]);
+  }
+  async function stop() {
+    if (child?.exitCode === null) {
+      child.stdin.end();
+      await once(child, "exit");
+    }
+  }
+  const request = (
+    method,
+    path = "",
+    body = {},
+    origin = "http://127.0.0.1:19365",
+  ) =>
+    fetch("http://127.0.0.1:19365/api/items" + path, {
+      method,
+      headers: { origin, "Content-Type": "application/json" },
+      body: method === "GET" ? undefined : JSON.stringify(body),
+    });
+  try {
+    await start();
+    const { get }=await import("node:http")
+    const checkOwner=login=>new Promise((resolve,reject)=>{
+      get("http://127.0.0.1:19365/api/status",{headers:{Host:"orbit.test",...(login?{"Tailscale-User-Login":login}:{})}},res=>{
+        res.resume()
+        resolve(res.statusCode)
+      }).on("error",reject)
+    })
+    assert.equal(await checkOwner(),403)
+    assert.equal(await checkOwner("someone@example.com"),403)
+    assert.equal(await checkOwner("owner@example.com"),200)
+    assert.equal(
+      (await request("GET", "", {}, "https://untrusted.example")).status,
+      403,
+    );
+    assert.equal(
+      (await request("POST", "", { kind: "task", title: " " })).status,
+      400,
+    );
+    const project = await (
+      await request("POST", "", { kind: "project", title: "Build" })
+    ).json();
+    const task = await (
+      await request("POST", "", {
+        kind: "task",
+        title: "Test",
+        project: project.id,
+      })
+    ).json();
+    assert.equal((await request("DELETE", "/" + project.id)).status, 409);
+    await request("PATCH", "/" + task.id, { done: true });
+    await stop();
+    await start();
+    assert.equal(
+      (await (await request("GET")).json()).find((i) => i.id === task.id).done,
+      true,
+    );
+    for (const item of [task, project])
+      assert.equal((await request("DELETE", "/" + item.id)).status, 200);
+  } finally {
+    await stop();
+  }
+});
