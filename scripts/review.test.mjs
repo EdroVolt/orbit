@@ -32,6 +32,10 @@ test("review uses literal tracked source paths and never lints blocked files", (
   write("absent.js", "deletedError();");
   git("add", "absent.js");
   rmSync(join(cwd, "absent.js"));
+  write("replaced.js", "original();");
+  git("add", "replaced.js");
+  rmSync(join(cwd, "replaced.js"));
+  mkdirSync(join(cwd, "replaced.js"));
   write("conflict.cjs", "conflictError();");
   const oid = git("hash-object", "-w", "conflict.cjs").toString().trim();
   execFileSync("git", ["update-index", "--index-info"], {
@@ -46,6 +50,7 @@ test("review uses literal tracked source paths and never lints blocked files", (
   assert.match(result.stderr, /trackedError/);
   assert.match(result.stderr, /Remove private/);
   assert.match(result.stderr, /absent\.js.*stage/i);
+  assert.match(result.stderr, /replaced\.js.*regular source path/);
   assert.doesNotMatch(result.stderr, /ENOENT/);
   assert.equal(result.stderr.match(/conflictError/g)?.length, 1);
   assert.doesNotMatch(result.stderr, /untrackedError|wrongMatch|privateError/);
