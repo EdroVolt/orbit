@@ -164,9 +164,10 @@ api.get("/status", (req, res) => res.json(status));
 api.post("/sync", async (req, res) => res.json(await refresh()));
 setupPush(api, db);
 app.use(express.static("dist"));
-app.use((err, req, res, next) =>
-  res.status(err.status || 500).send("Request failed"),
-);
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  res.status(err.status || 500).send("Request failed");
+});
 app.listen(port, "127.0.0.1", () => {
   console.log("Orbit http://127.0.0.1:" + port);
   refresh();

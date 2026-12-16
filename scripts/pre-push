@@ -1,0 +1,10 @@
+#!/bin/sh
+# Orbit local guard. Git supplies one line per proposed remote ref update.
+while read -r local_ref local_oid remote_ref remote_oid
+do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "Orbit: direct updates to main are blocked here. Push a task branch and open a PR." >&2
+    exit 1
+  fi
+done
+exit 0

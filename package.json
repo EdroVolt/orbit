@@ -7,7 +7,9 @@
     "test": "node --test",
     "start": "node --env-file-if-exists=.env server.mjs",
     "build": "vite build",
-    "check": "node --test && node scripts/check-build.mjs"
+    "review": "node scripts/review.mjs",
+    "verify": "node --test && node scripts/check-build.mjs",
+    "check": "npm run review && npm run verify"
   },
   "keywords": [],
   "author": "",
@@ -32,5 +34,12 @@
     "vite": "^8.4.4",
     "web-push": "^4.0.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@typescript-eslint/parser": "^8.76.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0"
   }
 }

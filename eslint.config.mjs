@@ -1,0 +1,31 @@
+import js from "@eslint/js";
+import tsParser from "@typescript-eslint/parser";
+import hooks from "eslint-plugin-react-hooks";
+import globals from "globals";
+
+export default [
+  { ignores: ["dist/**", "data/**", "coverage/**", "**/.*/**"] },
+  js.configs.recommended,
+  {
+    files: ["**/*.{js,mjs}"],
+    ignores: ["public/sw.js"],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ["public/sw.js"],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
+    files: ["**/*.{jsx,tsx}"],
+    languageOptions: {
+      globals: globals.browser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    plugins: { "react-hooks": hooks },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "error",
+    },
+  },
+  { files: ["**/*.tsx"], languageOptions: { parser: tsParser } },
+];

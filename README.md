@@ -2,7 +2,21 @@
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) for the shared workflow. Use Node 24 and run `npm ci` in a fresh checkout. Run `npm run check` for the tests and an in-memory client build. It leaves the running app’s `dist/` alone. Use `npm run build` when you intend to replace the served client.
+Read [AGENTS.md](AGENTS.md) for the shared workflow. Use one branch per task and open a pull request to `main`. Use Node 24 and run `npm ci` in a fresh checkout.
+
+- `npm run review` checks JavaScript, JSX, TSX, React hooks and tracked paths. Path checks catch accidental inclusion of common private files. Review the diff for embedded secrets yourself.
+- `npm run verify` runs the tests and an in-memory client build. It leaves the running app’s `dist/` alone.
+- `npm run check` runs both steps. [Orbit checks](.github/workflows/verify.yml) runs them on pull requests targeting main and after changes land on main. Findings appear in the Actions summary and file annotations. This is automated static analysis. Human approval and deployment remain separate.
+
+Use `npm run build` when you intend to replace the served client.
+
+### Review and branch safeguards
+
+Codex reviews eligible team PRs on each push using [review guidelines](AGENTS.md#review-guidelines). Check the actual PR for feedback. A green Actions job alone cannot confirm an AI review.
+
+The optional [pre-push hook](scripts/pre-push) rejects pushes targeting main, including deletions and pushes from differently named branches. Copy it to the active Git hooks directory as `pre-push` and make it executable on Unix. Preserve any existing hook by integrating the check. Local hooks do not protect web merges, API writes or other clones.
+
+For server enforcement, configure GitHub to require pull requests, resolved conversations and the current **Review, test and build** check on main. Include administrators, block force pushes and deletion, and leave mandatory peer approvals off for a solo maintainer. Verify the repository plan supports enforcement before relying on these rules.
 
 ## Local instance
 

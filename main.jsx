@@ -1,4 +1,4 @@
-import React, { useState as state, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Sun,
@@ -147,38 +147,38 @@ function route() {
   );
 }
 function App() {
-  const [items, set] = state([]),
-    [page, P] = state(route),
-    [q, Q] = state(""),
-    [draft, D] = state(null),
-    [dark, T] = state(
+  const [items, set] = useState([]),
+    [page, P] = useState(route),
+    [q, Q] = useState(""),
+    [draft, D] = useState(null),
+    [dark, T] = useState(
       localStorage.theme
         ? localStorage.theme === "dark"
         : matchMedia("(prefers-color-scheme:dark)").matches,
     ),
-    [err, E] = state(""),
-    [status, S] = state({}),
-    [accounts, A] = state({}),
-    [sessions, setSessions] = state([]),
-    [mailView, setMailView] = state("Inbox"),
-    [mobile, M] = state(false),
-    [push, B] = state(false),
-    [testTime, setTestTime] = state(""),
-    [busy, W] = state(false);
-  const load = async () => {
+    [err, E] = useState(""),
+    [status, S] = useState({}),
+    [accounts, A] = useState({}),
+    [sessions, setSessions] = useState([]),
+    [mailView, setMailView] = useState("Inbox"),
+    [mobile, M] = useState(false),
+    [push, B] = useState(false),
+    [testTime, setTestTime] = useState(""),
+    [busy, W] = useState(false);
+  const load = useCallback(async () => {
     set(await api("items"));
     S(await api("status"));
     A(await api("accounts"));
     setSessions(await api("activity"));
-  };
-  async function run(fn) {
+  }, []);
+  const run = useCallback(async (fn) => {
     try {
       E("");
       await fn();
     } catch (e) {
       E(e.message);
     }
-  }
+  }, []);
   useEffect(() => {
     const navigate = () => {
       P(route());
@@ -212,7 +212,7 @@ function App() {
       window.removeEventListener("popstate", navigate);
       window.removeEventListener("keydown", shortcut);
     };
-  }, []);
+  }, [load, run]);
   const of = (k) => items.filter((i) => i.kind === k),
     projects = of("project"),
     current = projects.find((i) => i.id === page),
