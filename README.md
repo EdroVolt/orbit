@@ -2,7 +2,13 @@
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) for the shared workflow. Use Node 24 and run `npm ci` in a fresh checkout. Run `npm run check` for the tests and an in-memory client build. It leaves the running app’s `dist/` alone. Use `npm run build` when you intend to replace the served client.
+Read [AGENTS.md](AGENTS.md) for the shared workflow. Use one branch per task and open a pull request to `main`. Use Node 24 and run `npm ci` in a fresh checkout.
+
+- `npm run review` checks JavaScript, JSX, TSX, React hooks and tracked paths. Path checks catch accidental inclusion of common private files. Review the diff for embedded secrets yourself.
+- `npm run verify` runs the tests and an in-memory client build. It leaves the running app’s `dist/` alone.
+- `npm run check` runs both steps. [Orbit checks](.github/workflows/verify.yml) runs them on pull requests targeting main and after changes land on main. Findings appear in the Actions summary and file annotations. This is automated static analysis. Human approval and deployment remain separate.
+
+Use `npm run build` when you intend to replace the served client.
 
 ## Local instance
 
