@@ -219,7 +219,7 @@ async function ask(prompt, conversation) {
     ];
     if (conversation) args.push("--conversation", conversation);
     // Keep the event loop available to close idle sockets during a long review.
-    const { stdout: raw } = await promisify(execFile)(
+    const pending = promisify(execFile)(
       join(process.env.LOCALAPPDATA, "agy", "bin", "agy.exe"),
       [...args, "-p", prompt],
       {
@@ -229,6 +229,8 @@ async function ask(prompt, conversation) {
         windowsHide: true,
       },
     );
+    pending.child.stdin?.end();
+    const { stdout: raw } = await pending;
     const result = JSON.parse(raw);
     const text = validateTurn(result, conversation);
     console.log(text);
@@ -285,7 +287,7 @@ async function run([mode, number, challenge]) {
   requireThat(
     ["review", "debate", "publish", "receipt"].includes(mode) &&
       /^[1-9]\d*$/.test(number),
-    "Usage: evidence.mjs review|debate|publish PR_NUMBER [screened-sha or challenge]",
+    "Usage: evidence.mjs review|debate|receipt|publish PR_NUMBER [screened-sha or challenge]",
   );
   const gh = await github();
   const read = async () => {
@@ -365,12 +367,12 @@ async function run([mode, number, challenge]) {
     }
     assertCurrent(state, await read());
     save(outcome);
-    console.log(pr.html_url, sha, "neon-" + outcome.receipt);
+    console.log([pr.html_url, sha, "neon-" + outcome.receipt].join("\n"));
     return;
   }
   requireThat(state.receipt, "Complete the Neon debate first.");
   if (mode === "receipt")
-    return console.log(pr.html_url, sha, "neon-" + state.receipt);
+    return console.log([pr.html_url, sha, "neon-" + state.receipt].join("\n"));
   const lists = await trello("lists/open?fields=name");
   const list = lists.find((l) => l.name === "Verification");
   const cards = await trello(
