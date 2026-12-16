@@ -8,6 +8,7 @@ export default [
   js.configs.recommended,
   {
     files: ["**/*.{js,mjs}"],
+    ignores: ["public/sw.js"],
     languageOptions: { globals: globals.node },
   },
   {
