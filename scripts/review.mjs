@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, lstatSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { ESLint } from "eslint";
 import { annotation, restrictedPath } from "./review-rules.mjs";
@@ -8,8 +8,28 @@ const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
   .split("\0")
   .filter(Boolean);
 const blocked = tracked.filter(restrictedPath);
-const eslint = new ESLint({ ignorePatterns: blocked });
-const results = await eslint.lintFiles(["."]);
+const eslint = new ESLint();
+const results = [];
+for (const filePath of tracked) {
+  if (restrictedPath(filePath) || !/\.(?:[cm]?js|jsx|tsx?)$/.test(filePath))
+    continue;
+  if (await eslint.isPathIgnored(filePath)) continue;
+  // Never follow a symlink, including a directory replaced in the worktree.
+  const parts = filePath.split("/");
+  let prefix = "";
+  for (const part of parts) {
+    prefix = prefix ? prefix + "/" + part : part;
+    const stat = lstatSync(prefix);
+    if (prefix === filePath ? !stat.isFile() : !stat.isDirectory())
+      throw new Error(
+        "Expected a regular source path: " + JSON.stringify(prefix),
+      );
+  }
+  // Git names are literal, not ESLint glob or ignore patterns.
+  results.push(
+    ...(await eslint.lintText(readFileSync(filePath, "utf8"), { filePath })),
+  );
+}
 const findings = blocked.map((file) => ({
   file,
   line: 1,

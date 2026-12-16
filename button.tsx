@@ -1,8 +1,8 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { clsx } from "clsx";
+import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-const cn = (...values: any[]) => twMerge(clsx(values));
+const cn = (...values: ClassValue[]) => twMerge(clsx(values));
 import { Slot } from "radix-ui";
 
 const buttonVariants = cva(

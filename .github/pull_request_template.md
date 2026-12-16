@@ -1,12 +1,14 @@
 ## Outcome
 
-What changed for the user? Link the related task when available.
+Describe the outcome and include the Trello task ID. Keep private details on Trello.
 
 ## Verification
 
 - [ ] Ran `npm run check` on the proposed commit.
 - [ ] Checked the affected workflow, including failure cases.
 - [ ] Reviewed the diff for private data and unrelated edits.
+
+Before merging, record Neon review and debate for the latest head on Trello.
 
 Include relevant results and any untested behavior. Use synthetic data for screenshots.
 
