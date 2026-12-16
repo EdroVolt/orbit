@@ -1,6 +1,7 @@
 // Run only the separately installed, trusted copy. Never run PR code with app credentials.
 import { createHash, createSign, randomUUID } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { tmpdir } from "node:os";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -155,6 +156,7 @@ async function request(
     redirect: "error",
     signal: AbortSignal.timeout(30000),
     headers: {
+      Connection: "close",
       Authorization: authorization,
       "User-Agent": "Orbit-maintainer-checks",
       Accept: "application/json",
@@ -203,7 +205,7 @@ async function trello(path) {
   return request("https://api.trello.com/1/boards/VOOtvr3u/" + path, auth);
 }
 
-function ask(prompt, conversation) {
+async function ask(prompt, conversation) {
   const cwd = mkdtempSync(join(tmpdir(), "orbit-neon-"));
   try {
     const args = [
@@ -216,14 +218,15 @@ function ask(prompt, conversation) {
       "json",
     ];
     if (conversation) args.push("--conversation", conversation);
-    const raw = execFileSync(
+    // Keep the event loop available to close idle sockets during a long review.
+    const { stdout: raw } = await promisify(execFile)(
       join(process.env.LOCALAPPDATA, "agy", "bin", "agy.exe"),
       [...args, "-p", prompt],
       {
         cwd,
         encoding: "utf8",
         timeout: 480000,
-        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true,
       },
     );
     const result = JSON.parse(raw);
@@ -316,7 +319,7 @@ async function run([mode, number, challenge]) {
     assertCurrent(state, await read());
     let transcript = digest(sha, diff);
     for (let i = 0; i < diff.length; i += 16000) {
-      const turn = ask(
+      const turn = await ask(
         instructions +
           "Independently review this diff segment (" +
           (i + 1) +
@@ -344,7 +347,7 @@ async function run([mode, number, challenge]) {
     diffText(files, pr);
     assertCurrent(state, await read());
     const nonce = randomUUID();
-    const { text } = ask(
+    const { text } = await ask(
       instructions +
         "Debate my position against all reviewed segments. Output only one JSON object with these fields: nonce (exactly " +
         nonce +
@@ -386,6 +389,6 @@ async function run([mode, number, challenge]) {
 
 if (import.meta.main)
   run(process.argv.slice(2)).catch((error) => {
-    console.error(error.message);
+    console.error(error.message, error.cause?.code || "");
     process.exitCode = 1;
   });
