@@ -19,7 +19,7 @@ Codex reviews eligible team PRs on each push using [review guidelines](AGENTS.md
 
 The optional [pre-push hook](scripts/pre-push) rejects pushes targeting main, including deletions and pushes from differently named branches. Copy it to the active Git hooks directory as `pre-push` and make it executable on Unix. Preserve any existing hook by integrating the check. Local hooks do not protect web merges, API writes or other clones.
 
-For server enforcement, configure GitHub to require pull requests, resolved conversations and the current **Review, test and build** check on main. Include administrators, block force pushes and deletion, and leave mandatory peer approvals off for a solo maintainer. Verify the repository plan supports enforcement before relying on these rules.
+On main require pull requests, resolved conversations and an up-to-date branch. Require **Review, test and build** from GitHub Actions and both **Orbit / Trello tracking** and **Orbit / Neon review and debate** from Orbit checks EdroVolt. Include administrators, block force pushes and deletion, and leave mandatory peer approvals off for a solo maintainer.
 
 ## Local instance
 

@@ -1,4 +1,5 @@
 import test from "node:test";
+import { allowAttempt, decide, recordChecks } from "./evidence.mjs";
 import assert from "node:assert/strict";
 import {
   approved,
@@ -10,6 +11,20 @@ import {
 } from "./evidence.mjs";
 
 const sha = "a".repeat(40);
+test("a hold discards all evidence, prevents retries and publishes only terminal failures", async () => {
+  const held = decide({ transcript: "draft" }, "challenge", "VERDICT: HOLD");
+  assert.deepEqual(held, { held: true });
+  for (const mode of ["review", "debate", "publish"])
+    assert.throws(() => allowAttempt(held, mode));
+  const sent = [];
+  await recordChecks(async (path, body) => sent.push(body), pr, false);
+  assert.equal(sent.length, 2);
+  for (const body of sent) {
+    assert.equal(body.status, "completed");
+    assert.equal(body.conclusion, "failure");
+    assert.equal(body.head_sha, sha);
+  }
+});
 const base = "b".repeat(40);
 const pr = {
   state: "open",
@@ -23,6 +38,16 @@ test("evidence belongs to one open PR, model, head and base", () => {
   assert.equal(checkHead(pr, base), sha);
   assert.throws(() => checkHead({ ...pr, state: "closed" }, base));
   assert.throws(() => checkHead(pr, sha));
+  assert.throws(() =>
+    checkHead({ ...pr, base: { ...pr.base, ref: "dev" } }, base),
+  );
+  assert.throws(() =>
+    checkHead(
+      { ...pr, base: { ...pr.base, repo: { full_name: "other/app" } } },
+      base,
+    ),
+  );
+  assert.throws(() => checkHead({ ...pr, head: { sha: "wrong" } }, base));
   const state = { sha, base, number: 42, model: "gemini-4-neon-high" };
   assertCurrent(state, pr);
   for (const change of [
@@ -44,6 +69,7 @@ test("reject missing or partial patches", () => {
     },
   ];
   assert.match(diffText(files, { changed_files: 1 }), /README/);
+  assert.ok(diffText(files, { changed_files: 1 }).includes(files[0].patch));
   assert.throws(() => diffText(files, { changed_files: 2 }));
   assert.throws(() =>
     diffText([{ ...files[0], changes: 3 }], { changed_files: 1 }),
@@ -59,7 +85,33 @@ test("require a substantive same-conversation debate and affirmative final verdi
     response:
       "COUNTERARGUMENT: a stale head has no evidence. RESOLUTION: the verifier matches all 40 SHA characters.\nVERDICT: APPROVE",
   };
-  assert.equal(approved(validateTurn(result, id)), true);
+  const files = [
+    { filename: "review.mjs", patch: "+const tracked = getTracked();" },
+  ];
+  const verdict = {
+    nonce: id,
+    sha,
+    file: "review.mjs",
+    evidence: "const tracked = getTracked()",
+    counterargument: "A risk ".repeat(15),
+    resolution: "Resolved ".repeat(12),
+    blockers: [],
+    verdict: "APPROVE",
+  };
+  const valid = (changes) =>
+    approved(JSON.stringify({ ...verdict, ...changes }), id, sha, files);
+  assert.equal(valid({}), true);
+  for (const change of [
+    { nonce: "wrong" },
+    { sha: base },
+    { file: "other" },
+    { evidence: "absent evidence" },
+    { blockers: ["issue"] },
+    { verdict: "HOLD" },
+    { resolution: "short" },
+  ])
+    assert.equal(valid(change), false);
+  assert.equal(approved(validateTurn(result, id), id, sha, files), false);
   assert.throws(() => validateTurn(result, "different"));
   for (const change of [
     { denied_actions: [{}] },
