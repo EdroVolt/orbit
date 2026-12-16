@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orbit Neon Review"
+  short_description: "Review and debate Orbit changes before merging"
+  default_prompt: "Use $orbit-neon-review to review this Orbit pull request with Neon."

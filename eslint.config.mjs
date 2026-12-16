@@ -1,13 +1,14 @@
 import js from "@eslint/js";
-import tsParser from "@typescript-eslint/parser";
+import { defineConfig } from "eslint/config";
+import tsPlugin from "@typescript-eslint/eslint-plugin";
 import hooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
-export default [
+export default defineConfig([
   { ignores: ["dist/**", "data/**", "coverage/**", "**/.*/**"] },
   js.configs.recommended,
   {
-    files: ["**/*.{js,mjs}"],
+    files: ["**/*.{js,mjs,cjs}"],
     ignores: ["public/sw.js"],
     languageOptions: { globals: globals.node },
   },
@@ -27,5 +28,8 @@ export default [
       "react-hooks/exhaustive-deps": "error",
     },
   },
-  { files: ["**/*.tsx"], languageOptions: { parser: tsParser } },
-];
+  {
+    files: ["**/*.{ts,tsx}"],
+    extends: [tsPlugin.configs["flat/recommended"]],
+  },
+]);

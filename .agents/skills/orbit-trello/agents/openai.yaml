@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orbit Trello"
+  short_description: "Track Orbit work from intake through verification"
+  default_prompt: "Use $orbit-trello to track this Orbit task on Trello."

@@ -1,20 +1,33 @@
-import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { tracked, sourceProblem } from "./tracked.mjs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { ESLint } from "eslint";
 import { annotation, restrictedPath } from "./review-rules.mjs";
 
-const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
-  .split("\0")
-  .filter(Boolean);
-const blocked = tracked.filter(restrictedPath);
-const eslint = new ESLint({ ignorePatterns: blocked });
-const results = await eslint.lintFiles(["."]);
-const findings = blocked.map((file) => ({
-  file,
-  line: 1,
-  message: "Remove private or generated files from the Git index.",
-}));
+const findings = [];
+const eslint = new ESLint();
+const results = [];
+for (const filePath of tracked) {
+  if (restrictedPath(filePath)) {
+    findings.push({
+      file: filePath,
+      line: 1,
+      message: "Remove private or generated files from the Git index.",
+    });
+    continue;
+  }
+  if (!/\.(?:[cm]?js|jsx|tsx?)$/.test(filePath)) continue;
+  if (await eslint.isPathIgnored(filePath)) continue;
+  const problem = sourceProblem(filePath);
+  if (problem) {
+    findings.push({ file: filePath, line: 1, message: problem });
+    continue;
+  }
+  // Git names are literal, not ESLint glob or ignore patterns.
+  results.push(
+    ...(await eslint.lintText(readFileSync(filePath, "utf8"), { filePath })),
+  );
+}
 for (const { filePath, messages } of results) {
   for (const { line, ruleId, message } of messages)
     findings.push({
