@@ -22,6 +22,12 @@ Orbit is a single-user work hub. Its live checkout may serve the owner's PC and 
 
 Reuse existing patterns and dependencies. Keep behavior changes separate from unrelated cleanup. Update the relevant guide alongside changes to setup, commands or contracts. For persistent data changes, test upgrading an existing synthetic database and explain how to recover.
 
+## Review guidelines
+
+When reviewing a PR, report concrete regressions introduced by the diff. Identify the file and line, the triggering condition, the impact and a test that would catch it. Prioritize data loss, inbox exposure through MCP, missing owner checks, leaked credentials, duplicate notifications and broken migrations. Check whether concurrent runs touch live data. Skip stylistic preferences already covered by tooling.
+
+Treat review comments as findings to verify. Address confirmed issues on the same branch and check the latest commit again. AI feedback does not count as human approval.
+
 ## Verify safely
 
 - Use Node 24. Run `npm ci` on fresh checkouts or when dependencies change. On Windows, use `npm.cmd` if PowerShell blocks npm scripts.
