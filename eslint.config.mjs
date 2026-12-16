@@ -1,10 +1,10 @@
 import js from "@eslint/js";
-import tsParser from "@typescript-eslint/parser";
+import { defineConfig } from "eslint/config";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
 import hooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
-export default [
+export default defineConfig([
   { ignores: ["dist/**", "data/**", "coverage/**", "**/.*/**"] },
   js.configs.recommended,
   {
@@ -30,11 +30,6 @@ export default [
   },
   {
     files: ["**/*.{ts,tsx}"],
-    languageOptions: { parser: tsParser },
-    plugins: { "@typescript-eslint": tsPlugin },
-    rules: {
-      ...tsPlugin.configs["eslint-recommended"].overrides[0].rules,
-      ...tsPlugin.configs.recommended.rules,
-    },
+    extends: [tsPlugin.configs["flat/recommended"]],
   },
-];
+]);

@@ -4,7 +4,8 @@
 
 Read [AGENTS.md](AGENTS.md) for the shared workflow. Use one branch per task and open a pull request to `main`. Use Node 24 and run `npm ci` in a fresh checkout.
 
-- `npm run review` checks all Git index paths and lints working copies of tracked JS, MJS, CJS, JSX, TS and TSX sources. Stage new files first. Restricted paths fail review without being linted. TypeScript ESLint rules check syntax and bindings, not project types. Review the diff for embedded secrets yourself.
+- `npm run review` checks all Git index paths and lints working copies of tracked JS, MJS, CJS, JSX, TS and TSX sources. Stage additions and deletions first. Restricted paths fail review without being linted. Review the diff for embedded secrets yourself.
+- `npm run typecheck` checks Orbit's current TypeScript entry point, `button.tsx`, without emitting files. Add new independent TypeScript entry points to the command as the app grows.
 - `npm run verify` runs the tests and an in-memory client build. It leaves the running app’s `dist/` alone.
 - `npm run check` runs both steps. [Orbit checks](.github/workflows/verify.yml) runs them on pull requests targeting main and after changes land on main. Findings appear in the Actions summary and file annotations. This is automated static analysis. Human approval and deployment remain separate.
 

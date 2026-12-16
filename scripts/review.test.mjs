@@ -29,10 +29,25 @@ test("review uses literal tracked source paths and never lints blocked files", (
   mkdirSync(join(cwd, "nested/data"), { recursive: true });
   write("nested/data/b[2].js", "privateError();");
   git("--literal-pathspecs", "add", "--", "a[1].js", "nested/data/b[2].js");
+  write("absent.js", "deletedError();");
+  git("add", "absent.js");
+  rmSync(join(cwd, "absent.js"));
+  write("conflict.cjs", "conflictError();");
+  const oid = git("hash-object", "-w", "conflict.cjs").toString().trim();
+  execFileSync("git", ["update-index", "--index-info"], {
+    cwd,
+    env,
+    input: [1, 2, 3]
+      .map((stage) => "100644 " + oid + " " + stage + "\tconflict.cjs\n")
+      .join(""),
+  });
   const result = review();
   assert.equal(result.status, 1);
   assert.match(result.stderr, /trackedError/);
   assert.match(result.stderr, /Remove private/);
+  assert.match(result.stderr, /absent\.js.*stage/i);
+  assert.doesNotMatch(result.stderr, /ENOENT/);
+  assert.equal(result.stderr.match(/conflictError/g)?.length, 1);
   assert.doesNotMatch(result.stderr, /untrackedError|wrongMatch|privateError/);
 });
 

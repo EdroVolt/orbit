@@ -8,7 +8,8 @@
     "start": "node --env-file-if-exists=.env server.mjs",
     "build": "vite build",
     "review": "node scripts/review.mjs",
-    "verify": "node --test && node scripts/check-build.mjs",
+    "typecheck": "tsc --noEmit --jsx react-jsx --module nodenext --skipLibCheck button.tsx",
+    "verify": "node --test && npm run typecheck && node scripts/check-build.mjs",
     "check": "npm run review && npm run verify"
   },
   "keywords": [],
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/react": "^19.3.4",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.76.0",
     "eslint": "^10.17.0",

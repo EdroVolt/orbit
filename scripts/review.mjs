@@ -4,37 +4,46 @@ import { relative } from "node:path";
 import { ESLint } from "eslint";
 import { annotation, restrictedPath } from "./review-rules.mjs";
 
-const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
+const tracked = execFileSync("git", ["ls-files", "--deduplicate", "-z"], {
+  encoding: "utf8",
+})
   .split("\0")
   .filter(Boolean);
-const blocked = tracked.filter(restrictedPath);
+const findings = [];
+function sourceProblem(filePath) {
+  // Check each parent before accessing children so a link cannot redirect reads.
+  let prefix = "";
+  for (const part of filePath.split("/")) {
+    prefix = prefix ? prefix + "/" + part : part;
+    const stat = lstatSync(prefix, { throwIfNoEntry: false });
+    if (!stat) return "Tracked file missing. Restore it or stage its deletion.";
+    if (prefix === filePath ? !stat.isFile() : !stat.isDirectory())
+      return "Expected a regular source path without symbolic links.";
+  }
+}
 const eslint = new ESLint();
 const results = [];
 for (const filePath of tracked) {
-  if (restrictedPath(filePath) || !/\.(?:[cm]?js|jsx|tsx?)$/.test(filePath))
+  if (restrictedPath(filePath)) {
+    findings.push({
+      file: filePath,
+      line: 1,
+      message: "Remove private or generated files from the Git index.",
+    });
     continue;
+  }
+  if (!/\.(?:[cm]?js|jsx|tsx?)$/.test(filePath)) continue;
   if (await eslint.isPathIgnored(filePath)) continue;
-  // Never follow a symlink, including a directory replaced in the worktree.
-  const parts = filePath.split("/");
-  let prefix = "";
-  for (const part of parts) {
-    prefix = prefix ? prefix + "/" + part : part;
-    const stat = lstatSync(prefix);
-    if (prefix === filePath ? !stat.isFile() : !stat.isDirectory())
-      throw new Error(
-        "Expected a regular source path: " + JSON.stringify(prefix),
-      );
+  const problem = sourceProblem(filePath);
+  if (problem) {
+    findings.push({ file: filePath, line: 1, message: problem });
+    continue;
   }
   // Git names are literal, not ESLint glob or ignore patterns.
   results.push(
     ...(await eslint.lintText(readFileSync(filePath, "utf8"), { filePath })),
   );
 }
-const findings = blocked.map((file) => ({
-  file,
-  line: 1,
-  message: "Remove private or generated files from the Git index.",
-}));
 for (const { filePath, messages } of results) {
   for (const { line, ruleId, message } of messages)
     findings.push({
