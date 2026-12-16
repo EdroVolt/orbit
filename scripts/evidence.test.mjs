@@ -82,6 +82,20 @@ test("only current open Verification cards with exact PR, head and receipt quali
   };
   const valid = (c) => matchesCard(c, "verify", pr, "receipt");
   assert.equal(valid(card), true);
+  assert.equal(
+    valid({
+      ...card,
+      desc: card.desc.replace(pr.html_url, "[PR](" + pr.html_url + ' "title")'),
+    }),
+    true,
+  );
+  assert.equal(
+    valid({
+      ...card,
+      desc: card.desc.replace(pr.html_url, "[PR](" + pr.html_url + "0)"),
+    }),
+    false,
+  );
   for (const change of [
     { idList: "todo" },
     { closed: true },

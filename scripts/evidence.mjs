@@ -54,12 +54,17 @@ export function approved(text) {
 }
 
 export function matchesCard(card, list, pr, receipt) {
+  // Trello turns pasted GitHub URLs into Markdown smart links.
   const tokens = card.desc.split(/\s+/);
+  const links = Array.from(
+    card.desc.matchAll(/\]\((https:\/\/github\.com\/[^\s)]+)/g),
+    (m) => m[1],
+  );
   return (
     !card.closed &&
     !card.dueComplete &&
     card.idList === list &&
-    tokens.includes(pr.html_url) &&
+    (tokens.includes(pr.html_url) || links.includes(pr.html_url)) &&
     tokens.includes(pr.head.sha) &&
     tokens.includes("neon-" + receipt)
   );
@@ -103,9 +108,11 @@ async function github() {
     encode({ alg: "RS256", typ: "JWT" }) +
     "." +
     encode({ iss: 6249145, iat: now - 60, exp: now + 480 });
+  const signingKey = key("app-a").getPassword() + key("app-b").getPassword();
   const signature = createSign("RSA-SHA256")
     .update(msg)
-    .sign(key("app-a").getPassword() + key("app-b").getPassword(), "base64url");
+    .sign(signingKey)
+    .toString("base64url");
   const { token } = await request(
     "https://api.github.com/app/installations/193652171/access_tokens",
     "Bearer " + msg + "." + signature,
