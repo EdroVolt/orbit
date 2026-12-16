@@ -12,7 +12,29 @@ import {
 
 const sha = "a".repeat(40);
 test("a hold discards all evidence, prevents retries and publishes only terminal failures", async () => {
-  const held = decide({ transcript: "draft" }, "challenge", "VERDICT: HOLD");
+  const files = [{ filename: "a.js", patch: "const answer = 42;" }];
+  const response = {
+    nonce: "challenge-id",
+    sha,
+    file: "a.js",
+    evidence: files[0].patch,
+    counterargument:
+      "The current patch does not handle partial API failures or ensure successful delivery in all circumstances.",
+    resolution:
+      "Require terminal check results and verify both results before permitting the branch merge.",
+    blockers: [],
+    verdict: "HOLD",
+  };
+  const submit = (verdict) =>
+    decide(
+      { sha, transcript: "draft" },
+      "challenge",
+      JSON.stringify({ ...response, verdict }),
+      response.nonce,
+      files,
+    );
+  assert.ok(submit("APPROVE").receipt);
+  const held = submit("HOLD");
   assert.deepEqual(held, { held: true });
   for (const mode of ["review", "debate", "publish"])
     assert.throws(() => allowAttempt(held, mode));
@@ -70,6 +92,15 @@ test("reject missing or partial patches", () => {
   ];
   assert.match(diffText(files, { changed_files: 1 }), /README/);
   assert.ok(diffText(files, { changed_files: 1 }).includes(files[0].patch));
+  for (const change of [
+    { filename: "data/session.js" },
+    { previous_filename: "local/.env" },
+    { patch: "+ghp_" + "x".repeat(25), changes: 1 },
+  ])
+    assert.throws(
+      () => diffText([{ ...files[0], ...change }], { changed_files: 1 }),
+      /Review stopped/,
+    );
   assert.throws(() => diffText(files, { changed_files: 2 }));
   assert.throws(() =>
     diffText([{ ...files[0], changes: 3 }], { changed_files: 1 }),
@@ -124,7 +155,7 @@ test("require a substantive same-conversation debate and affirmative final verdi
     result.response + " pending",
     result.response.replace("APPROVE", "HOLD"),
   ])
-    assert.equal(approved(text), false);
+    assert.equal(approved(text, id, sha, files), false);
 });
 
 test("only current open Verification cards with exact PR, head and receipt qualify", () => {

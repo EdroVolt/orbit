@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { Entry } from "@napi-rs/keyring";
+import { createRequire } from "node:module";
 
 const repo = "EdroVolt/orbit";
 const model = "gemini-4-neon-high";
@@ -12,7 +12,10 @@ export const checks = [
   "Orbit / Trello tracking",
   "Orbit / Neon review and debate",
 ];
-const key = (name) => new Entry("Orbit checks", name);
+function key(name) {
+  const { Entry } = createRequire(import.meta.url)("@napi-rs/keyring");
+  return new Entry("Orbit checks", name);
+}
 const digest = (...data) =>
   createHash("sha256").update(JSON.stringify(data)).digest("hex");
 function requireThat(ok, reason) {
@@ -75,7 +78,7 @@ export function allowAttempt(previous, mode) {
     "This commit is on hold. Fix the findings and push a new commit.",
   );
   requireThat(
-    !previous.receipt || mode === "publish",
+    !previous.receipt || mode === "publish" || mode === "receipt",
     "Already approved. Publish the saved receipt.",
   );
 }
@@ -115,6 +118,7 @@ export async function recordChecks(gh, pr, success) {
 }
 
 export function matchesCard(card, list, pr, receipt) {
+  if (!card.desc) return false;
   // Trello turns pasted GitHub URLs into Markdown smart links.
   const tokens = card.desc.split(/\s+/);
   const links = Array.from(
@@ -152,6 +156,8 @@ async function request(
     signal: AbortSignal.timeout(30000),
     headers: {
       Authorization: authorization,
+      "User-Agent": "Orbit-maintainer-checks",
+      Accept: "application/json",
       "Content-Type": "application/json",
     },
     method,
@@ -234,6 +240,22 @@ function ask(prompt, conversation) {
 }
 
 export function diffText(files, pr) {
+  // Defense in depth after the maintainer screens the pinned public diff.
+  for (const file of files) {
+    for (const path of [file.filename, file.previous_filename].filter(Boolean))
+      requireThat(
+        !/(^|\/)(data\/|\.env(?:\.|$)|credentials\.json$|client_secret.*\.json$)|\.(?:pem|pfx|key|db|sqlite\d*)$/i.test(
+          path,
+        ),
+        "Review stopped at a sensitive path.",
+      );
+    requireThat(
+      !/-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:github_pat_|gh[pousr]_|GOCSPX-|AIza)[\w-]{16,}/.test(
+        file.patch || "",
+      ),
+      "Review stopped at a potential credential.",
+    );
+  }
   requireThat(
     files.length > 0 &&
       files.length === pr.changed_files &&
@@ -258,7 +280,8 @@ export function diffText(files, pr) {
 
 async function run([mode, number, challenge]) {
   requireThat(
-    ["review", "debate", "publish"].includes(mode) && /^[1-9]\d*$/.test(number),
+    ["review", "debate", "publish", "receipt"].includes(mode) &&
+      /^[1-9]\d*$/.test(number),
     "Usage: evidence.mjs review|debate|publish PR_NUMBER [screened-sha or challenge]",
   );
   const gh = await github();
@@ -330,25 +353,21 @@ async function run([mode, number, challenge]) {
       state.conversation,
     );
     const outcome = decide(state, challenge, text, nonce, files);
-    save(outcome);
     if (outcome.held) {
+      save(outcome);
       await recordChecks(gh, pr, false);
       throw new Error(
         "Neon withheld approval. Resolve findings and push a new commit.",
       );
     }
     assertCurrent(state, await read());
-    console.log(
-      "Record on Trello as separate plain text lines:\n" +
-        pr.html_url +
-        "\n" +
-        sha +
-        "\nneon-" +
-        outcome.receipt,
-    );
+    save(outcome);
+    console.log(pr.html_url, sha, "neon-" + outcome.receipt);
     return;
   }
   requireThat(state.receipt, "Complete the Neon debate first.");
+  if (mode === "receipt")
+    return console.log(pr.html_url, sha, "neon-" + state.receipt);
   const lists = await trello("lists/open?fields=name");
   const list = lists.find((l) => l.name === "Verification");
   const cards = await trello(

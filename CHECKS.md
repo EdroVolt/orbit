@@ -19,7 +19,7 @@ node $gate debate 42 "<specific objection, evidence, counterexample and request 
 
 The verifier uses Antigravity Gemini 4 Neon High in a fresh temporary directory. It sends the GitHub file patches in segments, resumes the same conversation and requires a substantive counterargument, resolution and explicit approval. A HOLD invalidates the conversation and blocks retries for that SHA. Address the cause, push a new commit and start review again. Only completed results are posted. While evidence is missing the required checks stay expected.
 
-On the Orbit Trello board, move the related card to **Verification**. Add the three lines printed by debate to its description as plain text. Preserve the acceptance checks and add a concise summary of the disagreement and disposition. Keep the card URL and receipt out of public comments.
+On the Orbit Trello board, move the related card to **Verification**. Add the three values printed by debate to its description as separate plain text lines. Recover them with `node $gate receipt 42` if necessary. Preserve the acceptance checks and add a concise summary of the disagreement and disposition. Keep the card URL and receipt out of public comments.
 
 ```powershell
 node $gate publish 42

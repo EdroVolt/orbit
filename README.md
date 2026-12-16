@@ -13,6 +13,8 @@ Use `npm run build` when you intend to replace the served client.
 
 ### Review and branch safeguards
 
+Verify that the current GitHub plan supports enforcement for the repository's visibility before relying on these rules.
+
 Follow [Required GitHub checks](CHECKS.md) for Trello tracking and the Antigravity Neon review and debate. Both checks must come from the Orbit checks EdroVolt GitHub App.
 
 Codex reviews eligible team PRs on each push using [review guidelines](AGENTS.md#review-guidelines). Check the actual PR for feedback. A green Actions job alone cannot confirm an AI review.
