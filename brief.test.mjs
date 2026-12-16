@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { briefing, category } from "./brief.mjs";
+import { metadata } from "./hook.mjs";
+test("Briefing uses local midnight and ranks overdue, today and priority", () => {
+  const now = new Date(2026, 11, 16, 12);
+  const time = (h) => new Date(2026, 11, 16, h).toISOString();
+  const tasks = [
+    { title: "later", due: time(24) },
+    { title: "high", priority: "High" },
+    { title: "late", due: time(-1) },
+    { title: "today", due: time(23) },
+    { title: "closed", done: true, completedAt: time(0) },
+    { title: "old", done: true, completedAt: time(-1) },
+  ].map((x) => ({ ...x, kind: "task" }));
+  const b = briefing(tasks, [{ last: time(10) }, { last: time(-2) }], now);
+  assert.deepEqual(
+    b.open.map((x) => x.title),
+    ["late", "today", "high", "later"],
+  );
+  assert.equal(b.late.length, 1);
+  assert.equal(b.dueToday.length, 1);
+  assert.equal(b.completed.length, 1);
+  assert.equal(b.sessions.length, 1);
+});
+test("Subject rules respect overrides and archives", () => {
+  const m = { kind: "message", title: "Action required" };
+  assert.equal(category(m), "Action");
+  assert.equal(category({ ...m, triage: "FYI" }), "FYI");
+  assert.equal(category({ title: "Awaiting response" }), "Waiting");
+  const data = briefing([
+    m,
+    { ...m, archived: true },
+    { ...m, triage: "Waiting" },
+  ]);
+  assert.equal(data.actions.length, 1);
+  assert.equal(data.messages.length, 2);
+});
+test("All three hook formats discard prompts, paths, replies and raw IDs", () => {
+  for (const a of ["Claude Code", "Antigravity", "Codex"]) {
+    const source =
+      a === "Antigravity"
+        ? { conversationId: "do-not-store", hookEventName: "Stop" }
+        : { session_id: "do-not-store", hook_event_name: "Stop" };
+    const event = metadata(
+      {
+        ...source,
+        cwd: "do-not-store",
+        last_assistant_message: "do-not-store",
+        lastUserInput: "do-not-store",
+      },
+      a,
+      "p",
+    );
+    assert.equal(event.phase, "Stop");
+    assert.doesNotMatch(JSON.stringify(event), /do-not-store/);
+    assert.equal(metadata(source, a, "p").session, event.session);
+  }
+});

@@ -52,16 +52,26 @@ test("CRUD, project links, origin protection and restart", async () => {
     });
   try {
     await start();
-    const { get }=await import("node:http")
-    const checkOwner=login=>new Promise((resolve,reject)=>{
-      get("http://127.0.0.1:19365/api/status",{headers:{Host:"orbit.test",...(login?{"Tailscale-User-Login":login}:{})}},res=>{
-        res.resume()
-        resolve(res.statusCode)
-      }).on("error",reject)
-    })
-    assert.equal(await checkOwner(),403)
-    assert.equal(await checkOwner("someone@example.com"),403)
-    assert.equal(await checkOwner("owner@example.com"),200)
+    const { get } = await import("node:http");
+    const checkOwner = (login) =>
+      new Promise((resolve, reject) => {
+        get(
+          "http://127.0.0.1:19365/api/status",
+          {
+            headers: {
+              Host: "orbit.test",
+              ...(login ? { "Tailscale-User-Login": login } : {}),
+            },
+          },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode);
+          },
+        ).on("error", reject);
+      });
+    assert.equal(await checkOwner(), 403);
+    assert.equal(await checkOwner("someone@example.com"), 403);
+    assert.equal(await checkOwner("owner@example.com"), 200);
     assert.equal(
       (await request("GET", "", {}, "https://untrusted.example")).status,
       403,
@@ -80,6 +90,40 @@ test("CRUD, project links, origin protection and restart", async () => {
         project: project.id,
       })
     ).json();
+    const activity = {
+      session: "b".repeat(64),
+      project: project.id,
+      source: "Codex",
+      phase: "SessionStart",
+    };
+    const postEvent = (body) =>
+      fetch("http://127.0.0.1:19365/api/activity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    assert.equal(
+      (await postEvent({ ...activity, prompt: "do not save" })).status,
+      400,
+    );
+    assert.equal((await postEvent(activity)).status, 200);
+    assert.equal((await postEvent({ ...activity, phase: "Stop" })).status, 200);
+    const events = await (
+      await fetch("http://127.0.0.1:19365/api/activity")
+    ).json();
+    assert.equal(events.length, 1);
+    assert.equal(events[0].phase, "Stop");
+    const msg = await (
+      await request("POST", "", { kind: "message", title: "Review requested" })
+    ).json();
+    const updated = await (
+      await request("PATCH", "/" + msg.id, {
+        archived: true,
+        triage: "Waiting",
+      })
+    ).json();
+    assert.equal(updated.triage, "Waiting");
+    assert.equal(updated.archived, true);
     assert.equal((await request("DELETE", "/" + project.id)).status, 409);
     await request("PATCH", "/" + task.id, { done: true });
     await stop();

@@ -1,4 +1,5 @@
 import express from "express";
+import { activity } from "./activity.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { z } from "zod";
@@ -62,6 +63,11 @@ const schema = z.object({
     .union([z.literal(""), z.string().datetime({ offset: true })])
     .default(""),
   done: z.boolean().default(false),
+  priority: z.enum(["High", "Normal"]).default("Normal"),
+  archived: z.boolean().default(false),
+  triage: z
+    .enum(["Automatic", "Action", "Waiting", "FYI"])
+    .default("Automatic"),
   url: z
     .literal("")
     .or(z.string().regex(/^https:\/\//))
@@ -86,6 +92,7 @@ api.get("/items", (req, res) =>
       .map((r) => JSON.parse(r.data)),
   ),
 );
+activity(api, db, get);
 function write(req, res) {
   const old = req.params.id ? get(req.params.id) : null;
   if (req.params.id && !old) return res.sendStatus(404);
@@ -102,6 +109,12 @@ function write(req, res) {
   res.json(
     save({
       ...v,
+      completedAt:
+        v.kind === "task" && v.done
+          ? old?.done
+            ? old.completedAt
+            : new Date().toISOString()
+          : undefined,
       id: old?.id || crypto.randomUUID(),
       created: old?.created || new Date().toISOString(),
       updated: new Date().toISOString(),
@@ -118,6 +131,7 @@ api.delete("/items/:id", (req, res) => {
   )
     return res.status(409).send("Move linked records first.");
   db.prepare("DELETE FROM items WHERE id=?").run(req.params.id);
+  db.prepare("DELETE FROM activity WHERE project=?").run(req.params.id);
   res.json({ ok: true });
 });
 let status = {},

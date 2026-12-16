@@ -46,5 +46,10 @@ test("stdio records handoffs, excludes messages and rejects unknown projects", a
     (await client.callTool({ name: "orbit_list", arguments: args })).content[0]
       .text;
   assert.doesNotMatch(await list({}), /PRIVATE/);
+  const brief = (
+    await client.callTool({ name: "orbit_brief", arguments: { project: "p" } })
+  ).content[0].text;
+  assert.match(brief, /SQLite/);
+  assert.doesNotMatch(brief, /PRIVATE/);
   assert.match(await list({ project: "p", kind: "decision" }), /SQLite/);
 });

@@ -24,6 +24,8 @@ import {
   Menu,
 } from "lucide-react";
 import { Button } from "./button";
+import { Digest, Mailbox, Sessions } from "./Workspace";
+import { briefing } from "./brief.mjs";
 import "@fontsource-variable/inter";
 import "./style.css";
 const kinds = {
@@ -40,6 +42,7 @@ const icons = {
   Projects: Folder,
   Decisions: Scale,
   Updates: Radio,
+  Assistants: Orbit,
   Connections: Plug,
 };
 const names = {
@@ -134,9 +137,18 @@ function Landscape() {
     </svg>
   );
 }
+function route() {
+  const path = location.hash.slice(1).toLowerCase();
+  return (
+    Object.keys(icons).find((k) => k.toLowerCase() === path) ||
+    (["cancelled", "connected", "failed"].includes(path)
+      ? "Connections"
+      : "Today")
+  );
+}
 function App() {
   const [items, set] = state([]),
-    [page, P] = state(location.hash ? "Connections" : "Today"),
+    [page, P] = state(route),
     [q, Q] = state(""),
     [draft, D] = state(null),
     [dark, T] = state(
@@ -147,6 +159,8 @@ function App() {
     [err, E] = state(""),
     [status, S] = state({}),
     [accounts, A] = state({}),
+    [sessions, setSessions] = state([]),
+    [mailView, setMailView] = state("Inbox"),
     [mobile, M] = state(false),
     [push, B] = state(false),
     [testTime, setTestTime] = state(""),
@@ -155,6 +169,7 @@ function App() {
     set(await api("items"));
     S(await api("status"));
     A(await api("accounts"));
+    setSessions(await api("activity"));
   };
   async function run(fn) {
     try {
@@ -165,6 +180,25 @@ function App() {
     }
   }
   useEffect(() => {
+    const navigate = () => {
+      P(route());
+      Q("");
+      D(null);
+      M(false);
+      setMailView("Inbox");
+    };
+    const shortcut = (e) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "k" &&
+        !document.querySelector("[role=dialog]")
+      ) {
+        e.preventDefault();
+        document.querySelector("nav input")?.focus();
+      }
+    };
+    window.addEventListener("popstate", navigate);
+    window.addEventListener("keydown", shortcut);
     run(load);
     const i = setInterval(
       () => load().catch(() => E("Server unavailable")),
@@ -173,7 +207,11 @@ function App() {
     navigator.serviceWorker?.ready.then(async (r) =>
       B(!!(await r.pushManager?.getSubscription())),
     );
-    return () => clearInterval(i);
+    return () => {
+      clearInterval(i);
+      window.removeEventListener("popstate", navigate);
+      window.removeEventListener("keydown", shortcut);
+    };
   }, []);
   const of = (k) => items.filter((i) => i.kind === k),
     projects = of("project"),
@@ -182,12 +220,16 @@ function App() {
       (a, b) =>
         (Date.parse(a.due) || Infinity) - (Date.parse(b.due) || Infinity),
     ),
-    open = tasks.filter((i) => !i.done),
-    messages = of("message"),
-    recent = items.filter((i) => ["decision", "update"].includes(i.kind)),
+    brief = briefing(items, sessions),
+    { open, messages, recent } = brief,
     today = page === "Today" && !q,
     kind = Object.keys(kinds).find((k) => kinds[k] === page);
   const go = (p) => {
+    const target = Object.hasOwn(icons, p) ? p : "Projects";
+    if (location.hash !== "#" + target.toLowerCase())
+      history.pushState(null, "", "#" + target.toLowerCase());
+    window.scrollTo(0, 0);
+    setMailView("Inbox");
     P(p);
     Q("");
     M(false);
@@ -253,6 +295,7 @@ function App() {
           <small>
             {[
               p?.title,
+              i.kind === "task" && i.priority === "High" ? "High priority" : "",
               i.source,
               i.kind === "task"
                 ? i.due
@@ -420,6 +463,15 @@ function App() {
                   </p>
                 </div>
               </div>
+              <Digest
+                brief={brief}
+                go={go}
+                edit={D}
+                review={() => {
+                  go("Inbox");
+                  setMailView("Action");
+                }}
+              />
               <div className="gridview">
                 <div>
                   {card(
@@ -471,6 +523,20 @@ function App() {
                   ),
                   "No matches",
                 )
+              ) : page === "Inbox" ? (
+                <Mailbox
+                  items={items}
+                  save={save}
+                  edit={D}
+                  initial={mailView}
+                />
+              ) : page === "Assistants" ? (
+                <Sessions
+                  sessions={sessions}
+                  items={items}
+                  projects={projects}
+                  edit={D}
+                />
               ) : current ? (
                 <>
                   <p>{current.notes}</p>
@@ -639,6 +705,9 @@ function App() {
           )}
         </article>
       </main>
+      <div className="bottom-tabs" role="navigation" aria-label="Quick access">
+        {["Today", "Tasks", "Inbox", "Assistants"].map(nav)}
+      </div>
       {draft && (
         <div className="shade modal">
           <form
@@ -700,6 +769,25 @@ function App() {
                 onChange={(e) => field("notes", e.target.value)}
               />
             </label>
+            {draft.kind === "task" && (
+              <label>
+                Priority
+                <select
+                  value={draft.priority || "Normal"}
+                  onChange={(e) => field("priority", e.target.value)}
+                >
+                  <option>Normal</option>
+                  <option>High</option>
+                </select>
+              </label>
+            )}
+            {draft.kind === "task" &&
+              items.some((x) => x.id === draft.id && x.kind === "message") && (
+                <p>
+                  Saving replaces this message with a task visible to connected
+                  assistants. Remove private details first.
+                </p>
+              )}
             {draft.kind === "task" && (
               <label>
                 Remind me

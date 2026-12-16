@@ -31,3 +31,19 @@ For ongoing use add this rule to the selected project's assistant instructions.
 > At session start, read the project's Orbit summaries. At handoff, record one concise update and any distinct decisions with rationale. Look for duplicates first. Include only high-level work details. Omit secrets and message content.
 
 The tools provide explicit reads and additions only. They never import previous sessions. Connected clients can read summaries across projects, including details copied into tasks. Message records are excluded. Assistant names are self-reported. Remove the orbit entry to disconnect. Test without accounts using node --test mcp.test.mjs.
+
+## Session activity and project briefing
+
+Use orbit_brief with a project ID to retrieve the five next tasks and five latest updates or decisions. Omit the ID for a workspace briefing. Inbox messages are excluded even when flagged for action.
+
+Run the following from Orbit for any additional workspace you want to track. Use orbit_list with kind project to find the ID.
+
+~~~powershell
+node install-hooks.mjs "C:\path\to\project" PROJECT_UUID
+~~~
+
+The installer adds project-local [Codex](https://developers.openai.com/codex/hooks/), [Claude Code](https://code.claude.com/docs/en/hooks) and [Antigravity](https://antigravity.google/docs/hooks/) SessionStart and Stop commands. Review changes in .codex/hooks.json, .claude/settings.local.json and .agents/hooks.json before trusting them. Keep these machine-specific files out of other repositories. In Codex open /hooks in the CLI or Settings → Hooks in the app and review both commands for the trusted folder. Start a new session after configuration.
+
+The hook receives the client event on standard input. Only the source, a hash of the session ID scoped to the project, project ID and event type are posted to the loopback server. No transcript files are opened. If the server is unavailable, events are dropped. Sessions show first and last observed events, not elapsed work or continuous presence. The latest 200 sessions are shown and the next event prunes sessions untouched for 30 days. Only explicit orbit_record handoffs contain notes.
+
+To disable, remove just the hook.mjs commands in each local config or the orbit-activity block for Antigravity. Moving Orbit requires replacing absolute hook paths.

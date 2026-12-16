@@ -16,3 +16,11 @@ Orbit runs locally on Node 24. After reboot double-click **Start Orbit.cmd** and
 Run npm ci, npm test, npm run build and npm start from this directory. After editing the client rebuild and refresh. After server or .env changes restart the process. Tests use fake providers and a temporary database. The local API trusts other processes on the same computer. Only deploy on a trusted single-user host. Keep data/orbit.db and .env private. They contain plaintext personal data and secrets. Stop the process and copy data and .env to encrypted storage before upgrades. Restore with the process stopped. Never commit backups. The UI needs a connection to the server. Offline launches show a retry page.
 
 The button component is adapted from the [shadcn registry](https://ui.shadcn.com/r/styles/new-york-v4/button.json). See [license](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md).
+
+## Everyday use
+
+Today shows a live daily briefing in your browser's time zone. Select a counter to see its records. Tasks rank overdue work first, followed by today's deadlines, high priority and other work. Done today counts completions recorded since this feature was installed. Ctrl+K or Cmd+K focuses workspace search.
+
+Inbox filters imported records by source and by Action, Waiting, FYI or Archived. Suggestions use title keywords locally. Set a category manually or switch back to automatic. Orbit archive and restore have no effect on the source account. Converting a message into a task makes it readable by assistants. Review the contents first.
+
+Assistants combines high-level handoffs with optional session timing. See [MCP.md](MCP.md) for configuration and review. The phone navigation bar links directly to Today, Tasks, Inbox and Assistants.

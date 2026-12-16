@@ -420,3 +420,242 @@ form :is(input, textarea, select) {
     font-size: 15px;
   }
 }
+.stats,
+.tabs,
+.filters,
+.focusline button,
+.peek button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stats button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 12px;
+  text-align: left;
+  background: color-mix(in srgb, var(--tone) 8%, var(--panel));
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+}
+.stats button:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--tone);
+}
+.warm {
+  --tone: #ee805e;
+}
+.purple {
+  --tone: #9473fc;
+}
+.blue {
+  --tone: #5b9ff0;
+}
+.green {
+  --tone: #27bb98;
+}
+.stats svg {
+  color: var(--tone);
+  grid-row: span 2;
+}
+.stats b {
+  font-size: 23px;
+  line-height: 1.3;
+  font-weight: 620;
+}
+.stats span {
+  color: var(--sub);
+  font-size: 12px;
+}
+.focusline,
+.peek {
+  padding: 14px 0;
+}
+.peek {
+  max-height: 230px;
+  overflow: auto;
+}
+.focusline button,
+.peek button,
+.handoff {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.focusline button,
+.peek button {
+  padding: 8px 0;
+  color: var(--sub);
+}
+.focusline button:hover,
+.peek button:hover {
+  color: var(--accent);
+}
+.focusline strong {
+  margin-right: 8px;
+}
+.focusline svg:first-child {
+  color: var(--accent);
+}
+.focusline svg:last-child,
+.peek svg,
+.scope {
+  margin-left: auto;
+}
+.mail select,
+.scope,
+.filters input {
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.filters {
+  padding: 20px 0 12px;
+}
+.filters input {
+  flex: 1;
+  min-width: 0;
+}
+.tabs {
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 0 0 16px;
+}
+.tabs button {
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-weight: 520;
+  font-size: 13px;
+  color: var(--sub);
+}
+.tabs button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.tabs b {
+  font-weight: 580;
+}
+.mail .label small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mail .label strong {
+  display: block;
+  margin: 5px 0;
+}
+.mail .row > button:last-child {
+  padding: 8px;
+}
+.scope {
+  max-width: 46%;
+}
+@media (max-width: 820px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .stats button {
+    padding: 10px 12px;
+  }
+  .stats b {
+    font-size: 20px;
+  }
+  .mail .row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mail .label {
+    flex-basis: 100%;
+  }
+  .mail .row > button:last-child {
+    margin-left: auto;
+  }
+  .filters {
+    flex-wrap: wrap;
+  }
+  .filters input {
+    flex-basis: 100%;
+    font-size: 16px;
+  }
+  .digest header {
+    gap: 6px;
+  }
+  .digest header button {
+    font-size: 11px;
+  }
+  .focusline button {
+    font-size: 13px;
+  }
+  .tabs button {
+    padding: 6px;
+  }
+  .scope {
+    max-width: 40%;
+  }
+  .assistant-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  .assistant-row .badge {
+    grid-row: span 2;
+  }
+  .assistant-row .label {
+    grid-column: 2 / -1;
+  }
+  .assistant-row > button {
+    justify-self: end;
+  }
+}
+.bottom-tabs {
+  display: none;
+}
+@media (max-width: 700px) {
+  .bottom-tabs {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+  .bottom-tabs button {
+    position: relative;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 0;
+    font-size: 11px;
+    font-weight: 550;
+    color: var(--sub);
+    background: none;
+  }
+  .bottom-tabs button.active {
+    color: var(--accent);
+  }
+  .bottom-tabs em {
+    position: absolute;
+    top: 0;
+    left: 55%;
+    font-size: 10px;
+    font-style: normal;
+    background: var(--accent);
+    color: var(--panel);
+    border-radius: 12px;
+    padding: 0 5px;
+  }
+  article {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}
