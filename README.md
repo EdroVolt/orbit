@@ -1,5 +1,11 @@
 # Orbit
 
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) for the shared workflow. Use Node 24 and run `npm ci` in a fresh checkout. Run `npm run check` for the tests and an in-memory client build. It leaves the running app’s `dist/` alone. Use `npm run build` when you intend to replace the served client.
+
+## Local instance
+
 [Open Orbit](http://127.0.0.1:4321/) · [Private backlog](https://trello.com/b/VOOtvr3u/orbit-personal-work-hub) · [Plan](PLAN.md)
 
 Orbit runs locally on Node 24. After reboot double-click **Start Orbit.cmd** and open the link above. Keep the terminal running. The initial background instance can be stopped by checking the process listening on 127.0.0.1 port 4321 in Resource Monitor and ending only that Orbit node process. A second instance on the same port produces EADDRINUSE.

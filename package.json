@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test",
     "start": "node --env-file-if-exists=.env server.mjs",
-    "build": "vite build"
+    "build": "vite build",
+    "check": "node --test && node scripts/check-build.mjs"
   },
   "keywords": [],
   "author": "",

@@ -4,8 +4,20 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+
+async function availablePort() {
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address();
+  await new Promise((resolve) => probe.close(resolve));
+  return String(port);
+}
+
 test("CRUD, project links, origin protection and restart", async () => {
+  const port = await availablePort();
+  const base = "http://127.0.0.1:" + port;
   const dir = mkdtempSync(join(tmpdir(), "orbit-db-"));
   let child;
   async function start() {
@@ -18,7 +30,7 @@ test("CRUD, project links, origin protection and restart", async () => {
       ],
       {
         env: {
-          PORT: "19365",
+          PORT: port,
           ORBIT_ORIGIN: "https://orbit.test",
           ORBIT_TAILSCALE_USER: "owner@example.com",
           ORBIT_DATA: dir,
@@ -43,9 +55,9 @@ test("CRUD, project links, origin protection and restart", async () => {
     method,
     path = "",
     body = {},
-    origin = "http://127.0.0.1:19365",
+    origin = base,
   ) =>
-    fetch("http://127.0.0.1:19365/api/items" + path, {
+    fetch(base + "/api/items" + path, {
       method,
       headers: { origin, "Content-Type": "application/json" },
       body: method === "GET" ? undefined : JSON.stringify(body),
@@ -56,7 +68,7 @@ test("CRUD, project links, origin protection and restart", async () => {
     const checkOwner = (login) =>
       new Promise((resolve, reject) => {
         get(
-          "http://127.0.0.1:19365/api/status",
+          base + "/api/status",
           {
             headers: {
               Host: "orbit.test",
@@ -97,7 +109,7 @@ test("CRUD, project links, origin protection and restart", async () => {
       phase: "SessionStart",
     };
     const postEvent = (body) =>
-      fetch("http://127.0.0.1:19365/api/activity", {
+      fetch(base + "/api/activity", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -108,9 +120,7 @@ test("CRUD, project links, origin protection and restart", async () => {
     );
     assert.equal((await postEvent(activity)).status, 200);
     assert.equal((await postEvent({ ...activity, phase: "Stop" })).status, 200);
-    const events = await (
-      await fetch("http://127.0.0.1:19365/api/activity")
-    ).json();
+    const events = await (await fetch(base + "/api/activity")).json();
     assert.equal(events.length, 1);
     assert.equal(events[0].phase, "Stop");
     const msg = await (
@@ -136,5 +146,6 @@ test("CRUD, project links, origin protection and restart", async () => {
       assert.equal((await request("DELETE", "/" + item.id)).status, 200);
   } finally {
     await stop();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 });
