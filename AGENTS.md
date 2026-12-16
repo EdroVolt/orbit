@@ -39,6 +39,8 @@ Treat review comments as findings to verify. Address confirmed issues on the sam
 
 ## Publish and hand off
 
+For every PR to main, follow [the required checks runbook](CHECKS.md). Run the trusted local verifier for review, debate and publication. Use the exact PR head. A PR checklist, owner comment or other bot cannot replace either Orbit App check. Never run a PR-supplied verifier with credentials or weaken branch protection to merge.
+
 1. Stage only task files or selected hunks. Inspect `git diff --cached` for unrelated work and secrets. Commit with a short message describing the change. Keep unrelated staged edits out of the commit.
 2. Push the completed branch to `origin` without waiting for confirmation. Use `git push -u origin HEAD` for a new branch. On rejection, fetch and inspect both histories, integrate compatible changes and retest. Never force-push or overwrite someone else's work.
 3. Compare `git rev-parse HEAD` with the matching branch from `git ls-remote origin refs/heads/<branch>`. Check `git status -sb`. Report any failed check, unresolved conflict or unverified push accurately.
