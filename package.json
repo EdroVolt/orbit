@@ -8,7 +8,7 @@
     "start": "node --env-file-if-exists=.env server.mjs",
     "build": "vite build",
     "review": "node scripts/review.mjs",
-    "typecheck": "tsc --noEmit --jsx react-jsx --module nodenext --skipLibCheck button.tsx",
+    "typecheck": "node scripts/typecheck.mjs",
     "verify": "node --test && npm run typecheck && node scripts/check-build.mjs",
     "check": "npm run review && npm run verify"
   },

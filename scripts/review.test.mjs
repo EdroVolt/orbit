@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-test("review uses literal tracked source paths and never lints blocked files", (t) => {
+function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), "orbit-review-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const env = { ...process.env };
@@ -17,6 +17,30 @@ test("review uses literal tracked source paths and never lints blocked files", (
   const config = new URL("../eslint.config.mjs", import.meta.url);
   write("eslint.config.mjs", 'export {default} from "' + config.href + '";');
   git("init", "-q");
+  return { cwd, env, git, write };
+}
+
+test("type checking discovers new TS and TSX roots without scanning private or untracked files", (t) => {
+  const { cwd, env, git, write } = fixture(t);
+  mkdirSync(join(cwd, "data"));
+  write("data/local.ts", "privateName();");
+  write("scratch.ts", "scratchName();");
+  write("new file.ts", "missingName();");
+  write("new view.tsx", "missingView();");
+  git("add", "-f", "--", "data/local.ts", "new file.ts", "new view.tsx");
+  const result = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./typecheck.mjs", import.meta.url))],
+    { cwd, env, encoding: "utf8" },
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /missingName/);
+  assert.match(result.stderr, /missingView/);
+  assert.doesNotMatch(result.stderr, /privateName|scratchName/);
+});
+
+test("review uses literal tracked source paths and never lints blocked files", (t) => {
+  const { cwd, env, git, write } = fixture(t);
   const review = () =>
     spawnSync(
       process.execPath,
