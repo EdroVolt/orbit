@@ -2,6 +2,12 @@ import { randomBytes, createHash } from "node:crypto";
 import { Entry } from "@napi-rs/keyring";
 import { resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
+export const calendarDisabled = (env) =>
+  (env.ORBIT_DISABLE || "").split(",").some((v) => v.trim() === "Calendar");
+export const calendarEnabled = (env) =>
+  !calendarDisabled(env) &&
+  env.ORBIT_GMAIL_ONLY !== "yes" &&
+  Boolean(env.GOOGLE_REFRESH_TOKEN || env.GOOGLE_ACCESS_TOKEN);
 const random = () => randomBytes(32).toString("base64url");
 export function setupAuth(
   app,
@@ -50,27 +56,68 @@ export function setupAuth(
       throw Error("Expected Google desktop client");
     env.GOOGLE_CLIENT_ID = config.client_id;
     env.GOOGLE_CLIENT_SECRET = config.client_secret;
-    env.ORBIT_GOOGLE_DESKTOP = "yes";
     env.ORBIT_GMAIL_ONLY = "yes";
   }
-  if (env.GOOGLE_CLIENT_ID) {
-    try {
-      if (entry("Calendar").getPassword() === "yes")
-        env.ORBIT_GMAIL_ONLY = "no";
-    } catch {
-      console.warn("Calendar preference unavailable");
-    }
-  }
+  const marker = "orbit-google-v1:";
   const ready = (p) =>
     !!env[p.prefix + "_CLIENT_ID"] &&
     (p.prefix !== "GOOGLE" || !!env.GOOGLE_CLIENT_SECRET);
-  const persist = (prefix, token) => {
-    entry(prefix).setPassword(token);
+  // One credential write commits both the token and its local access preference.
+  const persist = (
+    prefix,
+    token,
+    calendarAllowed = env.ORBIT_GMAIL_ONLY !== "yes",
+  ) => {
+    if (typeof token !== "string" || !token) throw Error("Invalid token");
+    const google = prefix === "GOOGLE";
+    const encoded = google
+      ? marker + JSON.stringify({ token, calendarAllowed })
+      : token;
+    entry(prefix).setPassword(encoded);
     env[prefix + "_REFRESH_TOKEN"] = token;
+    if (google) env.ORBIT_GMAIL_ONLY = calendarAllowed ? "no" : "yes";
   };
   for (const p of Object.values(providers)) {
     if (!ready(p)) continue;
-    const value = entry(p.prefix).getPassword();
+    let value;
+    try {
+      value = entry(p.prefix).getPassword();
+    } catch {
+      if (p.prefix === "GOOGLE") env.ORBIT_GMAIL_ONLY = "yes";
+      console.warn("Credential unavailable. Check the keyring and reconnect.");
+      continue;
+    }
+    if (p.prefix === "GOOGLE") {
+      if (value?.startsWith(marker)) {
+        let saved;
+        try {
+          saved = JSON.parse(value.slice(marker.length));
+        } catch {
+          saved = null;
+        }
+        if (
+          !saved ||
+          typeof saved.token !== "string" ||
+          !saved.token ||
+          typeof saved.calendarAllowed !== "boolean"
+        ) {
+          console.warn("Invalid stored Google credential. Reconnect Google.");
+          env.ORBIT_GMAIL_ONLY = "yes";
+          continue;
+        }
+        value = saved.token;
+        env.ORBIT_GMAIL_ONLY = saved.calendarAllowed ? "no" : "yes";
+      } else {
+        try {
+          const saved = entry("Calendar").getPassword();
+          if (saved === "yes" || saved === "no")
+            env.ORBIT_GMAIL_ONLY = saved === "yes" ? "no" : "yes";
+        } catch {
+          env.ORBIT_GMAIL_ONLY = "yes";
+          console.warn("Calendar preference unavailable");
+        }
+      }
+    }
     if (value) env[p.prefix + "_REFRESH_TOKEN"] = value;
   }
   const local = (req) =>
@@ -100,7 +147,9 @@ export function setupAuth(
     const redirect_uri = "http://" + req.headers.host + "/oauth/" + id;
     const scope =
       id === "google" &&
-      (req.body?.calendar === true || env.ORBIT_GMAIL_ONLY === "no")
+      !calendarDisabled(env) &&
+      (req.body?.calendar === true ||
+        (req.body?.calendar === undefined && calendarEnabled(env)))
         ? p.scope + " " + calendar
         : p.scope;
     pending.set(id, {
@@ -166,21 +215,21 @@ export function setupAuth(
       });
       if (!response.ok) throw Error();
       const data = await response.json();
-      if (!data.refresh_token) throw Error();
+      if (typeof data.refresh_token !== "string" || !data.refresh_token)
+        throw Error();
       if (id === "google") {
         if (data.scope === undefined) data.scope = s.scope;
         const scopes = data.scope.split(" ");
         if (!scopes.includes(p.scope)) throw Error();
       }
-      persist(p.prefix, data.refresh_token);
-      if (id === "google") {
-        const enabled = data.scope.split(" ").includes(calendar);
-        env.ORBIT_GMAIL_ONLY = enabled ? "no" : "yes";
-        try {
-          entry("Calendar").setPassword(enabled ? "yes" : "no");
-        } catch {
-          console.warn("Could not save Calendar preference");
-        }
+      try {
+        const enabled =
+          id === "google" &&
+          s.scope.split(" ").includes(calendar) &&
+          data.scope.split(" ").includes(calendar);
+        persist(p.prefix, data.refresh_token, enabled);
+      } catch {
+        return res.redirect("/#credential-error");
       }
       await refresh();
       res.redirect("/#connected");

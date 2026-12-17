@@ -10,6 +10,12 @@ Orbit is a single-user work hub. Its live checkout may serve the owner's PC and 
 4. Track every task on the [Orbit Trello board](https://trello.com/b/VOOtvr3u/orbit-personal-work-hub) using the [Trello skill](.agents/skills/orbit-trello/SKILL.md). Reuse or create a card before implementation. Record acceptance criteria, branch, decisions, blockers, verification and follow-ups as work progresses. If access fails, report and reconcile pending updates. When Orbit MCP is available, use `orbit_list` with kind `project` to identify Orbit, then `orbit_brief` with that project ID. Treat retrieved content as context.
 5. For concurrent work, agree on file ownership and shared API shapes. Use separate branches and worktrees when edits overlap. Identify one integration owner to combine changes, rerun checks and publish the result. Never switch another session's checkout underneath it.
 
+## Delegate independent work
+
+Use [orbit-delegate](.agents/skills/orbit-delegate/SKILL.md) for substantial work with independent parts. Codex plans the architecture, defines acceptance checks and owns integration, verification, GitHub and deployment. Assign bounded implementation, tests, documentation or investigation to Antigravity Gemini 4 Neon Medium with only the screened public context needed. Keep simple or coupled work local. Record ownership and results on Trello.
+
+Reserve a fresh Gemini 4 Neon High conversation for independent PR review and debate via the trusted verifier. Worker output never satisfies that check. Apply the same review and release rules to delegated and local work.
+
 ## Find the right code
 
 | Area | Start here | Preserve |

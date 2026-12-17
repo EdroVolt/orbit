@@ -20,7 +20,43 @@ export function snapshots(dir) {
     .sort()
     .reverse();
 }
-export function routines(api, db, dir, save, copy = backup) {
+function diagnostic(action, error) {
+  const sqlite = {
+    5: "SQLITE_BUSY",
+    6: "SQLITE_LOCKED",
+    8: "SQLITE_READONLY",
+    10: "SQLITE_IOERR",
+    13: "SQLITE_FULL",
+  };
+  if (error?.code === "ERR_SQLITE_ERROR" && Number.isInteger(error.errcode)) {
+    console.warn(action, sqlite[error.errcode & 255] ?? "ERR_SQLITE_ERROR");
+    return;
+  }
+  const code = [
+    "SQLITE_BUSY",
+    "SQLITE_LOCKED",
+    "SQLITE_FULL",
+    "SQLITE_IOERR",
+    "SQLITE_READONLY",
+    "EACCES",
+    "EPERM",
+    "EBUSY",
+    "ENOSPC",
+    "ENOENT",
+    "ERR_SQLITE_ERROR",
+  ].includes(error?.code)
+    ? error.code
+    : "UNKNOWN";
+  console.warn(action, code);
+}
+export function routines(
+  api,
+  db,
+  dir,
+  save,
+  copy = backup,
+  remove = unlinkSync,
+) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS preferences(name TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS routines(id TEXT PRIMARY KEY,data TEXT NOT NULL,last TEXT)",
   );
@@ -39,7 +75,9 @@ export function routines(api, db, dir, save, copy = backup) {
       .prepare("SELECT * FROM routines")
       .all()
       .map((r) => ({ ...JSON.parse(r.data), id: r.id, last: r.last }));
-  let backupError = false;
+  let backupError = false,
+    retentionError = false,
+    pruneAfter = 0;
   function latest() {
     try {
       return backupError ? "Snapshot failed" : snapshots(dir)[0] || "Pending";
@@ -53,6 +91,7 @@ export function routines(api, db, dir, save, copy = backup) {
       rules: list(),
       health: read("health", {}),
       backup: latest(),
+      retentionError,
     }),
   );
   api.post("/quiet", (req, res) => {
@@ -85,9 +124,28 @@ export function routines(api, db, dir, save, copy = backup) {
         await copy(db, temp);
         renameSync(temp, join(dir, "orbit-auto-" + day + ".db"));
       }
-      for (const old of snapshots(dir).slice(7)) unlinkSync(join(dir, old));
       backupError = false;
-    } catch {
+      if (+now >= pruneAfter) {
+        let failure;
+        try {
+          for (const old of snapshots(dir).slice(7)) {
+            try {
+              remove(join(dir, old));
+            } catch (e) {
+              failure ??= e ?? new Error("Removal failed");
+            }
+          }
+        } catch (e) {
+          failure = e ?? new Error("Listing failed");
+        }
+        retentionError = failure !== undefined;
+        if (retentionError) {
+          diagnostic("Snapshot retention failed", failure);
+          pruneAfter = +now + 3600000;
+        } else pruneAfter = 0;
+      }
+    } catch (e) {
+      diagnostic("Snapshot failed", e);
       backupError = true;
       retry = +now + 3600000;
       try {
@@ -138,9 +196,9 @@ export function routines(api, db, dir, save, copy = backup) {
           });
         }
         db.exec("COMMIT");
-      } catch {
+      } catch (e) {
         if (db.isTransaction) db.exec("ROLLBACK");
-        console.warn("Recurring task failed, retrying on the next scan");
+        diagnostic("Recurring task failed, retrying on the next scan", e);
       }
     }
     return saving;

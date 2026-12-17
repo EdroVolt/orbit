@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orbit Delegation"
+  short_description: "Delegate bounded Orbit work to Antigravity Neon"
+  default_prompt: "Use $orbit-delegate to split this Orbit task, verify proposals and prepare independent review."

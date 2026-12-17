@@ -34,6 +34,7 @@ test("CRUD, project links, origin protection and restart", async () => {
           ORBIT_ORIGIN: "https://orbit.test",
           ORBIT_TAILSCALE_USER: "owner@example.com",
           ORBIT_DATA: dir,
+          ORBIT_DISABLE: "Calendar",
           SystemRoot: process.env.SystemRoot || "",
         },
       },
@@ -59,6 +60,10 @@ test("CRUD, project links, origin protection and restart", async () => {
     });
   try {
     await start();
+    const features = await (await fetch(base + "/api/features")).json();
+    assert.equal(features.calendarDisabled, true);
+    assert.equal(features.calendar, false);
+    assert.deepEqual(features.meetings, []);
     const capture = (body) =>
       fetch(base + "/api/capture", {
         method: "POST",
