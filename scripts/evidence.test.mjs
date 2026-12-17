@@ -94,6 +94,10 @@ test("reject missing or partial patches", () => {
   ];
   assert.match(diffText(files, { changed_files: 1 }), /README/);
   assert.ok(diffText(files, { changed_files: 1 }).includes(files[0].patch));
+  assert.match(
+    diffText([{ ...files[0], filename: ".env.example" }], { changed_files: 1 }),
+    /\.env\.example/,
+  );
   for (const change of [
     { filename: "data/session.js" },
     { previous_filename: "local/.env" },

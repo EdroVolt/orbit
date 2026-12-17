@@ -283,7 +283,7 @@ export function diffText(files, pr) {
   for (const file of files) {
     for (const path of [file.filename, file.previous_filename].filter(Boolean))
       requireThat(
-        !/(^|\/)(data\/|\.env(?:\.|$)|credentials\.json$|client_secret.*\.json$)|\.(?:pem|pfx|key|db|sqlite\d*)$/i.test(
+        !/(^|\/)(data\/|\.env(?:\.(?!example$)|$)|credentials\.json$|client_secret.*\.json$)|\.(?:pem|pfx|key|db|sqlite\d*)$/i.test(
           path,
         ),
         "Review stopped at a sensitive path.",
