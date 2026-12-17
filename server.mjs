@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { z } from "zod";
 import { sync } from "./providers.mjs";
-import { setupAuth, calendarDisabled } from "./auth.mjs";
+import { setupAuth, calendarDisabled, calendarEnabled } from "./auth.mjs";
 import { setupPush } from "./push.mjs";
 const port = Number(process.env.PORT || 4321),
   dir = process.env.ORBIT_DATA || "data";
@@ -101,15 +101,9 @@ semantic(api, db, process.env.ORBIT_MODEL_HOME);
 api.get("/features", (req, res) =>
   res.json({
     ai: !!process.env.ORBIT_MODEL_HOME,
-    meetings:
-      process.env.ORBIT_GMAIL_ONLY === "yes" || calendarDisabled(process.env)
-        ? []
-        : meetings,
+    meetings: calendarEnabled(process.env) ? meetings : [],
     calendarDisabled: calendarDisabled(process.env),
-    calendar:
-      !calendarDisabled(process.env) &&
-      process.env.ORBIT_GMAIL_ONLY === "no" &&
-      !!process.env.GOOGLE_REFRESH_TOKEN,
+    calendar: calendarEnabled(process.env),
     calendarError:
       !!status.Calendar &&
       status.Calendar !== "Not configured" &&

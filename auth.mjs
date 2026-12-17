@@ -4,6 +4,10 @@ import { resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 export const calendarDisabled = (env) =>
   (env.ORBIT_DISABLE || "").split(",").some((v) => v.trim() === "Calendar");
+export const calendarEnabled = (env) =>
+  !calendarDisabled(env) &&
+  env.ORBIT_GMAIL_ONLY !== "yes" &&
+  Boolean(env.GOOGLE_REFRESH_TOKEN || env.GOOGLE_ACCESS_TOKEN);
 const random = () => randomBytes(32).toString("base64url");
 export function setupAuth(
   app,
@@ -105,7 +109,7 @@ export function setupAuth(
       id === "google" &&
       !calendarDisabled(env) &&
       (req.body?.calendar === true ||
-        (req.body?.calendar === undefined && env.ORBIT_GMAIL_ONLY === "no"))
+        (req.body?.calendar === undefined && calendarEnabled(env)))
         ? p.scope + " " + calendar
         : p.scope;
     pending.set(id, {

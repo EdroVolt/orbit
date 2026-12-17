@@ -2,8 +2,47 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import { once } from "node:events";
-import { setupAuth } from "./auth.mjs";
+import { sync } from "./providers.mjs";
+import { setupAuth, calendarEnabled } from "./auth.mjs";
 import { createHash } from "node:crypto";
+test("Manual Google credentials share the same calendar state across sync and features", async (t) => {
+  const env = {
+    GOOGLE_CLIENT_ID: "fixture",
+    GOOGLE_CLIENT_SECRET: "fake",
+    GOOGLE_REFRESH_TOKEN: "dummy",
+  };
+  setupAuth(
+    express(),
+    express.Router(),
+    4321,
+    "./test-data",
+    async () => {},
+    env,
+    () => ({ getPassword: () => null }),
+  );
+  let calls = 0;
+  t.mock.method(global, "fetch", async (url) => {
+    if (url.includes("oauth2"))
+      return Response.json({
+        access_token: "fixture",
+        scope: "https://www.googleapis.com/auth/calendar.events.readonly",
+      });
+    if (url.includes("/calendar/")) calls++;
+    return Response.json({});
+  });
+  for (const [disabled, only, expected] of [
+    ["", undefined, true],
+    ["Calendar", "no", false],
+    ["", "yes", false],
+  ]) {
+    env.ORBIT_DISABLE = disabled;
+    env.ORBIT_GMAIL_ONLY = only;
+    const status = await sync(() => {}, env);
+    assert.equal(status.Calendar.startsWith("Synced"), expected);
+    assert.equal(calendarEnabled(env), expected);
+  }
+  assert.equal(calls, 1);
+});
 test("Local consent is bound to the browser, uses PKCE and expires after one use", async (t) => {
   const app = express(),
     api = express.Router();

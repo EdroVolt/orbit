@@ -1,4 +1,4 @@
-import { calendarDisabled } from "./auth.mjs";
+import { calendarEnabled } from "./auth.mjs";
 import { createHash } from "node:crypto";
 
 const graph = "https://graph.microsoft.com/v1.0/me";
@@ -56,7 +56,16 @@ async function token(env, prefix, endpoint, persist) {
     typeof result.scope === "string" &&
     !result.scope
       .split(" ")
-      .includes("https://www.googleapis.com/auth/calendar.events.readonly")
+      .some((scope) =>
+        [
+          "calendar",
+          "calendar.readonly",
+          "calendar.events",
+          "calendar.events.readonly",
+          "calendar.events.owned",
+          "calendar.events.owned.readonly",
+        ].some((s) => scope === "https://www.googleapis.com/auth/" + s),
+      )
   )
     env.ORBIT_GMAIL_ONLY = "yes";
   return result.access_token;
@@ -215,8 +224,7 @@ export async function sync(add, env = process.env, persist) {
             !access ||
             selected?.length === 0 ||
             ids(env.ORBIT_DISABLE).includes(source) ||
-            (source === "Calendar" &&
-              (calendarDisabled(env) || env.ORBIT_GMAIL_ONLY === "yes"))
+            (source === "Calendar" && !calendarEnabled(env))
           )
             return [source, "Not configured"];
           const get = (url) =>
