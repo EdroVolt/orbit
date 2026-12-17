@@ -25,19 +25,29 @@ export function createReader() {
   return async function readWithEtag(url, headers) {
     const hasAuth =
       !!headers &&
-      Object.keys(headers).some((k) => k.toLowerCase() === "authorization");
+      (headers instanceof Headers
+        ? headers.has("authorization")
+        : Object.keys(headers).some(
+            (k) => k.toLowerCase() === "authorization",
+          ));
     const cacheable = !hasAuth;
     const cached = cacheable ? etags.get(url) : undefined;
     const response = await fetch(url, {
       headers: {
         "User-Agent": "Orbit-personal",
         ...(cached?.etag ? { "If-None-Match": cached.etag } : {}),
-        ...headers,
+        ...(headers instanceof Headers
+          ? Object.fromEntries(headers.entries())
+          : headers),
       },
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
-    if (response.status === 304 && cached) return structuredClone(cached.data);
+    if (response.status === 304 && cached) {
+      etags.delete(url);
+      etags.set(url, cached);
+      return structuredClone(cached.data);
+    }
     if (!response.ok) {
       const error = Error("Feed unavailable");
       if (isRateLimited(response)) error.limited = true;

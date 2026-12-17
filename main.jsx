@@ -293,8 +293,10 @@ function App() {
     try {
       setErr("");
       await fn();
+      return true;
     } catch (e) {
       setErr(e.message);
+      return false;
     }
   }, []);
 
@@ -376,7 +378,11 @@ function App() {
 
   const save = (i) =>
     run(async () => {
-      await api("items" + (i.id ? "/" + i.id : ""), i.id ? "PATCH" : "POST", i);
+      await api(
+        "items" + (i.id ? "/" + encodeURIComponent(i.id) : ""),
+        i.id ? "PATCH" : "POST",
+        i,
+      );
       closeDraft();
       await loadFresh();
     });
@@ -386,7 +392,6 @@ function App() {
     setDark(next);
     try {
       localStorage.theme = next ? "dark" : "light";
-      setErr("");
     } catch {
       setErr("Theme will only apply until reload");
     }
@@ -413,7 +418,8 @@ function App() {
         item,
         patch,
         apply: setItems,
-        mutate: (body) => api("items/" + item.id, "PATCH", body),
+        mutate: (body) =>
+          api("items/" + encodeURIComponent(item.id), "PATCH", body),
         refresh: loadFresh,
         onRefreshError: () => setSyncErr("Saved. Refresh pending."),
       });
@@ -425,7 +431,8 @@ function App() {
               item: { ...item, ...patch },
               patch: revertPatch,
               apply: setItems,
-              mutate: (body) => api("items/" + item.id, "PATCH", body),
+              mutate: (body) =>
+                api("items/" + encodeURIComponent(item.id), "PATCH", body),
               refresh: loadFresh,
               onRefreshError: () => setSyncErr("Reverted. Refresh pending."),
             });
@@ -470,10 +477,13 @@ function App() {
         throw Error("Allow notifications in your browser settings.");
       const r = await navigator.serviceWorker.ready;
       const s = await r.pushManager.getSubscription();
-      if (pushEnabled && s) {
-        await api("push", "DELETE", { endpoint: s.endpoint });
-        await s.unsubscribe();
+      if (pushEnabled) {
+        if (s) {
+          await api("push", "DELETE", { endpoint: s.endpoint });
+          await s.unsubscribe();
+        }
         setPushEnabled(false);
+        setTestTime("");
       } else {
         const sub =
           s ||
@@ -880,7 +890,6 @@ function App() {
                     try {
                       if (name) localStorage.orbitName = name;
                       else localStorage.removeItem("orbitName");
-                      setErr("");
                     } catch {
                       stored = false;
                       setErr("Profile name will only apply until reload");
@@ -1002,7 +1011,7 @@ function App() {
         onSave={save}
         onDelete={(id) =>
           run(async () => {
-            await api("items/" + id, "DELETE", {});
+            await api("items/" + encodeURIComponent(id), "DELETE", {});
             if (page === id) go("Projects");
             closeDraft();
             await loadFresh();

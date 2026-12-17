@@ -63,6 +63,6 @@ denied = true
 const retry = await sync(add,env)
 assert.equal(retry.Slack,'Reconnect')
 assert.equal(retry.Gmail,'Synced · 1')
-assert.equal(refresh,2)
+assert.equal(refresh,1)
 assert.equal(records.size,5)
 ```

@@ -34,7 +34,9 @@ async function once(url, options) {
 
 const tokenCache = new Map();
 const tokenRefresh = new Map();
+let cacheEpoch = 0;
 export function clearTokenCache() {
+  cacheEpoch++;
   tokenCache.clear();
   tokenRefresh.clear();
 }
@@ -55,6 +57,7 @@ async function token(env, prefix, endpoint, persist) {
   const cached = tokenCache.get(key);
   if (cached && Date.now() < cached.expiresAt) return cached.access_token;
   if (tokenRefresh.has(key)) return tokenRefresh.get(key);
+  const epoch = cacheEpoch;
   const pending = (async () => {
     const body = new URLSearchParams({
       grant_type: "refresh_token",
@@ -100,9 +103,9 @@ async function token(env, prefix, endpoint, persist) {
         )
     )
       env.ORBIT_GMAIL_ONLY = "yes";
-    const ttl = Number(result.expires_in);
-    const seconds = Number.isFinite(ttl) && ttl > 0 ? ttl : 3600;
-    if (seconds > 60) {
+    const seconds =
+      result.expires_in === undefined ? 3600 : Number(result.expires_in);
+    if (epoch === cacheEpoch && Number.isFinite(seconds) && seconds > 60) {
       tokenCache.delete(key);
       tokenCache.set(
         tokenCacheKey(prefix, client_id, env[prefix + "_REFRESH_TOKEN"]),

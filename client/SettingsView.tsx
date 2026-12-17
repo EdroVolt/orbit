@@ -64,6 +64,7 @@ export function SettingsView({
           <Bell />
           <h2>Task reminders</h2>
           <button
+            type="button"
             disabled={toggling}
             onClick={async () => {
               if (toggling) return;
@@ -91,6 +92,7 @@ export function SettingsView({
               </span>
             ) : (
               <Button
+                type="button"
                 disabled={scheduling}
                 onClick={async () => {
                   if (scheduling) return;

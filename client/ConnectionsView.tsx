@@ -24,10 +24,10 @@ interface ConnectionsViewProps {
   busy: boolean;
   hash: string;
   onSyncNow: () => void;
-  onToggleCalendar: () => Promise<void> | void;
+  onToggleCalendar: () => Promise<boolean | void> | boolean | void;
   onConnectProvider: (
     providerId: "google" | "microsoft",
-  ) => Promise<void> | void;
+  ) => Promise<boolean | void> | boolean | void;
   onOpenSettings: () => void;
 }
 
@@ -49,14 +49,15 @@ export function ConnectionsView({
 
   const startConnect = async (
     key: string,
-    action: () => Promise<void> | void,
+    action: () => Promise<boolean | void> | boolean | void,
   ) => {
     if (locked) return;
     setConnecting(key);
+    let navigating = false;
     try {
-      await action();
+      navigating = (await action()) === true;
     } finally {
-      setConnecting(null);
+      if (!navigating) setConnecting(null);
     }
   };
 
@@ -71,6 +72,7 @@ export function ConnectionsView({
               : "Read upcoming events alongside Gmail headers."}
           </p>
           <Button
+            type="button"
             disabled={locked}
             onClick={() => startConnect("calendar", onToggleCalendar)}
           >
@@ -86,7 +88,7 @@ export function ConnectionsView({
         <header>
           <Plug />
           <h2>Read-only feeds</h2>
-          <button disabled={locked} onClick={onSyncNow}>
+          <button type="button" disabled={locked} onClick={onSyncNow}>
             <RefreshCw />
             {busy ? "Syncing" : "Sync now"}
           </button>
@@ -125,6 +127,7 @@ export function ConnectionsView({
               </div>
               {id && accounts[id]?.ready && (
                 <button
+                  type="button"
                   disabled={locked}
                   onClick={() => startConnect(id, () => onConnectProvider(id))}
                 >
@@ -154,7 +157,7 @@ export function ConnectionsView({
           See MCP.md for setup.
         </p>
       </section>
-      <button className="connect" onClick={onOpenSettings}>
+      <button type="button" className="connect" onClick={onOpenSettings}>
         <SlidersHorizontal /> Reminders, quiet hours & routines <ChevronRight />
       </button>
     </>

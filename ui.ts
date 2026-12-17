@@ -106,30 +106,53 @@ export function createRefreshQueue(
   runLoad: () => Promise<void>,
 ): (options?: { fresh?: boolean }) => Promise<void> {
   let active: Promise<void> | null = null;
-  let queued: Promise<void> | null = null;
+  let followUp: {
+    promise: Promise<void>;
+    resolve: () => void;
+    reject: (error: unknown) => void;
+  } | null = null;
 
-  const start = (): Promise<void> => {
-    const run = runLoad().finally(() => {
-      if (active === run) active = null;
-    });
-    active = run;
-    return run;
+  const launch = (deferred?: {
+    resolve: () => void;
+    reject: (error: unknown) => void;
+  }): Promise<void> => {
+    const current = runLoad()
+      .then(
+        () => {
+          deferred?.resolve();
+        },
+        (error) => {
+          if (deferred) deferred.reject(error);
+          else throw error;
+        },
+      )
+      .finally(() => {
+        if (active !== current) return;
+        if (followUp) {
+          const next = followUp;
+          followUp = null;
+          launch(next);
+        } else {
+          active = null;
+        }
+      });
+    active = current;
+    return current;
   };
 
   return (options?: { fresh?: boolean }) => {
-    if (!active) return start();
+    if (!active) return launch();
     if (!options?.fresh) return active;
-    if (!queued) {
-      const wait = active;
-      const next = wait
-        .catch(() => {})
-        .then(() => {
-          if (queued === next) queued = null;
-          return start();
-        });
-      queued = next;
+    if (!followUp) {
+      let resolve!: () => void;
+      let reject!: (error: unknown) => void;
+      const promise = new Promise<void>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      followUp = { promise, resolve, reject };
     }
-    return queued;
+    return followUp.promise;
   };
 }
 

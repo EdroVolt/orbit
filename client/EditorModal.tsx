@@ -27,8 +27,8 @@ interface EditorModalProps {
   alertMessage: string;
   onChange: (next: DraftRecord) => void;
   onClose: () => void;
-  onSave: (draft: DraftRecord) => Promise<void> | void;
-  onDelete: (id: string) => Promise<void> | void;
+  onSave: (draft: DraftRecord) => Promise<boolean | void> | boolean | void;
+  onDelete: (id: string) => Promise<boolean | void> | boolean | void;
 }
 
 const PRESETS: ReadonlyArray<readonly [ReminderPreset, string]> = [
@@ -82,11 +82,11 @@ export function EditorModal({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              if (busy) return;
+              if (busy || !draft.title.trim()) return;
               setSaving(true);
               try {
-                await onSave(draft);
-                setConfirmDelete(false);
+                const ok = await onSave(draft);
+                if (ok !== false) setConfirmDelete(false);
               } finally {
                 setSaving(false);
               }
@@ -113,6 +113,7 @@ export function EditorModal({
               <input
                 autoFocus
                 required
+                disabled={busy}
                 maxLength={500}
                 value={draft.title}
                 onChange={(e) => field("title", e.target.value)}
@@ -122,6 +123,7 @@ export function EditorModal({
               <label>
                 Project
                 <select
+                  disabled={busy}
                   value={draft.project || ""}
                   onChange={(e) => field("project", e.target.value)}
                 >
@@ -138,6 +140,7 @@ export function EditorModal({
               {draft.kind === "decision" ? "Rationale" : "Notes"}
               <textarea
                 rows={4}
+                disabled={busy}
                 maxLength={20000}
                 value={draft.notes || ""}
                 onChange={(e) => field("notes", e.target.value)}
@@ -150,6 +153,7 @@ export function EditorModal({
               <label>
                 Priority
                 <select
+                  disabled={busy}
                   value={draft.priority || "Normal"}
                   onChange={(e) =>
                     field(
@@ -182,6 +186,7 @@ export function EditorModal({
                     <button
                       type="button"
                       key={preset}
+                      disabled={busy}
                       onClick={() => field("due", reminderPreset(preset))}
                     >
                       {label}
@@ -191,6 +196,7 @@ export function EditorModal({
                 <input
                   id="orbit-remind-at"
                   type="datetime-local"
+                  disabled={busy}
                   value={toDateTimeLocal(draft.due)}
                   onChange={(e) =>
                     field("due", fromDateTimeLocal(e.target.value))
@@ -216,8 +222,8 @@ export function EditorModal({
                         if (busy || !draft.id) return;
                         setDeleting(true);
                         try {
-                          await onDelete(draft.id);
-                          setConfirmDelete(false);
+                          const ok = await onDelete(draft.id);
+                          if (ok !== false) setConfirmDelete(false);
                         } finally {
                           setDeleting(false);
                         }

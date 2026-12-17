@@ -54,7 +54,9 @@ export function formatDate(
   value: string | number | Date,
   options?: Intl.DateTimeFormatOptions,
 ): string {
-  return new Date(value).toLocaleString(
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleString(
     "en-US",
     options || {
       month: "short",
@@ -86,19 +88,24 @@ export async function apiFetch<T = unknown>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  const hasBody = method !== "GET" && body !== undefined;
   const response = await fetch("/api/" + path, {
     method,
     signal,
-    ...(method !== "GET" && {
+    ...(hasBody && {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
   });
   if (!response.ok) {
-    const err = Object.assign(Error((await response.text()).slice(0, 100)), {
-      status: response.status,
-    });
+    const text = (await response.text()).trim().slice(0, 100);
+    const err = Object.assign(
+      Error(text || "Request failed (" + response.status + ")"),
+      { status: response.status },
+    );
     throw err;
   }
-  return response.json() as Promise<T>;
+  if (response.status === 204) return null as T;
+  const text = await response.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
