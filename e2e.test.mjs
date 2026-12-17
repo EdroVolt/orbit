@@ -42,12 +42,30 @@ test("Full-stack workflow: API, routines, quiet hours, triage conversion, securi
   t.after(async () => {
     if (child.exitCode === null) {
       child.stdin.end();
-      await once(child, "exit");
+      await Promise.race([
+        once(child, "exit"),
+        new Promise((resolve) =>
+          setTimeout(() => {
+            child.kill();
+            resolve();
+          }, 3000),
+        ),
+      ]);
     }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   });
+  let stdout = "";
   await Promise.race([
-    once(child.stdout, "data"),
+    new Promise((resolve) => {
+      const onData = (chunk) => {
+        stdout += chunk;
+        if (stdout.includes("Orbit http://127.0.0.1:" + port)) {
+          child.stdout.off("data", onData);
+          resolve();
+        }
+      };
+      child.stdout.on("data", onData);
+    }),
     once(child, "exit").then(() => {
       throw Error("Orbit server exited early");
     }),

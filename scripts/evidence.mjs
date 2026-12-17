@@ -201,6 +201,7 @@ export function classifyAskError(error) {
   if (error?.killed || error?.code === "ETIMEDOUT") return "timeout";
   if (error?.code === "ENOENT") return "missing-cli";
   if (Number.isInteger(error?.code)) return "exit-" + error.code;
+  if (Number.isInteger(error?.status)) return "exit-" + error.status;
   if (error instanceof SyntaxError) return "invalid-json";
   if (/Missing or mismatched Neon response/.test(error?.message || ""))
     return "invalid-response";
@@ -216,8 +217,13 @@ export function pruneEvidence(sha, store = key) {
   try {
     entry.deletePassword();
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (/not found|no matching|cannot find|missing/i.test(error?.message || ""))
+      return false;
+    // eslint-disable-next-line preserve-caught-error -- avoid retaining raw keyring backend errors
+    throw new Error(
+      "Could not remove cached evidence from Credential Manager.",
+    );
   }
 }
 
@@ -267,11 +273,11 @@ async function ask(prompt, conversation) {
     console.log(text);
     return { conversation: result.conversation_id, text };
   } catch (error) {
+    // eslint-disable-next-line preserve-caught-error -- avoid retaining child_process cmd/stdout/stderr
     throw new Error(
       "Neon review failed (" +
         classifyAskError(error) +
         "). Check agy sign-in, model availability and prompt size.",
-      { cause: error },
     );
   } finally {
     rmSync(cwd, { recursive: true, force: true });

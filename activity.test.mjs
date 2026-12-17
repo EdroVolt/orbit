@@ -21,7 +21,10 @@ test("activity enforces loopback-only headers, validates schema, prunes old rows
   activity(api, db, (id) => items.get(id) || null);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
-  t.after(() => server.close());
+  t.after(() => {
+    server.closeAllConnections?.();
+    server.close();
+  });
   const base = "http://127.0.0.1:" + server.address().port + "/api/activity";
 
   const valid = {

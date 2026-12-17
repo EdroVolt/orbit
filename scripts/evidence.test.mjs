@@ -101,6 +101,8 @@ test("reject missing or partial patches", () => {
   for (const change of [
     { filename: "data/session.js" },
     { previous_filename: "local/.env" },
+    { filename: ".env.example.local" },
+    { filename: "sub/.env.prod" },
     { patch: "+ghp_" + "x".repeat(25), changes: 1 },
   ])
     assert.throws(
@@ -201,6 +203,7 @@ test("classifyAskError maps failures without leaking secrets and pruneEvidence r
   assert.equal(classifyAskError({ killed: true }), "timeout");
   assert.equal(classifyAskError({ code: "ENOENT" }), "missing-cli");
   assert.equal(classifyAskError({ code: 2 }), "exit-2");
+  assert.equal(classifyAskError({ status: 3 }), "exit-3");
   assert.equal(classifyAskError(new SyntaxError("bad")), "invalid-json");
   assert.equal(
     classifyAskError(new Error("Missing or mismatched Neon response")),
@@ -220,9 +223,18 @@ test("classifyAskError maps failures without leaking secrets and pruneEvidence r
   assert.equal(
     pruneEvidence(sha, () => ({
       deletePassword: () => {
-        throw Error("missing");
+        throw Error("No matching entry found");
       },
     })),
     false,
+  );
+  assert.throws(
+    () =>
+      pruneEvidence(sha, () => ({
+        deletePassword: () => {
+          throw Error("Access denied");
+        },
+      })),
+    /Credential Manager/,
   );
 });
