@@ -212,7 +212,7 @@ function App() {
             if ([400, 413, 422].includes(e.status)) {
               localStorage.setItem("orbit.rejected." + id, "yes");
               issue = "A draft needs recovery in Connections.";
-            } else issue = "Offline task pending. Will retry.";
+            } else if (!issue) issue = "Offline task pending. Will retry.";
           }
       }
     } catch {
@@ -231,7 +231,7 @@ function App() {
         try {
           store(await api(path));
         } catch {
-          issue = "Could not refresh " + path;
+          if (!issue) issue = "Could not refresh " + path;
         }
       }),
     );

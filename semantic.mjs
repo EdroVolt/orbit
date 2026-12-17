@@ -78,6 +78,7 @@ export function semantic(api, db, home, loadModel = model) {
         }
         while (cache.size > 600) cache.delete(cache.keys().next().value);
       }
+      if (res.destroyed || res.closed) return;
       res.json(
         results
           .sort((a, b) => b.score - a.score)

@@ -15,9 +15,10 @@ export function metadata(input, source, project) {
   };
 }
 export function activityUrl(env = process.env) {
-  const endpoint = new URL("http://127.0.0.1:4321/api/activity");
-  endpoint.port = env.ORBIT_MCP_PORT || env.PORT || "4321";
-  return endpoint.href;
+  const port = env.ORBIT_MCP_PORT || env.PORT || "4321";
+  if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
+    throw new Error("Invalid Orbit port");
+  return "http://127.0.0.1:" + port + "/api/activity";
 }
 if (
   process.argv[1] &&

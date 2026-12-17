@@ -121,7 +121,8 @@ async function outlook(get, emit) {
     graph +
       "/mailFolders/inbox/messages?$top=15&$orderby=receivedDateTime%20desc&$select=id,subject,from,receivedDateTime,webLink",
   );
-  for (const row of page.value || []) {
+  if (!Array.isArray(page.value)) throw problem(502);
+  for (const row of page.value) {
     const sender = row.from?.emailAddress;
     emit(
       row.id,
@@ -137,7 +138,8 @@ async function teams(get, emit, chats) {
     const page = await get(
       graph + "/chats/" + encode(chat) + "/messages?$top=10",
     );
-    for (const row of page.value || []) {
+    if (!Array.isArray(page.value)) throw problem(502);
+    for (const row of page.value) {
       if (row.deletedDateTime || row.messageType !== "message") continue;
       const body = row.body?.content || "";
       const line =

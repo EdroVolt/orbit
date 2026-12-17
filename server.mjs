@@ -245,9 +245,13 @@ const persist = setupAuth(app, api, port, dir, refresh);
 api.get("/status", (req, res) => res.json(status));
 api.post("/sync", async (req, res) => res.json(await refresh()));
 const push = setupPush(api, db, undefined, () => quiet(plan.hours(), new Date()));
+let scanning;
 function scan() {
   try {
-    plan.tick().catch(() => console.warn("Snapshot failed"));
+    scanning = plan
+      .tick()
+      .catch(() => console.warn("Snapshot failed"))
+      .finally(() => (scanning = null));
   } catch {
     console.warn("Routine scan failed");
   }
@@ -274,7 +278,10 @@ function shutdown() {
   push.stop();
   clearInterval(routineTimer);
   clearInterval(syncTimer);
+  let done = false;
   const finish = () => {
+    if (done) return;
+    done = true;
     try {
       db.close();
     } catch {
@@ -282,7 +289,9 @@ function shutdown() {
     }
     process.exit(0);
   };
-  server.close(finish);
+  server.close(() => {
+    Promise.allSettled([running, scanning]).finally(finish);
+  });
   server.closeIdleConnections?.();
   setTimeout(finish, 5000).unref();
 }

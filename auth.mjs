@@ -76,6 +76,7 @@ export function setupAuth(
   const local = (req) =>
     ["127.0.0.1:" + port, "localhost:" + port].includes(req.headers.host) &&
     !req.headers["x-forwarded-for"] &&
+    !req.headers["forwarded"] &&
     !req.headers["tailscale-user-login"];
   api.get("/accounts", (req, res) =>
     res.json(

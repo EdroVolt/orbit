@@ -103,7 +103,13 @@ export function routines(api, db, dir, save, copy = backup) {
     const day = new Date(+now - now.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 10);
-    for (const r of list()) {
+    let rules = [];
+    try {
+      rules = list();
+    } catch {
+      console.warn("Routine list failed");
+    }
+    for (const r of rules) {
       if (
         (r.last && r.last >= day) ||
         (r.days === "Monday" && now.getDay() !== 1) ||
