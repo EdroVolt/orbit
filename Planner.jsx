@@ -261,7 +261,13 @@ export function Related({ api, items, query, edit, morning = false }) {
   const [ids, set] = useState(null),
     [state, status] = useState("");
   const pending = useRef(null);
-  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(
+    () => () => {
+      pending.current?.abort();
+      pending.current = null;
+    },
+    [],
+  );
   async function ask() {
     pending.current?.abort();
     const controller = new AbortController();

@@ -43,6 +43,7 @@ export function semantic(api, db, home, loadModel = model) {
       const embed = async (text) =>
         (await encoder(text, { pooling: "mean", normalize: true })).data;
       const query = await embed(q);
+      if (res.destroyed || res.closed) return;
       const results = [],
         docs = [];
       const sql =
@@ -67,6 +68,7 @@ export function semantic(api, db, home, loadModel = model) {
             missing.map((d) => d.text),
             { pooling: "mean", normalize: true },
           );
+          if (res.destroyed || res.closed) return;
           missing.forEach((d, j) => cache.set(d.key, vectors[j].data.slice()));
         }
         for (const { item, key } of batch) {

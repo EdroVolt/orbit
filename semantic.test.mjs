@@ -10,23 +10,26 @@ function makeApi() {
       if (path === "/related") handler = fn;
     },
   };
-  const call = async (body) => {
+  const call = async (body, res = {}) => {
     let statusCode = 200;
     let payload;
+    let jsonCalls = 0;
     const req = { body, destroyed: false };
-    const res = {
-      destroyed: false,
+    Object.assign(res, {
+      destroyed: res.destroyed ?? false,
+      closed: res.closed ?? false,
       sendStatus(code) {
         statusCode = code;
         return this;
       },
       json(value) {
+        jsonCalls++;
         payload = value;
         return this;
       },
-    };
+    });
     await handler(req, res);
-    return { statusCode, payload };
+    return { statusCode, payload, jsonCalls, res };
   };
   return { api, call };
 }
@@ -75,7 +78,7 @@ test("semantic morning ranking pre-filters active items before LIMIT 300 and val
   db.close();
 });
 
-test("semantic returns 404 without model home, 503 on load failure and refreshes LRU order", async () => {
+test("semantic returns 404 without model home, 503 on load failure and refreshes true LRU order", async () => {
   const db = new DatabaseSync(":memory:");
   db.exec("CREATE TABLE items(id TEXT PRIMARY KEY,data TEXT NOT NULL)");
 
@@ -105,15 +108,18 @@ test("semantic returns 404 without model home, 503 on load failure and refreshes
       .prepare("INSERT INTO items VALUES(?,?)")
       .run(id, JSON.stringify({ id, kind: "task", title, notes: "" }));
 
-  insert("keep-hot", "Hot item");
+  // Insert keep-hot LAST so ORDER BY rowid DESC reads and caches it FIRST (oldest slot).
   for (let i = 0; i < 299; i++) insert("b1-" + i, "Batch1 " + i);
+  insert("keep-hot", "Hot item");
   await live.call({ query: "Hot" });
   assert.equal(calls.filter((t) => t.includes("Hot item")).length, 1);
 
+  // Batch 2 refreshes keep-hot to MRU while filling cache to 599 entries.
   db.exec("DELETE FROM items WHERE id LIKE 'b1-%'");
   for (let i = 0; i < 299; i++) insert("b2-" + i, "Batch2 " + i);
   await live.call({ query: "Hot" });
 
+  // Batch 3 overflows 600 entries; FIFO would evict keep-hot (slot 0), LRU evicts Batch1 instead.
   db.exec("DELETE FROM items WHERE id LIKE 'b2-%'");
   for (let i = 0; i < 299; i++) insert("b3-" + i, "Batch3 " + i);
   await live.call({ query: "Hot" });
@@ -124,5 +130,47 @@ test("semantic returns 404 without model home, 503 on load failure and refreshes
   insert("b1-298", "Batch1 298");
   await live.call({ query: "Batch1" });
   assert.equal(calls.filter((t) => t.includes("Batch1 298")).length, 2);
+  db.close();
+});
+
+test("semantic returns 429 when busy and skips res.json when response closes mid-request", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE items(id TEXT PRIMARY KEY,data TEXT NOT NULL)");
+  db.prepare("INSERT INTO items VALUES(?,?)").run(
+    "t1",
+    JSON.stringify({ id: "t1", kind: "task", title: "Alpha", notes: "" }),
+  );
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  let batchStarted;
+  const started = new Promise((resolve) => {
+    batchStarted = resolve;
+  });
+  const encoder = async (input) => {
+    if (Array.isArray(input)) {
+      batchStarted();
+      await gate;
+      return input.map(() => ({ data: Float32Array.from([1, 0]) }));
+    }
+    return { data: Float32Array.from([1, 0]) };
+  };
+  const { api, call } = makeApi();
+  semantic(api, db, "/fake", async () => encoder);
+
+  const resState = { closed: false };
+  const first = call({ query: "Alpha" }, resState);
+  await started;
+  assert.equal((await call({ query: "Concurrent" })).statusCode, 429);
+  resState.closed = true;
+  release();
+  const firstResult = await first;
+  assert.equal(firstResult.jsonCalls, 0);
+
+  // Busy lock is released cleanly after closed-response early return.
+  const followUp = await call({ query: "Alpha" });
+  assert.equal(followUp.statusCode, 200);
+  assert.deepEqual(followUp.payload, ["t1"]);
   db.close();
 });
