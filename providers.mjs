@@ -40,11 +40,13 @@ export function clearTokenCache() {
   tokenCache.clear();
   tokenRefresh.clear();
 }
-const tokenCacheKey = (prefix, clientId, refreshToken) =>
+const tokenCacheKey = (prefix, clientId, refreshToken, scopeKey = "") =>
   prefix +
   ":" +
   createHash("sha256")
-    .update(JSON.stringify([clientId || "", refreshToken || ""]))
+    .update(
+      JSON.stringify([clientId || "", refreshToken || "", scopeKey || ""]),
+    )
     .digest("hex");
 
 async function token(env, prefix, endpoint, persist) {
@@ -53,7 +55,9 @@ async function token(env, prefix, endpoint, persist) {
   const client_id = env[prefix + "_CLIENT_ID"];
   const client_secret = env[prefix + "_CLIENT_SECRET"];
   if (!client_id || (!client_secret && prefix === "GOOGLE")) throw problem(400);
-  const key = tokenCacheKey(prefix, client_id, refresh_token);
+  const scopeKey =
+    prefix === "GOOGLE" ? (calendarEnabled(env) ? "cal" : "gmail") : "";
+  const key = tokenCacheKey(prefix, client_id, refresh_token, scopeKey);
   const cached = tokenCache.get(key);
   if (cached && Date.now() < cached.expiresAt) return cached.access_token;
   if (tokenRefresh.has(key)) return tokenRefresh.get(key);
@@ -106,14 +110,23 @@ async function token(env, prefix, endpoint, persist) {
     const seconds =
       result.expires_in === undefined ? 3600 : Number(result.expires_in);
     if (epoch === cacheEpoch && Number.isFinite(seconds) && seconds > 60) {
+      const nextScope =
+        prefix === "GOOGLE" ? (calendarEnabled(env) ? "cal" : "gmail") : "";
       tokenCache.delete(key);
       tokenCache.set(
-        tokenCacheKey(prefix, client_id, env[prefix + "_REFRESH_TOKEN"]),
+        tokenCacheKey(
+          prefix,
+          client_id,
+          env[prefix + "_REFRESH_TOKEN"],
+          nextScope,
+        ),
         {
           access_token: result.access_token,
           expiresAt: Date.now() + (seconds - 60) * 1000,
         },
       );
+      while (tokenCache.size > 16)
+        tokenCache.delete(tokenCache.keys().next().value);
     }
     return result.access_token;
   })().finally(() => {
@@ -316,11 +329,18 @@ export async function sync(add, env = process.env, persist) {
                   ? "MS"
                   : null;
             if (prefix) {
+              const scopeKey =
+                prefix === "GOOGLE"
+                  ? calendarEnabled(env)
+                    ? "cal"
+                    : "gmail"
+                  : "";
               tokenCache.delete(
                 tokenCacheKey(
                   prefix,
                   env[prefix + "_CLIENT_ID"],
                   env[prefix + "_REFRESH_TOKEN"],
+                  scopeKey,
                 ),
               );
             }

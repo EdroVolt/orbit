@@ -944,9 +944,10 @@ function App() {
                   onSyncNow={syncNow}
                   onToggleCalendar={() =>
                     run(async () => {
-                      const { url } = await api("connect/google", "POST", {
+                      const res = await api("connect/google", "POST", {
                         calendar: !features.calendar,
                       });
+                      const url = res?.url;
                       if (typeof url !== "string" || !/^https:\/\//i.test(url))
                         throw Error("Invalid authorization URL");
                       location.assign(url);
@@ -954,7 +955,8 @@ function App() {
                   }
                   onConnectProvider={(id) =>
                     run(async () => {
-                      const { url } = await api("connect/" + id, "POST", {});
+                      const res = await api("connect/" + id, "POST", {});
+                      const url = res?.url;
                       if (typeof url !== "string" || !/^https:\/\//i.test(url))
                         throw Error("Invalid authorization URL");
                       location.assign(url);

@@ -25,7 +25,9 @@ export function semantic(api, db, home, loadModel = model) {
   migrate(db);
   let encoder,
     busy = false,
-    lastTick = 0;
+    lastTick =
+      db.prepare("SELECT COALESCE(MAX(accessed), 0) AS m FROM embeddings").get()
+        ?.m || 0;
   const nextTick = () => {
     lastTick = Math.max(Date.now(), lastTick + 1);
     return lastTick;
@@ -43,10 +45,14 @@ export function semantic(api, db, home, loadModel = model) {
   const prunePersisted = db.prepare(
     "DELETE FROM embeddings WHERE hash IN (SELECT hash FROM embeddings ORDER BY accessed DESC LIMIT -1 OFFSET 1000)",
   );
-  function hydrate(key, touched) {
+  function hydrate(key, touched, expectedLength) {
     if (cache.has(key)) {
-      touched.add(key);
-      return cache.get(key);
+      const cached = cache.get(key);
+      if (cached.length === expectedLength) {
+        touched.add(key);
+        return cached;
+      }
+      cache.delete(key);
     }
     let row;
     try {
@@ -62,6 +68,7 @@ export function semantic(api, db, home, loadModel = model) {
       return null;
     const copy = new Uint8Array(row.vector);
     const vector = new Float32Array(copy.buffer);
+    if (vector.length !== expectedLength) return null;
     cache.set(key, vector);
     touched.add(key);
     return vector;
@@ -132,7 +139,9 @@ export function semantic(api, db, home, loadModel = model) {
       for (let i = 0; i < docs.length; i += 8) {
         if (res.destroyed || res.closed) return;
         const batch = docs.slice(i, i + 8);
-        const missing = batch.filter((d) => !hydrate(d.key, touched));
+        const missing = batch.filter(
+          (d) => !hydrate(d.key, touched, query.length),
+        );
         if (missing.length) {
           const vectors = await encoder(
             missing.map((d) => d.text),

@@ -116,16 +116,8 @@ export function createRefreshQueue(
     resolve: () => void;
     reject: (error: unknown) => void;
   }): Promise<void> => {
-    const current = runLoad()
-      .then(
-        () => {
-          deferred?.resolve();
-        },
-        (error) => {
-          if (deferred) deferred.reject(error);
-          else throw error;
-        },
-      )
+    const current = Promise.resolve()
+      .then(() => runLoad())
       .finally(() => {
         if (active !== current) return;
         if (followUp) {
@@ -137,6 +129,9 @@ export function createRefreshQueue(
         }
       });
     active = current;
+    if (deferred) {
+      current.then(deferred.resolve, deferred.reject);
+    }
     return current;
   };
 

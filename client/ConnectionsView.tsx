@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronRight,
   Orbit,
@@ -46,6 +46,17 @@ export function ConnectionsView({
 }: ConnectionsViewProps) {
   const [connecting, setConnecting] = useState<string | null>(null);
   const locked = busy || connecting !== null;
+
+  useEffect(() => {
+    if (!connecting) return;
+    const reset = () => setConnecting(null);
+    const timer = window.setTimeout(reset, 10000);
+    window.addEventListener("pageshow", reset);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", reset);
+    };
+  }, [connecting]);
 
   const startConnect = async (
     key: string,

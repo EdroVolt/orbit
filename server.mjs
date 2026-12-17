@@ -7,7 +7,7 @@ import { activity } from "./activity.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { z } from "zod";
-import { sync } from "./providers.mjs";
+import { clearTokenCache, sync } from "./providers.mjs";
 import { setupAuth, calendarDisabled, calendarEnabled } from "./auth.mjs";
 import { setupPush } from "./push.mjs";
 const port = Number(process.env.PORT || 4321),
@@ -263,6 +263,7 @@ function refresh() {
     .finally(() => (running = null)));
 }
 const persist = setupAuth(app, api, port, dir, async () => {
+  clearTokenCache();
   meetings = [];
   if (running) await running;
   return refresh();

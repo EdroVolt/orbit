@@ -169,13 +169,20 @@ test("createReader sends If-None-Match and reuses cached JSON on HTTP 304", asyn
   const authSeen = [];
   t.mock.method(globalThis, "fetch", async (_url, options) => {
     authSeen.push(options.headers["If-None-Match"] || null);
+    if (!options.headers.authorization && !options.headers.Authorization) {
+      return jsonResponse({ public: true }, 200, { etag: '"pub"' });
+    }
     return jsonResponse({ private: true }, 200, { etag: '"secret"' });
   });
-  await reader("https://api.trello.com/1/boards/demo", {
+  // Prime the exact URL anonymously, then verify an authorized call sends no ETag and never reuses anonymous data.
+  const anon = await reader("https://api.trello.com/1/boards/demo");
+  const authed = await reader("https://api.trello.com/1/boards/demo", {
     authorization: "OAuth demo",
   });
   await reader("https://api.trello.com/1/boards/demo", {
     authorization: "OAuth demo",
   });
-  assert.deepEqual(authSeen, [null, null]);
+  assert.deepEqual(anon, { public: true });
+  assert.deepEqual(authed, { private: true });
+  assert.deepEqual(authSeen, [null, null, null]);
 });
