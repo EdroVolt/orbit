@@ -20,19 +20,38 @@ function isLimitedError(error) {
   );
 }
 
-async function read(url, headers) {
-  const response = await fetch(url, {
-    headers: { "User-Agent": "Orbit-personal", ...headers },
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) {
-    const error = Error("Feed unavailable");
-    if (isRateLimited(response)) error.limited = true;
-    throw error;
-  }
-  return response.json();
+export function createReader() {
+  const etags = new Map();
+  return async function readWithEtag(url, headers) {
+    const cacheable = !headers?.Authorization;
+    const cached = cacheable ? etags.get(url) : undefined;
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": "Orbit-personal",
+        ...(cached?.etag ? { "If-None-Match": cached.etag } : {}),
+        ...headers,
+      },
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (response.status === 304 && cached) return structuredClone(cached.data);
+    if (!response.ok) {
+      const error = Error("Feed unavailable");
+      if (isRateLimited(response)) error.limited = true;
+      throw error;
+    }
+    const data = await response.json();
+    const etag = cacheable ? response.headers?.get("etag") : null;
+    if (etag) {
+      etags.delete(url);
+      etags.set(url, { etag, data: structuredClone(data) });
+      while (etags.size > 64) etags.delete(etags.keys().next().value);
+    }
+    return data;
+  };
 }
+
+const read = createReader();
 
 function reviewSummary(reviews) {
   const latest = new Map();
@@ -174,15 +193,16 @@ export async function board(
 
 export function watch(api, env) {
   const feeds = {};
+  const reader = createReader();
   api.get("/watch", (req, res) => res.json(feeds));
   const sources = new Map();
-  if (env.ORBIT_TRELLO === "yes") sources.set("Trello", board);
+  if (env.ORBIT_TRELLO === "yes") sources.set("Trello", () => board(reader));
   for (const repo of (env.ORBIT_REPOS || "")
     .split(",")
     .map((v) => v.trim())
     .filter(Boolean)
     .slice(0, 3))
-    sources.set("GitHub · " + repo, () => github(repo));
+    sources.set("GitHub · " + repo, () => github(repo, reader));
   async function poll() {
     await Promise.all(
       [...sources].map(async ([name, load]) => {

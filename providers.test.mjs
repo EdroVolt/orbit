@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sync, request } from "./providers.mjs";
+import { clearTokenCache, sync, request } from "./providers.mjs";
 
 const env = {
   GOOGLE_CLIENT_ID: "a",
@@ -12,7 +12,9 @@ const env = {
   SLACK_CHANNEL_IDS: "C1",
 };
 
-test("sync reports Not configured when empty, deduplicates across providers, and isolates auth failures", async (t) => {
+test("sync reports Not configured when empty, deduplicates across providers, caches OAuth bearer tokens, and isolates auth failures", async (t) => {
+  clearTokenCache();
+  t.after(clearTokenCache);
   const records = new Map();
   const add = (item) => records.set(item.id, item);
   let denied = false;
@@ -64,7 +66,7 @@ test("sync reports Not configured when empty, deduplicates across providers, and
   const retry = await sync(add, env);
   assert.equal(retry.Slack, "Reconnect");
   assert.equal(retry.Gmail, "Synced · 1");
-  assert.equal(refresh, 2);
+  assert.equal(refresh, 1);
   assert.equal(records.size, 5);
 });
 
@@ -91,6 +93,8 @@ test("request retries transient GET failures but never replays POST or 401", asy
 });
 
 test("sync accepts empty provider pages and flags malformed Outlook, Teams and Slack envelopes", async (t) => {
+  clearTokenCache();
+  t.after(clearTokenCache);
   const records = new Map();
   const add = (item) => records.set(item.id, item);
 

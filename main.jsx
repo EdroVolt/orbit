@@ -29,33 +29,25 @@ import {
   Clock3,
   Plug,
   Bell,
-  Trash2,
-  X,
-  RefreshCw,
   ChevronRight,
   Menu,
 } from "lucide-react";
 import { Button } from "./button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "./dialog";
 import { Digest, Mailbox, Sessions } from "./Workspace";
 import { briefing } from "./brief.mjs";
-import { commitOptimisticPatch, initials, reminderPreset } from "./ui";
+import { commitOptimisticPatch, initials } from "./ui";
+import {
+  apiFetch as api,
+  formatDate as date,
+  KIND_LABELS as kinds,
+  KIND_NAMES as names,
+} from "./client/api";
+import { EditorModal } from "./client/EditorModal";
+import { SettingsView } from "./client/SettingsView";
+import { ConnectionsView } from "./client/ConnectionsView";
 import "@fontsource-variable/inter";
 import "./style.css";
-const kinds = {
-  task: "Tasks",
-  project: "Projects",
-  decision: "Decisions",
-  update: "Updates",
-  message: "Inbox",
-};
+
 const icons = {
   Today: LayoutDashboard,
   Tasks: CheckCircle2,
@@ -68,39 +60,20 @@ const icons = {
   Connections: Plug,
   Settings: SlidersHorizontal,
 };
-const names = {
-  task: "task",
-  project: "project",
-  decision: "decision",
-  update: "update",
-  message: "message",
-};
-const date = (v, options) =>
-  new Date(v).toLocaleString(
-    "en-US",
-    options || {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    },
-  );
-async function api(path, method = "GET", body, signal) {
-  const r = await fetch("/api/" + path, {
-    method,
-    signal,
-    ...(method !== "GET" && {
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-  });
-  if (!r.ok)
-    throw Object.assign(Error((await r.text()).slice(0, 100)), {
-      status: r.status,
-    });
-  return r.json();
-}
+
+const WORKSPACE_PAGES = [
+  "Today",
+  "Tasks",
+  "Inbox",
+  "Projects",
+  "Decisions",
+  "Updates",
+  "Assistants",
+  "Insights",
+];
+
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+
 function Landscape() {
   return (
     <svg
@@ -166,6 +139,7 @@ function Landscape() {
     </svg>
   );
 }
+
 function route() {
   const path = location.hash.slice(1).toLowerCase();
   return (
@@ -175,145 +149,158 @@ function route() {
       : "Today")
   );
 }
+
 function App() {
   const [features, setFeatures] = useState({ meetings: [] });
-  const [palette, showPalette] = useState(false),
-    [plan, setPlan] = useState(null),
-    [feeds, setFeeds] = useState({});
-  const [items, set] = useState([]),
-    [loading, setLoading] = useState(true),
-    [page, P] = useState(route),
-    [q, Q] = useState(""),
-    [draft, D] = useState(null),
-    [confirmDelete, setConfirmDelete] = useState(false),
-    [deleting, setDeleting] = useState(false),
-    [quickTitle, setQuickTitle] = useState(""),
-    [quickBusy, setQuickBusy] = useState(false),
-    [toast, setToast] = useState(null),
-    [profileName, setProfileName] = useState(() => {
-      try {
-        return localStorage.orbitName || "";
-      } catch {
-        return "";
-      }
-    }),
-    [dark, T] = useState(() => {
-      try {
-        if (localStorage.theme) return localStorage.theme === "dark";
-      } catch {
-        /* Use the system preference when storage is blocked. */
-      }
-      return matchMedia("(prefers-color-scheme:dark)").matches;
-    }),
-    [err, E] = useState(""),
-    [syncErr, setSyncErr] = useState(""),
-    [status, S] = useState({}),
-    [accounts, A] = useState({}),
-    [sessions, setSessions] = useState([]),
-    [mailView, setMailView] = useState("Inbox"),
-    [mobile, M] = useState(false),
-    [push, B] = useState(false),
-    [testTime, setTestTime] = useState(""),
-    [busy, W] = useState(false);
+  const [palette, showPalette] = useState(false);
+  const [plan, setPlan] = useState(null);
+  const [feeds, setFeeds] = useState({});
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(route);
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState(null);
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [profileName, setProfileName] = useState(() => {
+    try {
+      return localStorage.orbitName || "";
+    } catch {
+      return "";
+    }
+  });
+  const [dark, setDark] = useState(() => {
+    try {
+      if (localStorage.theme) return localStorage.theme === "dark";
+    } catch {
+      /* Use the system preference when storage is blocked. */
+    }
+    return matchMedia("(prefers-color-scheme:dark)").matches;
+  });
+  const [err, setErr] = useState("");
+  const [syncErr, setSyncErr] = useState("");
+  const [status, setStatus] = useState({});
+  const [accounts, setAccounts] = useState({});
+  const [sessions, setSessions] = useState([]);
+  const [mailView, setMailView] = useState("Inbox");
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [testTime, setTestTime] = useState("");
+  const [syncing, setSyncing] = useState(false);
+
   const toastTimer = useRef(null);
   const syncInFlight = useRef(false);
+  const loadInFlight = useRef(null);
+
   const openDraft = useCallback((item) => {
-    setConfirmDelete(false);
-    E("");
-    D(item);
+    setErr("");
+    setDraft(item);
   }, []);
   const closeDraft = useCallback(() => {
-    setConfirmDelete(false);
-    E("");
-    D(null);
+    setErr("");
+    setDraft(null);
   }, []);
   const showToast = useCallback((message, undo) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast({ message, undo });
     toastTimer.current = setTimeout(() => setToast(null), 5000);
   }, []);
+
   useEffect(
     () => () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
     },
     [],
   );
+
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", dark ? "#13141d" : "#f7f8fc");
   }, [dark]);
+
   useEffect(() => {
-    if (!mobile) return;
+    if (!mobileMenu) return;
     const onKey = (e) => {
-      if (e.key === "Escape") M(false);
+      if (e.key === "Escape") setMobileMenu(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mobile]);
-  const load = useCallback(async () => {
-    let issue = "";
-    try {
-      for (const key of Object.keys(localStorage).filter((k) =>
-        k.startsWith("orbit.capture."),
-      )) {
-        const id = key.slice("orbit.capture.".length);
-        const title = localStorage.getItem(key);
-        if (localStorage.getItem("orbit.rejected." + id)) {
-          issue = "A draft needs recovery in Settings.";
-          continue;
-        }
-        if (title)
-          try {
-            if ((await api("capture", "POST", { id, title })).id === id)
-              localStorage.removeItem(key);
-          } catch (e) {
-            if ([400, 413, 422].includes(e.status)) {
-              localStorage.setItem("orbit.rejected." + id, "yes");
-              issue = "A draft needs recovery in Settings.";
-            } else if (!issue) issue = "Offline task pending. Will retry.";
+  }, [mobileMenu]);
+
+  const load = useCallback(() => {
+    if (loadInFlight.current) return loadInFlight.current;
+    const pending = (async () => {
+      let issue = "";
+      try {
+        for (const key of Object.keys(localStorage).filter((k) =>
+          k.startsWith("orbit.capture."),
+        )) {
+          const id = key.slice("orbit.capture.".length);
+          const title = localStorage.getItem(key);
+          if (localStorage.getItem("orbit.rejected." + id)) {
+            issue = "A draft needs recovery in Settings.";
+            continue;
           }
-      }
-    } catch {
-      issue = "Device storage unavailable";
-    }
-    try {
-      set(await api("items"));
-    } finally {
-      setLoading(false);
-    }
-    await Promise.all(
-      [
-        ["plan", setPlan],
-        ["features", setFeatures],
-        ["watch", setFeeds],
-        ["status", S],
-        ["accounts", A],
-        ["activity", setSessions],
-      ].map(async ([path, store]) => {
-        try {
-          store(await api(path));
-        } catch {
-          if (!issue) issue = "Could not refresh " + path;
+          if (title)
+            try {
+              if ((await api("capture", "POST", { id, title })).id === id)
+                localStorage.removeItem(key);
+            } catch (e) {
+              if ([400, 413, 422].includes(e.status)) {
+                localStorage.setItem("orbit.rejected." + id, "yes");
+                issue = "A draft needs recovery in Settings.";
+              } else if (!issue) issue = "Offline task pending. Will retry.";
+            }
         }
-      }),
-    );
-    setSyncErr(issue);
+      } catch {
+        issue = "Device storage unavailable";
+      }
+      try {
+        setItems(await api("items"));
+      } finally {
+        setLoading(false);
+      }
+      await Promise.all(
+        [
+          ["plan", setPlan],
+          ["features", setFeatures],
+          ["watch", setFeeds],
+          ["status", setStatus],
+          ["accounts", setAccounts],
+          ["activity", setSessions],
+        ].map(async ([path, store]) => {
+          try {
+            store(await api(path));
+          } catch {
+            if (!issue) issue = "Could not refresh " + path;
+          }
+        }),
+      );
+      setSyncErr(issue);
+    })().finally(() => {
+      if (loadInFlight.current === pending) loadInFlight.current = null;
+    });
+    loadInFlight.current = pending;
+    return pending;
   }, []);
+
   const run = useCallback(async (fn) => {
     try {
-      E("");
+      setErr("");
       await fn();
     } catch (e) {
-      E(e.message);
+      setErr(e.message);
     }
   }, []);
+
   useEffect(() => {
     const navigate = () => {
-      P(route());
-      Q("");
-      D(null);
-      M(false);
+      setPage(route());
+      setQuery("");
+      setDraft(null);
+      setMobileMenu(false);
       setMailView("Inbox");
     };
     const shortcut = (e) => {
@@ -332,44 +319,49 @@ function App() {
         } else showPalette(true);
       }
     };
+    const refreshIfVisible = () => {
+      if (!document.hidden)
+        load().catch(() => setSyncErr("Server unavailable"));
+    };
     window.addEventListener("popstate", navigate);
     window.addEventListener("keydown", shortcut);
+    document.addEventListener("visibilitychange", refreshIfVisible);
     load().catch(() => setSyncErr("Server unavailable"));
-    const i = setInterval(
-      () => load().catch(() => setSyncErr("Server unavailable")),
-      15000,
-    );
+    const timer = setInterval(refreshIfVisible, 15000);
     navigator.serviceWorker?.ready.then(async (r) =>
-      B(!!(await r.pushManager?.getSubscription())),
+      setPushEnabled(!!(await r.pushManager?.getSubscription())),
     );
     return () => {
-      clearInterval(i);
+      clearInterval(timer);
       window.removeEventListener("popstate", navigate);
       window.removeEventListener("keydown", shortcut);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
     };
   }, [load]);
-  const of = (k) => items.filter((i) => i.kind === k),
-    projects = of("project"),
-    current = projects.find((i) => i.id === page),
-    tasks = of("task").sort(
-      (a, b) =>
-        (Date.parse(a.due) || Infinity) - (Date.parse(b.due) || Infinity),
-    ),
-    brief = briefing(items, sessions),
-    { open, messages, recent } = brief,
-    today = page === "Today" && !q,
-    kind = Object.keys(kinds).find((k) => kinds[k] === page);
+
+  const ofKind = (k) => items.filter((i) => i.kind === k);
+  const projects = ofKind("project");
+  const current = projects.find((i) => i.id === page);
+  const tasks = ofKind("task").sort(
+    (a, b) => (Date.parse(a.due) || Infinity) - (Date.parse(b.due) || Infinity),
+  );
+  const brief = briefing(items, sessions);
+  const { open, messages, recent } = brief;
+  const today = page === "Today" && !query;
+  const kind = Object.keys(kinds).find((k) => kinds[k] === page);
+
   const go = (p) => {
     const target = Object.hasOwn(icons, p) ? p : "Projects";
     if (location.hash !== "#" + target.toLowerCase())
       history.pushState(null, "", "#" + target.toLowerCase());
     window.scrollTo(0, 0);
     setMailView("Inbox");
-    P(p);
-    Q("");
-    M(false);
-    E("");
+    setPage(p);
+    setQuery("");
+    setMobileMenu(false);
+    setErr("");
   };
+
   const add = (k = "task") =>
     openDraft({
       kind: k,
@@ -378,40 +370,47 @@ function App() {
       project: current?.id || "",
       due: "",
     });
+
   const save = (i) =>
     run(async () => {
       await api("items" + (i.id ? "/" + i.id : ""), i.id ? "PATCH" : "POST", i);
       closeDraft();
       await load();
     });
+
   const toggleTheme = () => {
-    try {
-      localStorage.theme = dark ? "light" : "dark";
-    } catch {
-      E("Theme will only apply until reload");
-    }
-    T(!dark);
+    setDark((prev) => {
+      const next = !prev;
+      try {
+        localStorage.theme = next ? "dark" : "light";
+      } catch {
+        setErr("Theme will only apply until reload");
+      }
+      return next;
+    });
   };
+
   const syncNow = () => {
     if (syncInFlight.current) return;
     syncInFlight.current = true;
     return run(async () => {
-      W(true);
+      setSyncing(true);
       try {
-        S(await api("sync", "POST", {}));
+        setStatus(await api("sync", "POST", {}));
         await load();
       } finally {
         syncInFlight.current = false;
-        W(false);
+        setSyncing(false);
       }
     });
   };
+
   const optimisticPatch = (item, patch, undoLabel) =>
     run(async () => {
       const { revertPatch } = await commitOptimisticPatch({
         item,
         patch,
-        apply: set,
+        apply: setItems,
         mutate: (body) => api("items/" + item.id, "PATCH", body),
         refresh: load,
         onRefreshError: () => setSyncErr("Saved. Refresh pending."),
@@ -423,7 +422,7 @@ function App() {
             await commitOptimisticPatch({
               item: { ...item, ...patch },
               patch: revertPatch,
-              apply: set,
+              apply: setItems,
               mutate: (body) => api("items/" + item.id, "PATCH", body),
               refresh: load,
               onRefreshError: () => setSyncErr("Reverted. Refresh pending."),
@@ -432,6 +431,7 @@ function App() {
         });
       }
     });
+
   const quickCapture = (e) => {
     e.preventDefault();
     const title = quickTitle.trim();
@@ -454,20 +454,24 @@ function App() {
       }
     });
   };
-  const reminder = () =>
+
+  const toggleReminder = () =>
     run(async () => {
       if (!window.PushManager || !window.Notification)
         throw Error(
           "Install Orbit on your home screen and use HTTPS to enable push.",
         );
-      if (!push && (await Notification.requestPermission()) !== "granted")
+      if (
+        !pushEnabled &&
+        (await Notification.requestPermission()) !== "granted"
+      )
         throw Error("Allow notifications in your browser settings.");
-      const r = await navigator.serviceWorker.ready,
-        s = await r.pushManager.getSubscription();
-      if (push && s) {
+      const r = await navigator.serviceWorker.ready;
+      const s = await r.pushManager.getSubscription();
+      if (pushEnabled && s) {
         await api("push", "DELETE", { endpoint: s.endpoint });
         await s.unsubscribe();
-        B(false);
+        setPushEnabled(false);
       } else {
         const sub =
           s ||
@@ -476,12 +480,13 @@ function App() {
             applicationServerKey: (await api("push")).key,
           }));
         await api("push", "POST", sub);
-        B(true);
+        setPushEnabled(true);
       }
     });
+
   function row(i) {
-    const Icon = icons[kinds[i.kind]],
-      p = projects.find((x) => x.id === i.project);
+    const Icon = icons[kinds[i.kind]];
+    const p = projects.find((x) => x.id === i.project);
     return (
       <div className="row" key={i.id}>
         {i.kind === "task" ? (
@@ -533,6 +538,7 @@ function App() {
       </div>
     );
   }
+
   function card(name, list, empty, k, link) {
     const Icon = icons[link || name] || Orbit;
     return (
@@ -564,8 +570,9 @@ function App() {
       </section>
     );
   }
+
   const nav = (p) => {
-    let Icon = icons[p];
+    const Icon = icons[p];
     return (
       <button
         key={p}
@@ -578,7 +585,30 @@ function App() {
       </button>
     );
   };
-  const field = (key, v) => D({ ...draft, [key]: v });
+
+  const quickAddForm = (
+    <form className="quick-add" onSubmit={quickCapture}>
+      <Plus />
+      <input
+        aria-label="Quick capture task"
+        placeholder="Quick-add a task and press Enter…"
+        maxLength={500}
+        disabled={quickBusy}
+        value={quickTitle}
+        onChange={(e) => setQuickTitle(e.target.value)}
+      />
+      <Button
+        type="submit"
+        size="sm"
+        disabled={quickBusy || !quickTitle.trim()}
+      >
+        {quickBusy ? "Adding…" : "Add"}
+      </Button>
+    </form>
+  );
+
+  const alertMessage = [err, syncErr].filter(Boolean).join(" · ");
+
   return (
     <div className={"app " + (dark ? "dark" : "")}>
       <Palette
@@ -593,19 +623,21 @@ function App() {
         syncNow={syncNow}
         close={() => showPalette(false)}
       />
-      {mobile && <div className="shade" onClick={() => M(false)} />}
-      <aside className={mobile ? "show" : ""}>
+      {mobileMenu && (
+        <div className="shade" onClick={() => setMobileMenu(false)} />
+      )}
+      <aside className={mobileMenu ? "show" : ""}>
         <b>
           <Orbit /> Orbit
         </b>
         <small>Workspace</small>
-        {Object.keys(icons).slice(0, -2).map(nav)}
+        {WORKSPACE_PAGES.map(nav)}
         <small>
           My projects{" "}
           <button
             aria-label="Add project"
             onClick={() => {
-              M(false);
+              setMobileMenu(false);
               add("project");
             }}
           >
@@ -635,7 +667,11 @@ function App() {
       </aside>
       <main>
         <nav>
-          <button className="hamb" aria-label="Menu" onClick={() => M(true)}>
+          <button
+            className="hamb"
+            aria-label="Menu"
+            onClick={() => setMobileMenu(true)}
+          >
             <Menu />
           </button>
           <label>
@@ -644,8 +680,8 @@ function App() {
               type="search"
               aria-label="Search workspace"
               placeholder="Search (Ctrl+K for commands)"
-              value={q}
-              onChange={(e) => Q(e.target.value)}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
             />
           </label>
           <button aria-label="Toggle theme" onClick={toggleTheme}>
@@ -663,9 +699,7 @@ function App() {
           </Button>
         </nav>
         <article>
-          {(err || syncErr) && !draft && (
-            <p role="alert">{[err, syncErr].filter(Boolean).join(" · ")}</p>
-          )}
+          {alertMessage && !draft && <p role="alert">{alertMessage}</p>}
           {loading ? (
             <div aria-busy="true" aria-label="Loading workspace">
               <div className="skeleton" style={{ height: 140 }} />
@@ -702,24 +736,7 @@ function App() {
                   </p>
                 </div>
               </div>
-              <form className="quick-add" onSubmit={quickCapture}>
-                <Plus />
-                <input
-                  aria-label="Quick capture task"
-                  placeholder="Quick-add a task and press Enter…"
-                  maxLength={500}
-                  disabled={quickBusy}
-                  value={quickTitle}
-                  onChange={(e) => setQuickTitle(e.target.value)}
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={quickBusy || !quickTitle.trim()}
-                >
-                  {quickBusy ? "Adding…" : "Add"}
-                </Button>
-              </form>
+              {quickAddForm}
               <Digest
                 brief={brief}
                 go={go}
@@ -775,19 +792,19 @@ function App() {
             </>
           ) : (
             <>
-              <h1>{q ? "Search results" : current?.title || page}</h1>
-              {q ? (
+              <h1>{query ? "Search results" : current?.title || page}</h1>
+              {query ? (
                 <>
                   {features.ai && (
                     <Related
-                      key={q}
+                      key={query}
                       api={api}
                       items={items}
-                      query={q}
+                      query={query}
                       edit={openDraft}
                     />
                   )}{" "}
-                  {card("Workspace", search(items, q), "No matches")}
+                  {card("Workspace", search(items, query), "No matches")}
                 </>
               ) : page === "Insights" ? (
                 <Insights
@@ -844,7 +861,7 @@ function App() {
                     <div key={k}>
                       {card(
                         kinds[k],
-                        of(k).filter((i) => i.project === page),
+                        ofKind(k).filter((i) => i.project === page),
                         "Nothing here yet.",
                         k,
                       )}
@@ -852,242 +869,92 @@ function App() {
                   ))}
                 </>
               ) : page === "Settings" ? (
-                <>
-                  <Recovery />
-                  <section className="planner">
-                    <h2>Workspace profile</h2>
-                    <p>
-                      Stored only in this browser to personalize your greeting
-                      and sidebar label.
-                    </p>
-                    <form
-                      key={profileName}
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const name = e.currentTarget.elements
-                          .namedItem("displayName")
-                          .value.trim();
+                <SettingsView
+                  profileName={profileName}
+                  pushEnabled={pushEnabled}
+                  testTime={testTime}
+                  onSaveProfile={(name) => {
+                    let stored = true;
+                    try {
+                      if (name) localStorage.orbitName = name;
+                      else localStorage.removeItem("orbitName");
+                    } catch {
+                      stored = false;
+                      setErr("Profile name will only apply until reload");
+                    }
+                    setProfileName(name);
+                    if (stored) showToast("Display name updated");
+                  }}
+                  onToggleReminder={toggleReminder}
+                  onScheduleTest={() =>
+                    run(async () => {
+                      const due = new Date(Date.now() + 120000);
+                      await api("items", "POST", {
+                        kind: "task",
+                        title: "Verify Orbit notification delivery",
+                        notes:
+                          "Complete this test task after receiving the notification.",
+                        due: due.toISOString(),
+                      });
+                      setTestTime(due.toLocaleTimeString());
+                      await load();
+                    })
+                  }
+                  recovery={<Recovery />}
+                  controls={
+                    <Controls
+                      plan={plan}
+                      mutate={async (path, method, body) => {
                         try {
-                          if (name) localStorage.orbitName = name;
-                          else localStorage.removeItem("orbitName");
-                        } catch {
-                          E("Profile name will only apply until reload");
+                          await api(path, method, body);
+                          setErr("");
+                          await load().catch(() =>
+                            setErr("Saved. Refresh pending."),
+                          );
+                          return true;
+                        } catch (e) {
+                          setErr(e.message);
+                          return false;
                         }
-                        setProfileName(name);
-                        showToast("Display name updated");
                       }}
-                    >
-                      <input
-                        name="displayName"
-                        aria-label="Display name"
-                        placeholder="Personal workspace"
-                        maxLength={60}
-                        defaultValue={profileName}
-                      />
-                      <Button type="submit">Save name</Button>
-                    </form>
-                  </section>
-                  <section>
-                    <header>
-                      <Bell />
-                      <h2>Task reminders</h2>
-                      <button onClick={reminder}>
-                        {push ? "Disable" : "Enable"}
-                      </button>
-                    </header>
-                    <p>
-                      Set a reminder when editing a task. On iPhone, add Orbit
-                      to your Home Screen first.
-                    </p>
-                    {push && (
-                      <p>
-                        {testTime ? (
-                          <span role="status">
-                            Close Orbit now. Your test task is due at {testTime}
-                            . Allow up to a minute for delivery.
-                          </span>
-                        ) : (
-                          <Button
-                            onClick={() =>
-                              run(async () => {
-                                const due = new Date(Date.now() + 120000);
-                                await api("items", "POST", {
-                                  kind: "task",
-                                  title: "Verify Orbit notification delivery",
-                                  notes:
-                                    "Complete this test task after receiving the notification.",
-                                  due: due.toISOString(),
-                                });
-                                setTestTime(due.toLocaleTimeString());
-                                await load();
-                              })
-                            }
-                          >
-                            Test in 2 minutes
-                          </Button>
-                        )}
-                      </p>
-                    )}
-                  </section>
-                  <Controls
-                    plan={plan}
-                    mutate={async (path, method, body) => {
-                      try {
-                        await api(path, method, body);
-                        E("");
-                        await load().catch(() => E("Saved. Refresh pending."));
-                        return true;
-                      } catch (e) {
-                        E(e.message);
-                        return false;
-                      }
-                    }}
-                  />
-                </>
+                    />
+                  }
+                />
               ) : page === "Connections" ? (
-                <>
-                  {accounts.google?.ready &&
-                    features.calendarDisabled === false && (
-                      <section>
-                        <h2>Google Calendar</h2>
-                        <p>
-                          {features.calendar
-                            ? "Reconnect with Gmail only to stop reading events in Orbit. Revoke previous grants in your Google account settings."
-                            : "Read upcoming events alongside Gmail headers."}
-                        </p>
-                        <Button
-                          onClick={() =>
-                            run(async () =>
-                              location.assign(
-                                (
-                                  await api("connect/google", "POST", {
-                                    calendar: !features.calendar,
-                                  })
-                                ).url,
-                              ),
-                            )
-                          }
-                        >
-                          {features.calendar
-                            ? "Switch to Gmail only"
-                            : "Connect Gmail + Calendar"}
-                        </Button>
-                      </section>
-                    )}
-                  <section>
-                    <header>
-                      <Plug />
-                      <h2>Read-only feeds</h2>
-                      <button disabled={busy} onClick={syncNow}>
-                        <RefreshCw />
-                        {busy ? "Syncing" : "Sync now"}
-                      </button>
-                    </header>
-                    {location.hash === "#cancelled" && (
-                      <p>Sign-in cancelled. You can try again below.</p>
-                    )}
-                    {location.hash === "#credential-error" && (
-                      <p>
-                        Orbit could not save your sign-in. Check access to the
-                        system credential store and reconnect.
-                      </p>
-                    )}
-                    {location.hash === "#failed" && (
-                      <p>
-                        Authorization failed. Check your provider settings and
-                        try again.
-                      </p>
-                    )}
-                    {Object.entries(status).map(([k, v]) => {
-                      const id =
-                        k === "Gmail"
-                          ? "google"
-                          : k === "Outlook"
-                            ? "microsoft"
-                            : null;
-                      const count = items.filter(
-                        (i) => i.kind === "message" && i.source === k,
-                      ).length;
-                      return (
-                        <div className="row" key={k}>
-                          <div className="label">
-                            <strong>{k}</strong>
-                            <small>
-                              {count > 0 && v === "Not configured"
-                                ? count + " imported · automatic sync off"
-                                : v}
-                              {plan?.health?.[k]?.success &&
-                                " · Last success " +
-                                  date(plan.health[k].success)}
-                            </small>
-                          </div>
-                          {id && accounts[id]?.ready && (
-                            <button
-                              onClick={() =>
-                                run(async () => {
-                                  const { url } = await api(
-                                    "connect/" + id,
-                                    "POST",
-                                    {},
-                                  );
-                                  location.assign(url);
-                                })
-                              }
-                            >
-                              {accounts[id].connected ? "Reconnect" : "Connect"}{" "}
-                              {id === "google" ? "Gmail" : "Microsoft"}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                    <p>
-                      Connected feeds refresh every 10 minutes while Orbit is
-                      running. Microsoft covers Outlook and selected Teams
-                      chats. Slack requires an approved workspace app.
-                    </p>
-                  </section>
-                  <section>
-                    <header>
-                      <Orbit />
-                      <h2>AI assistants</h2>
-                    </header>
-                    <p>
-                      Use the Orbit MCP tools in Codex, Claude Code or
-                      Antigravity. Try “Record a short decision in Orbit with
-                      the trade-off we discussed.” See MCP.md for setup.
-                    </p>
-                  </section>
-                  <button className="connect" onClick={() => go("Settings")}>
-                    <SlidersHorizontal /> Reminders, quiet hours & routines{" "}
-                    <ChevronRight />
-                  </button>
-                </>
+                <ConnectionsView
+                  accounts={accounts}
+                  features={features}
+                  status={status}
+                  items={items}
+                  plan={plan}
+                  busy={syncing}
+                  hash={location.hash}
+                  onSyncNow={syncNow}
+                  onToggleCalendar={() =>
+                    run(async () =>
+                      location.assign(
+                        (
+                          await api("connect/google", "POST", {
+                            calendar: !features.calendar,
+                          })
+                        ).url,
+                      ),
+                    )
+                  }
+                  onConnectProvider={(id) =>
+                    run(async () => {
+                      const { url } = await api("connect/" + id, "POST", {});
+                      location.assign(url);
+                    })
+                  }
+                  onOpenSettings={() => go("Settings")}
+                />
               ) : (
                 <>
-                  {kind === "task" && (
-                    <form className="quick-add" onSubmit={quickCapture}>
-                      <Plus />
-                      <input
-                        aria-label="Quick capture task"
-                        placeholder="Quick-add a task and press Enter…"
-                        maxLength={500}
-                        disabled={quickBusy}
-                        value={quickTitle}
-                        onChange={(e) => setQuickTitle(e.target.value)}
-                      />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={quickBusy || !quickTitle.trim()}
-                      >
-                        {quickBusy ? "Adding…" : "Add"}
-                      </Button>
-                    </form>
-                  )}
+                  {kind === "task" && quickAddForm}
                   {card(
                     page,
-                    kind === "task" ? open : of(kind),
+                    kind === "task" ? open : ofKind(kind),
                     "Nothing here yet.",
                     kind,
                   )}
@@ -1121,225 +988,25 @@ function App() {
           )}
         </div>
       )}
-      <Dialog
-        open={!!draft}
-        onOpenChange={(open) => {
-          if (!open && !deleting) closeDraft();
-        }}
-      >
-        <DialogContent>
-          {draft && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!deleting) save(draft);
-              }}
-            >
-              <DialogHeader>
-                <div>
-                  <DialogTitle>
-                    {draft.id ? "Edit" : "New"} {names[draft.kind]}
-                  </DialogTitle>
-                  <DialogDescription>
-                    Changes save directly to your local Orbit workspace.
-                  </DialogDescription>
-                </div>
-                <DialogClose asChild>
-                  <button type="button" aria-label="Close">
-                    <X />
-                  </button>
-                </DialogClose>
-              </DialogHeader>
-              {(err || syncErr) && (
-                <p role="alert">{[err, syncErr].filter(Boolean).join(" · ")}</p>
-              )}
-              <label>
-                Title
-                <input
-                  autoFocus
-                  required
-                  maxLength={500}
-                  value={draft.title}
-                  onChange={(e) => field("title", e.target.value)}
-                />
-              </label>
-              {draft.kind !== "project" && (
-                <label>
-                  Project
-                  <select
-                    value={draft.project}
-                    onChange={(e) => field("project", e.target.value)}
-                  >
-                    <option value="">No project</option>
-                    {projects.map((i) => (
-                      <option value={i.id} key={i.id}>
-                        {i.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label>
-                {draft.kind === "decision" ? "Rationale" : "Notes"}
-                <textarea
-                  rows="4"
-                  maxLength={20000}
-                  value={draft.notes}
-                  onChange={(e) => field("notes", e.target.value)}
-                />
-                <span className="char-count">
-                  {(draft.notes || "").length.toLocaleString()} / 20,000
-                </span>
-              </label>
-              {draft.kind === "task" && (
-                <label>
-                  Priority
-                  <select
-                    value={draft.priority || "Normal"}
-                    onChange={(e) => field("priority", e.target.value)}
-                  >
-                    <option>Normal</option>
-                    <option>High</option>
-                  </select>
-                </label>
-              )}
-              {draft.kind === "task" &&
-                items.some(
-                  (x) => x.id === draft.id && x.kind === "message",
-                ) && (
-                  <p>
-                    Saving replaces this message with a task visible to
-                    connected assistants. Remove private details first.
-                  </p>
-                )}
-              {draft.kind === "task" && (
-                <div className="field-block">
-                  <label htmlFor="orbit-remind-at">Remind me</label>
-                  <div
-                    className="presets"
-                    role="group"
-                    aria-label="Reminder presets"
-                  >
-                    {[
-                      ["hour", "+1h"],
-                      ["today", "Today 5pm"],
-                      ["tomorrow", "Tomorrow 9am"],
-                      ["monday", "Next Mon"],
-                      ["clear", "Clear"],
-                    ].map(([preset, label]) => (
-                      <button
-                        type="button"
-                        key={preset}
-                        onClick={() => field("due", reminderPreset(preset))}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    id="orbit-remind-at"
-                    type="datetime-local"
-                    value={
-                      draft.due
-                        ? new Date(
-                            Date.parse(draft.due) -
-                              new Date(draft.due).getTimezoneOffset() * 60000,
-                          )
-                            .toISOString()
-                            .slice(0, 16)
-                        : ""
-                    }
-                    onChange={(e) =>
-                      field(
-                        "due",
-                        e.target.value
-                          ? new Date(e.target.value).toISOString()
-                          : "",
-                      )
-                    }
-                  />
-                </div>
-              )}
-              {draft.url && (
-                <a href={draft.url} target="_blank" rel="noreferrer">
-                  Open original ↗
-                </a>
-              )}
-              <div className="editor-actions">
-                {draft.id &&
-                  (confirmDelete ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={deleting}
-                        onClick={() => {
-                          if (deleting) return;
-                          setDeleting(true);
-                          run(async () => {
-                            try {
-                              await api("items/" + draft.id, "DELETE", {});
-                              if (page === draft.id) go("Projects");
-                              closeDraft();
-                              await load();
-                            } finally {
-                              setDeleting(false);
-                            }
-                          });
-                        }}
-                      >
-                        {deleting ? "Deleting…" : "Confirm delete"}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={deleting}
-                        onClick={() => setConfirmDelete(false)}
-                      >
-                        Cancel
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      aria-label="Delete"
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setConfirmDelete(true)}
-                    >
-                      <Trash2 />
-                    </Button>
-                  ))}
-                {draft.kind === "message" && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      D({
-                        ...draft,
-                        kind: "task",
-                        done: false,
-                        archived: false,
-                        triage: "Automatic",
-                      })
-                    }
-                  >
-                    Convert to task
-                  </Button>
-                )}
-                <span className="spacer" />
-                <Button type="submit" disabled={deleting}>
-                  Save
-                </Button>
-              </div>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
+      <EditorModal
+        draft={draft}
+        items={items}
+        projects={projects}
+        alertMessage={alertMessage}
+        onChange={setDraft}
+        onClose={closeDraft}
+        onSave={save}
+        onDelete={(id) =>
+          run(async () => {
+            await api("items/" + id, "DELETE", {});
+            if (page === id) go("Projects");
+            closeDraft();
+            await load();
+          })
+        }
+      />
     </div>
   );
 }
+
 createRoot(document.getElementById("root")).render(<App />);

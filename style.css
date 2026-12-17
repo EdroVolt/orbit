@@ -8,7 +8,7 @@
   --color-accent: #f0edff;
   --color-accent-foreground: #674ad5;
   --color-background: #ffffff;
-  --color-input: #303142;
+  --color-input: #e6e8f0;
   --color-ring: #6c50df;
 }
 :root {
@@ -33,6 +33,7 @@
   --tint: #30294e;
   --danger: #f57c85;
   --color-background: #1c1d29;
+  --color-input: #303142;
   --color-secondary: #282a3b;
   --color-secondary-foreground: #f2f1fc;
   --color-accent: #30294e;

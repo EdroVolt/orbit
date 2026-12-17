@@ -1,6 +1,7 @@
 import { routines, quiet } from "./routines.mjs";
 import { watch } from "./watch.mjs";
 import { semantic } from "./semantic.mjs";
+import { migrate } from "./server/migrations.mjs";
 import express from "express";
 import { activity } from "./activity.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -33,9 +34,8 @@ while (true) {
   }
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
 }
-db.exec(
-  "PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS imports(id TEXT PRIMARY KEY)",
-);
+db.exec("PRAGMA busy_timeout=5000");
+migrate(db);
 const app = express(),
   api = express.Router();
 const remoteOrigin = process.env.ORBIT_ORIGIN

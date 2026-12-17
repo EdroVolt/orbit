@@ -32,12 +32,26 @@ async function once(url, options) {
   return response.json();
 }
 
+const tokenCache = new Map();
+export function clearTokenCache() {
+  tokenCache.clear();
+}
+const tokenCacheKey = (prefix, clientId, refreshToken) =>
+  prefix +
+  ":" +
+  createHash("sha256")
+    .update(JSON.stringify([clientId || "", refreshToken || ""]))
+    .digest("hex");
+
 async function token(env, prefix, endpoint, persist) {
   const refresh_token = env[prefix + "_REFRESH_TOKEN"];
   if (!refresh_token) return env[prefix + "_ACCESS_TOKEN"];
   const client_id = env[prefix + "_CLIENT_ID"];
   const client_secret = env[prefix + "_CLIENT_SECRET"];
   if (!client_id || (!client_secret && prefix === "GOOGLE")) throw problem(400);
+  const key = tokenCacheKey(prefix, client_id, refresh_token);
+  const cached = tokenCache.get(key);
+  if (cached && Date.now() < cached.expiresAt) return cached.access_token;
   const body = new URLSearchParams({
     grant_type: "refresh_token",
     client_id,
@@ -79,6 +93,18 @@ async function token(env, prefix, endpoint, persist) {
       )
   )
     env.ORBIT_GMAIL_ONLY = "yes";
+  const ttl = Number(result.expires_in);
+  const seconds = Number.isFinite(ttl) && ttl > 0 ? ttl : 3600;
+  if (seconds > 60) {
+    tokenCache.delete(key);
+    tokenCache.set(
+      tokenCacheKey(prefix, client_id, env[prefix + "_REFRESH_TOKEN"]),
+      {
+        access_token: result.access_token,
+        expiresAt: Date.now() + (seconds - 60) * 1000,
+      },
+    );
+  }
   return result.access_token;
 }
 
@@ -267,6 +293,23 @@ export async function sync(add, env = process.env, persist) {
           );
           return [source, "Synced · " + count];
         } catch (error) {
+          if (error?.status === 401) {
+            const prefix =
+              source === "Gmail" || source === "Calendar"
+                ? "GOOGLE"
+                : source === "Outlook" || source === "Teams"
+                  ? "MS"
+                  : null;
+            if (prefix) {
+              tokenCache.delete(
+                tokenCacheKey(
+                  prefix,
+                  env[prefix + "_CLIENT_ID"],
+                  env[prefix + "_REFRESH_TOKEN"],
+                ),
+              );
+            }
+          }
           const status = {
             400: "Check settings",
             401: "Reconnect",

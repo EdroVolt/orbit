@@ -21,9 +21,43 @@ if (import.meta.main) {
   console.log("Local model installed");
 }
 export function semantic(api, db, home, loadModel = model) {
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS embeddings(hash TEXT PRIMARY KEY, vector BLOB NOT NULL, accessed INTEGER NOT NULL)",
+  );
   let encoder,
     busy = false;
   const cache = new Map();
+  const readPersisted = db.prepare(
+    "SELECT vector FROM embeddings WHERE hash=?",
+  );
+  const writePersisted = db.prepare(
+    "INSERT OR REPLACE INTO embeddings(hash, vector, accessed) VALUES(?, ?, ?)",
+  );
+  const touchPersisted = db.prepare(
+    "UPDATE embeddings SET accessed=? WHERE hash=?",
+  );
+  const prunePersisted = db.prepare(
+    "DELETE FROM embeddings WHERE hash IN (SELECT hash FROM embeddings ORDER BY accessed DESC LIMIT -1 OFFSET 1000)",
+  );
+  function hydrate(key) {
+    if (cache.has(key)) return cache.get(key);
+    const row = readPersisted.get(key);
+    if (!row?.vector || row.vector.byteLength % 4 !== 0) return null;
+    const copy = new Uint8Array(row.vector);
+    const vector = new Float32Array(copy.buffer);
+    cache.set(key, vector);
+    touchPersisted.run(Date.now(), key);
+    return vector;
+  }
+  function remember(key, vector) {
+    const owned = new Float32Array(vector);
+    cache.set(key, owned);
+    writePersisted.run(
+      key,
+      new Uint8Array(owned.buffer, owned.byteOffset, owned.byteLength),
+      Date.now(),
+    );
+  }
   api.post("/related", async (req, res) => {
     if (!home) return res.sendStatus(404);
     if (busy) return res.sendStatus(429);
@@ -62,14 +96,15 @@ export function semantic(api, db, home, loadModel = model) {
       for (let i = 0; i < docs.length; i += 8) {
         if (res.destroyed || res.closed) return;
         const batch = docs.slice(i, i + 8);
-        const missing = batch.filter((d) => !cache.has(d.key));
+        const missing = batch.filter((d) => !hydrate(d.key));
         if (missing.length) {
           const vectors = await encoder(
             missing.map((d) => d.text),
             { pooling: "mean", normalize: true },
           );
           if (res.destroyed || res.closed) return;
-          missing.forEach((d, j) => cache.set(d.key, vectors[j].data.slice()));
+          missing.forEach((d, j) => remember(d.key, vectors[j].data));
+          prunePersisted.run();
         }
         for (const { item, key } of batch) {
           const vector = cache.get(key);

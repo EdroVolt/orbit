@@ -1,0 +1,84 @@
+import { useState, type ReactNode } from "react";
+import { Bell } from "lucide-react";
+import { Button } from "../button.tsx";
+
+interface SettingsViewProps {
+  profileName: string;
+  pushEnabled: boolean;
+  testTime: string;
+  onSaveProfile: (name: string) => void;
+  onToggleReminder: () => void;
+  onScheduleTest: () => void;
+  recovery: ReactNode;
+  controls: ReactNode;
+}
+
+export function SettingsView({
+  profileName,
+  pushEnabled,
+  testTime,
+  onSaveProfile,
+  onToggleReminder,
+  onScheduleTest,
+  recovery,
+  controls,
+}: SettingsViewProps) {
+  const [nameInput, setNameInput] = useState(profileName);
+
+  return (
+    <>
+      {recovery}
+      <section className="planner">
+        <h2>Workspace profile</h2>
+        <p>
+          Stored only in this browser to personalize your greeting and sidebar
+          label.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = nameInput.trim();
+            setNameInput(trimmed);
+            onSaveProfile(trimmed);
+          }}
+        >
+          <input
+            name="displayName"
+            aria-label="Display name"
+            placeholder="Personal workspace"
+            maxLength={60}
+            value={nameInput}
+            onChange={(e) => setNameInput(e.target.value)}
+          />
+          <Button type="submit">Save name</Button>
+        </form>
+      </section>
+      <section>
+        <header>
+          <Bell />
+          <h2>Task reminders</h2>
+          <button onClick={onToggleReminder}>
+            {pushEnabled ? "Disable" : "Enable"}
+          </button>
+        </header>
+        <p>
+          Set a reminder when editing a task. On iPhone, add Orbit to your Home
+          Screen first.
+        </p>
+        {pushEnabled && (
+          <p>
+            {testTime ? (
+              <span role="status">
+                Close Orbit now. Your test task is due at {testTime}. Allow up
+                to a minute for delivery.
+              </span>
+            ) : (
+              <Button onClick={onScheduleTest}>Test in 2 minutes</Button>
+            )}
+          </p>
+        )}
+      </section>
+      {controls}
+    </>
+  );
+}
