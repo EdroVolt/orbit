@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "./dialog";
 import { category } from "./brief.mjs";
 import { week, blocked } from "./focus.mjs";
+import { paletteActions } from "./ui";
 import "./planner.css";
 const when = (t) =>
   new Date(t).toLocaleString(undefined, {
@@ -385,7 +393,7 @@ export function Agenda({ brief, edit, features, api, items }) {
   return (
     <section className="planner">
       <header>
-        <h2>Up next</h2>
+        <h2>Schedule</h2>
         <button
           onClick={() => {
             try {
@@ -396,19 +404,18 @@ export function Agenda({ brief, edit, features, api, items }) {
             toggle(!visible);
           }}
         >
-          {visible ? "Hide agenda" : "Show agenda"}
+          {visible ? "Hide schedule" : "Show schedule"}
         </button>
       </header>
       {visible && (
         <>
           <p>
-            {brief.open[0]
-              ? "Start with " + brief.open[0].title
-              : "No open tasks"}{" "}
-            ·{" "}
             {features.calendarError
               ? "Calendar unavailable"
-              : meetings.length + " upcoming meetings"}{" "}
+              : meetings.length +
+                (meetings.length === 1
+                  ? " upcoming meeting"
+                  : " upcoming meetings")}{" "}
             · {waiting.length} waiting
           </p>
           {features.ai && (
@@ -444,43 +451,102 @@ export function Agenda({ brief, edit, features, api, items }) {
     </section>
   );
 }
-export function Palette({ pages, go, add, close }) {
+export function Palette({
+  open,
+  pages,
+  projects = [],
+  items = [],
+  go,
+  add,
+  edit,
+  toggleTheme,
+  syncNow,
+  close,
+}) {
   const [term, set] = useState("");
-  const actions = [
-    ...pages.map((p) => [p, () => go(p)]),
-    ...["task", "decision", "project", "update"].map((k) => [
-      "New " + k,
-      () => add(k),
-    ]),
-  ].filter(([label]) => label.toLowerCase().includes(term.toLowerCase()));
+  const [selected, setSelected] = useState(0);
+  const actions = paletteActions({
+    pages,
+    projects,
+    items,
+    term,
+    go,
+    add,
+    edit,
+    toggleTheme,
+    syncNow,
+  });
+  const active = actions.length ? Math.min(selected, actions.length - 1) : 0;
   const choose = (fn) => {
+    set("");
+    setSelected(0);
     close();
     fn();
   };
   return (
-    <dialog
-      className="palette"
-      ref={(el) => {
-        if (el && !el.open) el.showModal();
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          set("");
+          setSelected(0);
+          close();
+        }
       }}
-      onCancel={close}
     >
-      <input
-        autoFocus
-        placeholder="Go to or create…"
-        aria-label="Command"
-        value={term}
-        onChange={(e) => set(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && actions.length) choose(actions[0][1]);
-        }}
-      />
-      {actions.map(([label, fn]) => (
-        <button className="row" key={label} onClick={() => choose(fn)}>
-          {label}
-        </button>
-      ))}
-      <button onClick={close}>Close · Esc</button>
-    </dialog>
+      <DialogContent data-palette="true" className="palette">
+        <DialogHeader>
+          <DialogTitle>Command palette</DialogTitle>
+          <DialogDescription>
+            Jump to pages, projects, records, or actions.
+          </DialogDescription>
+        </DialogHeader>
+        <input
+          autoFocus
+          placeholder="Type a page, project, task, or action…"
+          aria-label="Command"
+          value={term}
+          onChange={(e) => {
+            set(e.target.value);
+            setSelected(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" && actions.length) {
+              e.preventDefault();
+              setSelected((active + 1) % actions.length);
+            } else if (e.key === "ArrowUp" && actions.length) {
+              e.preventDefault();
+              setSelected((active - 1 + actions.length) % actions.length);
+            } else if (e.key === "Enter" && actions.length) {
+              e.preventDefault();
+              choose(actions[active].run);
+            }
+          }}
+        />
+        <div className="palette-list" role="listbox" aria-label="Commands">
+          {actions.map((cmd, idx) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={idx === active}
+              className={"row palette-item" + (idx === active ? " active" : "")}
+              key={cmd.id}
+              onMouseEnter={() => setSelected(idx)}
+              onClick={() => choose(cmd.run)}
+            >
+              <span className="label">{cmd.label}</span>
+              <span className="palette-group">{cmd.group}</span>
+            </button>
+          ))}
+          {!actions.length && <p className="empty">No matching commands.</p>}
+        </div>
+        <div className="palette-foot">
+          <small>↑↓ navigate · Enter run · Esc close</small>
+          <Button type="button" variant="ghost" size="sm" onClick={close}>
+            Close
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

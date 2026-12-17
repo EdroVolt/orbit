@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  applyOptimisticItem,
+  initials,
+  paletteActions,
+  reminderPreset,
+} from "./ui.ts";
+
+test("reminderPreset computes valid future timestamps and clears cleanly", () => {
+  const morning = new Date(2026, 5, 10, 10, 15, 0, 0); // Wed Jun 10 2026 10:15
+  assert.equal(reminderPreset("clear", morning), "");
+
+  const plusHour = new Date(reminderPreset("hour", morning));
+  assert.equal(plusHour.getTime() - morning.getTime(), 3600000);
+
+  const todayFive = new Date(reminderPreset("today", morning));
+  assert.equal(todayFive.getHours(), 17);
+  assert.equal(todayFive.getDate(), 10);
+
+  const evening = new Date(2026, 5, 10, 19, 30, 0, 0);
+  const laterToday = new Date(reminderPreset("today", evening));
+  assert.ok(laterToday.getTime() > evening.getTime());
+
+  const tomorrow = new Date(reminderPreset("tomorrow", morning));
+  assert.equal(tomorrow.getDate(), 11);
+  assert.equal(tomorrow.getHours(), 9);
+
+  const monday = new Date(reminderPreset("monday", morning));
+  assert.equal(monday.getDay(), 1);
+  assert.equal(monday.getHours(), 9);
+  assert.ok(monday.getTime() > morning.getTime());
+
+  const onMonday = new Date(2026, 5, 15, 10, 0, 0, 0); // Mon Jun 15
+  const nextMonday = new Date(reminderPreset("monday", onMonday));
+  assert.equal(nextMonday.getDay(), 1);
+  assert.equal(nextMonday.getDate(), 22);
+});
+
+test("applyOptimisticItem updates matching records immutably and returns rollback snapshot", () => {
+  const items = [
+    { id: "1", title: "A", done: false },
+    { id: "2", title: "B", done: false },
+  ];
+  const { next, previous } = applyOptimisticItem(items, "1", { done: true });
+  assert.equal(previous?.done, false);
+  assert.equal(next[0].done, true);
+  assert.equal(items[0].done, false);
+  assert.equal(
+    applyOptimisticItem(items, "missing", { done: true }).previous,
+    undefined,
+  );
+});
+
+test("initials derives crisp avatar labels with fallback", () => {
+  assert.equal(initials("Orbit Workspace"), "OW");
+  assert.equal(initials("Alex"), "AL");
+  assert.equal(initials("   "), "OR");
+});
+
+test("paletteActions indexes pages, projects, quick actions and matching active records", () => {
+  const hits = [];
+  const commands = paletteActions({
+    pages: ["Today", "Tasks", "Settings"],
+    projects: [{ id: "p1", kind: "project", title: "Apollo" }],
+    items: [
+      { id: "t1", kind: "task", title: "Apollo release checklist" },
+      { id: "m1", kind: "message", title: "Apollo private email" },
+      { id: "t2", kind: "task", title: "Apollo archived", archived: true },
+    ],
+    term: "apollo",
+    go: (x) => hits.push("go:" + x),
+    add: (k) => hits.push("add:" + k),
+    edit: (i) => hits.push("edit:" + i.id),
+    toggleTheme: () => hits.push("theme"),
+    syncNow: () => hits.push("sync"),
+  });
+
+  assert.deepEqual(
+    commands.map((c) => c.id),
+    ["project:p1", "item:t1"],
+  );
+  commands[0].run();
+  commands[1].run();
+  assert.deepEqual(hits, ["go:p1", "edit:t1"]);
+});
