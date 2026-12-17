@@ -75,8 +75,11 @@ export function initials(name: string): string {
     .split(/\s+/)
     .filter(Boolean);
   if (!parts.length) return "OR";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  if (parts.length === 1)
+    return Array.from(parts[0]).slice(0, 2).join("").toUpperCase();
+  const first = Array.from(parts[0])[0] || "";
+  const last = Array.from(parts[parts.length - 1])[0] || "";
+  return (first + last).toUpperCase() || "OR";
 }
 
 export function paletteActions(options: {
@@ -140,13 +143,13 @@ export function paletteActions(options: {
           (i) =>
             ["task", "decision", "update"].includes(i.kind) &&
             !i.archived &&
-            (i.title.toLowerCase().includes(query) ||
+            ((i.title || "").toLowerCase().includes(query) ||
               (i.notes || "").toLowerCase().includes(query)),
         )
         .slice(0, 6)
         .map((i) => ({
           id: "item:" + i.id,
-          label: i.title,
+          label: i.title || "(Untitled)",
           group:
             i.kind === "task"
               ? "Task"

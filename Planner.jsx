@@ -465,46 +465,58 @@ export function Palette({
 }) {
   const [term, set] = useState("");
   const [selected, setSelected] = useState(0);
-  const actions = paletteActions({
-    pages,
-    projects,
-    items,
-    term,
-    go,
-    add,
-    edit,
-    toggleTheme,
-    syncNow,
-  });
+  const listRef = useRef(null);
+  const actions = open
+    ? paletteActions({
+        pages,
+        projects,
+        items,
+        term,
+        go,
+        add,
+        edit,
+        toggleTheme,
+        syncNow,
+      })
+    : [];
   const active = actions.length ? Math.min(selected, actions.length - 1) : 0;
-  const choose = (fn) => {
+  const dismiss = () => {
     set("");
     setSelected(0);
     close();
+  };
+  const choose = (fn) => {
+    dismiss();
     fn();
   };
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const node = listRef.current.children[active];
+    node?.scrollIntoView?.({ block: "nearest" });
+  }, [active, open]);
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) {
-          set("");
-          setSelected(0);
-          close();
-        }
+        if (!next) dismiss();
       }}
     >
       <DialogContent data-palette="true" className="palette">
         <DialogHeader>
-          <DialogTitle>Command palette</DialogTitle>
-          <DialogDescription>
-            Jump to pages, projects, records, or actions.
-          </DialogDescription>
+          <div>
+            <DialogTitle>Command palette</DialogTitle>
+            <DialogDescription>
+              Jump to pages, projects, records, or actions.
+            </DialogDescription>
+          </div>
         </DialogHeader>
         <input
           autoFocus
           placeholder="Type a page, project, task, or action…"
           aria-label="Command"
+          aria-activedescendant={
+            actions[active] ? "palette-opt-" + active : undefined
+          }
           value={term}
           onChange={(e) => {
             set(e.target.value);
@@ -523,9 +535,15 @@ export function Palette({
             }
           }}
         />
-        <div className="palette-list" role="listbox" aria-label="Commands">
+        <div
+          ref={listRef}
+          className="palette-list"
+          role="listbox"
+          aria-label="Commands"
+        >
           {actions.map((cmd, idx) => (
             <button
+              id={"palette-opt-" + idx}
               type="button"
               role="option"
               aria-selected={idx === active}
@@ -542,7 +560,7 @@ export function Palette({
         </div>
         <div className="palette-foot">
           <small>↑↓ navigate · Enter run · Esc close</small>
-          <Button type="button" variant="ghost" size="sm" onClick={close}>
+          <Button type="button" variant="ghost" size="sm" onClick={dismiss}>
             Close
           </Button>
         </div>

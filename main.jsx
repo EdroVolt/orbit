@@ -186,7 +186,9 @@ function App() {
     [q, Q] = useState(""),
     [draft, D] = useState(null),
     [confirmDelete, setConfirmDelete] = useState(false),
+    [deleting, setDeleting] = useState(false),
     [quickTitle, setQuickTitle] = useState(""),
+    [quickBusy, setQuickBusy] = useState(false),
     [toast, setToast] = useState(null),
     [profileName, setProfileName] = useState(() => {
       try {
@@ -214,6 +216,7 @@ function App() {
     [testTime, setTestTime] = useState(""),
     [busy, W] = useState(false);
   const toastTimer = useRef(null);
+  const syncInFlight = useRef(false);
   const openDraft = useCallback((item) => {
     setConfirmDelete(false);
     E("");
@@ -317,7 +320,9 @@ function App() {
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "k" &&
-        !document.querySelector("[role=dialog]:not([data-palette])")
+        !document.querySelector(
+          "[role=dialog]:not([data-palette]),dialog[open]",
+        )
       ) {
         e.preventDefault();
         const input = document.querySelector("[data-palette] input");
@@ -387,38 +392,53 @@ function App() {
     }
     T(!dark);
   };
-  const syncNow = () =>
-    run(async () => {
+  const syncNow = () => {
+    if (syncInFlight.current) return;
+    syncInFlight.current = true;
+    return run(async () => {
       W(true);
       try {
         S(await api("sync", "POST", {}));
         await load();
       } finally {
+        syncInFlight.current = false;
         W(false);
       }
     });
+  };
   const optimisticPatch = (item, patch, undoLabel) => {
-    const { next, previous } = applyOptimisticItem(items, item.id, patch);
-    if (!previous) return save({ ...item, ...patch });
-    set(next);
+    const revertPatch = Object.fromEntries(
+      Object.keys(patch).map((key) => [
+        key,
+        item[key] !== undefined
+          ? item[key]
+          : key === "triage"
+            ? "Automatic"
+            : false,
+      ]),
+    );
+    set((curr) => applyOptimisticItem(curr, item.id, patch).next);
     return run(async () => {
       try {
-        await api("items/" + item.id, "PATCH", { ...previous, ...patch });
+        await api("items/" + item.id, "PATCH", patch);
         if (undoLabel) {
           showToast(undoLabel, () => {
             setToast(null);
-            set((curr) =>
-              curr.map((x) => (x.id === previous.id ? previous : x)),
-            );
+            set((curr) => applyOptimisticItem(curr, item.id, revertPatch).next);
             run(async () => {
-              await api("items/" + previous.id, "PATCH", previous);
-              await load();
+              try {
+                await api("items/" + item.id, "PATCH", revertPatch);
+                await load();
+              } catch (undoErr) {
+                set((curr) => applyOptimisticItem(curr, item.id, patch).next);
+                throw undoErr;
+              }
             });
           });
         }
         await load();
       } catch (error) {
-        set((curr) => curr.map((x) => (x.id === previous.id ? previous : x)));
+        set((curr) => applyOptimisticItem(curr, item.id, revertPatch).next);
         throw error;
       }
     });
@@ -426,18 +446,23 @@ function App() {
   const quickCapture = (e) => {
     e.preventDefault();
     const title = quickTitle.trim();
-    if (!title) return;
+    if (!title || quickBusy) return;
+    setQuickBusy(true);
     run(async () => {
-      await api("items", "POST", {
-        kind: "task",
-        title,
-        notes: "",
-        project: current?.id || "",
-        due: "",
-      });
-      setQuickTitle("");
-      showToast("Task added");
-      await load();
+      try {
+        await api("items", "POST", {
+          kind: "task",
+          title,
+          notes: "",
+          project: current?.id || "",
+          due: "",
+        });
+        setQuickTitle((curr) => (curr.trim() === title ? "" : curr));
+        showToast("Task added");
+        await load();
+      } finally {
+        setQuickBusy(false);
+      }
     });
   };
   const reminder = () =>
@@ -694,11 +719,16 @@ function App() {
                   aria-label="Quick capture task"
                   placeholder="Quick-add a task and press Enter…"
                   maxLength={500}
+                  disabled={quickBusy}
                   value={quickTitle}
                   onChange={(e) => setQuickTitle(e.target.value)}
                 />
-                <Button type="submit" size="sm" disabled={!quickTitle.trim()}>
-                  Add
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={quickBusy || !quickTitle.trim()}
+                >
+                  {quickBusy ? "Adding…" : "Add"}
                 </Button>
               </form>
               <Digest
@@ -841,6 +871,7 @@ function App() {
                       and sidebar label.
                     </p>
                     <form
+                      key={profileName}
                       onSubmit={(e) => {
                         e.preventDefault();
                         const name = e.currentTarget.elements
@@ -1051,15 +1082,16 @@ function App() {
                         aria-label="Quick capture task"
                         placeholder="Quick-add a task and press Enter…"
                         maxLength={500}
+                        disabled={quickBusy}
                         value={quickTitle}
                         onChange={(e) => setQuickTitle(e.target.value)}
                       />
                       <Button
                         type="submit"
                         size="sm"
-                        disabled={!quickTitle.trim()}
+                        disabled={quickBusy || !quickTitle.trim()}
                       >
-                        Add
+                        {quickBusy ? "Adding…" : "Add"}
                       </Button>
                     </form>
                   )}
@@ -1191,9 +1223,13 @@ function App() {
                   </p>
                 )}
               {draft.kind === "task" && (
-                <label>
-                  Remind me
-                  <div className="presets">
+                <div className="field-block">
+                  <label htmlFor="orbit-remind-at">Remind me</label>
+                  <div
+                    className="presets"
+                    role="group"
+                    aria-label="Reminder presets"
+                  >
                     {[
                       ["hour", "+1h"],
                       ["today", "Today 5pm"],
@@ -1211,6 +1247,7 @@ function App() {
                     ))}
                   </div>
                   <input
+                    id="orbit-remind-at"
                     type="datetime-local"
                     value={
                       draft.due
@@ -1231,7 +1268,7 @@ function App() {
                       )
                     }
                   />
-                </label>
+                </div>
               )}
               {draft.url && (
                 <a href={draft.url} target="_blank" rel="noreferrer">
@@ -1246,16 +1283,23 @@ function App() {
                         type="button"
                         variant="destructive"
                         size="sm"
-                        onClick={() =>
+                        disabled={deleting}
+                        onClick={() => {
+                          if (deleting) return;
+                          setDeleting(true);
                           run(async () => {
-                            await api("items/" + draft.id, "DELETE", {});
-                            if (page === draft.id) go("Projects");
-                            closeDraft();
-                            await load();
-                          })
-                        }
+                            try {
+                              await api("items/" + draft.id, "DELETE", {});
+                              if (page === draft.id) go("Projects");
+                              closeDraft();
+                              await load();
+                            } finally {
+                              setDeleting(false);
+                            }
+                          });
+                        }}
                       >
-                        Confirm delete
+                        {deleting ? "Deleting…" : "Confirm delete"}
                       </Button>
                       <Button
                         type="button"

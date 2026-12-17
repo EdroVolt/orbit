@@ -52,9 +52,10 @@ test("applyOptimisticItem updates matching records immutably and returns rollbac
   );
 });
 
-test("initials derives crisp avatar labels with fallback", () => {
+test("initials derives crisp avatar labels with fallback and Unicode safety", () => {
   assert.equal(initials("Orbit Workspace"), "OW");
   assert.equal(initials("Alex"), "AL");
+  assert.equal(initials("🚀 Orbit"), "🚀O");
   assert.equal(initials("   "), "OR");
 });
 
