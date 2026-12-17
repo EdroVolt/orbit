@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdtempSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:net";
 
 async function availablePort() {
@@ -31,8 +32,9 @@ test("CRUD, project links, origin protection and restart", async () => {
       {
         env: {
           PORT: port,
-          ORBIT_ORIGIN: "https://orbit.test",
+          ORBIT_ORIGIN: "https://orbit.test/",
           ORBIT_TAILSCALE_USER: "owner@example.com",
+          GOOGLE_ACCESS_TOKEN: "demo-token",
           ORBIT_DATA: dir,
           SystemRoot: process.env.SystemRoot || "",
         },
@@ -73,13 +75,14 @@ test("CRUD, project links, origin protection and restart", async () => {
     assert.equal(captures.length, 1);
 
     const { get } = await import("node:http");
-    const checkOwner = (login) =>
+    const checkOwner = (login, origin) =>
       new Promise((resolve, reject) => {
         get(
           base + "/api/status",
           {
             headers: {
               Host: "orbit.test",
+              ...(origin ? { Origin: origin } : {}),
               ...(login ? { "Tailscale-User-Login": login } : {}),
             },
           },
@@ -91,7 +94,9 @@ test("CRUD, project links, origin protection and restart", async () => {
       });
     assert.equal(await checkOwner(), 403);
     assert.equal(await checkOwner("someone@example.com"), 403);
-    assert.equal(await checkOwner("owner@example.com"), 200);
+    assert.equal(await checkOwner("owner@example.com", "https://orbit.test"), 200);
+    const features = await (await fetch(base + "/api/features")).json();
+    assert.equal(features.calendar, true);
     assert.equal(
       (await request("GET", "", {}, "https://untrusted.example")).status,
       403,
@@ -142,9 +147,24 @@ test("CRUD, project links, origin protection and restart", async () => {
     ).json();
     assert.equal(updated.triage, "Waiting");
     assert.equal(updated.archived, true);
+    const converted = await (
+      await request("PATCH", "/" + msg.id, { kind: "task" })
+    ).json();
+    assert.equal(converted.kind, "task");
+    assert.equal(converted.archived, false);
+    assert.equal(converted.triage, "Automatic");
     assert.equal((await request("DELETE", "/" + project.id)).status, 409);
     await request("PATCH", "/" + task.id, { done: true });
     await stop();
+    const checkDb = new DatabaseSync(join(dir, "orbit.db"), { readOnly: true });
+    try {
+      assert.equal(
+        checkDb.prepare("PRAGMA journal_mode").get().journal_mode,
+        "wal",
+      );
+    } finally {
+      checkDb.close();
+    }
     await start();
     assert.equal((await capture(payload)).status, 200);
     assert.equal(

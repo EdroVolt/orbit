@@ -114,10 +114,12 @@ export function Digest({ brief, go, edit, review }) {
     </section>
   );
 }
-export function Mailbox({ items, edit, save, initial }) {
-  const [filter, F] = useState(initial),
+export function Mailbox({ items, edit, save, filter: controlled, onFilter }) {
+  const [localFilter, setLocalFilter] = useState("Inbox"),
     [source, S] = useState("All sources"),
     [term, Q] = useState("");
+  const filter = controlled ?? localFilter;
+  const F = onFilter ?? setLocalFilter;
   const all = items.filter((x) => x.kind === "message");
   const rows = all.filter(
     (x) =>

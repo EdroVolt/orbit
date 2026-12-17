@@ -74,6 +74,25 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
         { headers: { cookie: send ? cookie : "" }, redirect: "manual" },
       );
   }
+  const remoteAccounts = await (
+    await http(base + "/api/accounts", {
+      headers: { "Tailscale-User-Login": "owner@example.com" },
+    })
+  ).json();
+  assert.equal(remoteAccounts.google.ready, false);
+  assert.equal(
+    (
+      await http(base + "/api/connect/google", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Tailscale-User-Login": "owner@example.com",
+        },
+        body: "{}",
+      })
+    ).status,
+    403,
+  );
   const cancel = await start("microsoft");
   assert.equal((await cancel(false)).headers.get("location"), "/#cancelled");
   const stale = await start("google");

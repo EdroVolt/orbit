@@ -62,7 +62,9 @@ self.addEventListener("notificationclick", (event) => {
         type: "window",
         includeUncontrolled: true,
       });
-      const app = windows.find((w) => w.url === self.registration.scope);
+      const app = windows.find((w) =>
+        w.url.startsWith(self.registration.scope),
+      );
       if (app) return app.focus();
       return clients.openWindow("/");
     })(),

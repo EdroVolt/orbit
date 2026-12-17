@@ -14,6 +14,11 @@ export function metadata(input, source, project) {
       .digest("hex"),
   };
 }
+export function activityUrl(env = process.env) {
+  const endpoint = new URL("http://127.0.0.1:4321/api/activity");
+  endpoint.port = env.ORBIT_MCP_PORT || env.PORT || "4321";
+  return endpoint.href;
+}
 if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
@@ -25,7 +30,7 @@ if (
       process.argv[3],
     );
     if (body)
-      await fetch("http://127.0.0.1:4321/api/activity", {
+      await fetch(activityUrl(), {
         method: "POST",
         redirect: "error",
         headers: { "Content-Type": "application/json" },

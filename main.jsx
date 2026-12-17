@@ -75,11 +75,14 @@ const date = (v, options) =>
       minute: "2-digit",
     },
   );
-async function api(path, method = "GET", body) {
+async function api(path, method = "GET", body, signal) {
   const r = await fetch("/api/" + path, {
     method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    signal,
+    ...(method !== "GET" && {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
   });
   if (!r.ok)
     throw Object.assign(Error((await r.text()).slice(0, 100)), {
@@ -180,6 +183,7 @@ function App() {
       return matchMedia("(prefers-color-scheme:dark)").matches;
     }),
     [err, E] = useState(""),
+    [syncErr, setSyncErr] = useState(""),
     [status, S] = useState({}),
     [accounts, A] = useState({}),
     [sessions, setSessions] = useState([]),
@@ -189,6 +193,7 @@ function App() {
     [testTime, setTestTime] = useState(""),
     [busy, W] = useState(false);
   const load = useCallback(async () => {
+    let issue = "";
     try {
       for (const key of Object.keys(localStorage).filter((k) =>
         k.startsWith("orbit.capture."),
@@ -196,7 +201,7 @@ function App() {
         const id = key.slice("orbit.capture.".length);
         const title = localStorage.getItem(key);
         if (localStorage.getItem("orbit.rejected." + id)) {
-          E("A draft needs recovery in Connections.");
+          issue = "A draft needs recovery in Connections.";
           continue;
         }
         if (title)
@@ -206,12 +211,12 @@ function App() {
           } catch (e) {
             if ([400, 413, 422].includes(e.status)) {
               localStorage.setItem("orbit.rejected." + id, "yes");
-              E("A draft needs recovery in Connections.");
-            } else E("Offline task pending. Will retry.");
+              issue = "A draft needs recovery in Connections.";
+            } else issue = "Offline task pending. Will retry.";
           }
       }
     } catch {
-      E("Device storage unavailable");
+      issue = "Device storage unavailable";
     }
     set(await api("items"));
     await Promise.all(
@@ -226,10 +231,11 @@ function App() {
         try {
           store(await api(path));
         } catch {
-          E("Could not refresh " + path);
+          issue = "Could not refresh " + path;
         }
       }),
     );
+    setSyncErr(issue);
   }, []);
   const run = useCallback(async (fn) => {
     try {
@@ -259,9 +265,9 @@ function App() {
     };
     window.addEventListener("popstate", navigate);
     window.addEventListener("keydown", shortcut);
-    run(load);
+    load().catch(() => setSyncErr("Server unavailable"));
     const i = setInterval(
-      () => load().catch(() => E("Server unavailable")),
+      () => load().catch(() => setSyncErr("Server unavailable")),
       15000,
     );
     navigator.serviceWorker?.ready.then(async (r) =>
@@ -272,7 +278,7 @@ function App() {
       window.removeEventListener("popstate", navigate);
       window.removeEventListener("keydown", shortcut);
     };
-  }, [load, run]);
+  }, [load]);
   const of = (k) => items.filter((i) => i.kind === k),
     projects = of("project"),
     current = projects.find((i) => i.id === page),
@@ -507,7 +513,7 @@ function App() {
           </Button>
         </nav>
         <article>
-          {err && !draft && <p role="alert">{err}</p>}
+          {(err || syncErr) && !draft && <p role="alert">{err || syncErr}</p>}
           {today ? (
             <>
               <div className="hero">
@@ -620,7 +626,8 @@ function App() {
                     items={items}
                     save={save}
                     edit={D}
-                    initial={mailView}
+                    filter={mailView}
+                    onFilter={setMailView}
                   />
                 </>
               ) : page === "Assistants" ? (
@@ -977,7 +984,17 @@ function App() {
                 </button>
               )}
               {draft.kind === "message" && (
-                <button type="button" onClick={() => field("kind", "task")}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    D({
+                      ...draft,
+                      kind: "task",
+                      archived: false,
+                      triage: "Automatic",
+                    })
+                  }
+                >
                   Convert to task
                 </button>
               )}

@@ -73,4 +73,12 @@ for (const failure of [503, "network", 401, "post"]) {
     assert.equal(calls, 2);
   }
 }
+globalThis.fetch = async (url) => {
+  if (url.includes("oauth2.googleapis.com"))
+    return Response.json({ access_token: "test" });
+  if (url.includes("slack.com")) return Response.json({ ok: true });
+  return Response.json({});
+};
+for (const state of Object.values(await sync(add, env)))
+  assert.equal(state, "Synced · 0");
 assert.equal(records.size, 5);

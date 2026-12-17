@@ -14,29 +14,32 @@ const port = Number(process.env.PORT || 4321),
 mkdirSync(dir, { recursive: true });
 const db = new DatabaseSync(dir + "/orbit.db");
 db.exec(
-  "CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS imports(id TEXT PRIMARY KEY)",
+  "PRAGMA journal_mode=WAL;PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS imports(id TEXT PRIMARY KEY)",
 );
 const app = express(),
   api = express.Router();
+const remoteOrigin = process.env.ORBIT_ORIGIN
+  ? new URL(process.env.ORBIT_ORIGIN)
+  : null;
 const origins = [
   "http://localhost:" + port,
   "http://127.0.0.1:" + port,
-  process.env.ORBIT_ORIGIN,
+  remoteOrigin?.origin,
 ].filter(Boolean);
+const allowedHosts = new Set(origins.map((x) => new URL(x).host));
+const allowedOrigins = new Set(origins);
 app.use((req, res, next) => {
   const owner = process.env.ORBIT_TAILSCALE_USER;
   const login = req.get("Tailscale-User-Login");
-  const remote =
-    !!process.env.ORBIT_ORIGIN &&
-    new URL(process.env.ORBIT_ORIGIN).host === req.headers.host;
+  const remote = !!remoteOrigin && remoteOrigin.host === req.headers.host;
   if (
     (remote || login || req.get("X-Forwarded-For")) &&
     (!remote || !owner || login !== owner)
   )
     return res.sendStatus(403);
   if (
-    !origins.some((x) => new URL(x).host === req.headers.host) ||
-    (req.headers.origin && !origins.includes(req.headers.origin)) ||
+    !allowedHosts.has(req.headers.host) ||
+    (req.headers.origin && !allowedOrigins.has(req.headers.origin)) ||
     (req.headers["sec-fetch-site"] === "cross-site" &&
       req.path.startsWith("/api"))
   )
@@ -73,7 +76,7 @@ const schema = z.object({
     .default("Automatic"),
   url: z
     .literal("")
-    .or(z.string().regex(/^https:\/\//))
+    .or(z.string().regex(/^https:\/\//i))
     .optional(),
 });
 const get = (id) =>
@@ -104,7 +107,9 @@ api.get("/features", (req, res) =>
     meetings,
     calendar:
       process.env.ORBIT_GMAIL_ONLY !== "yes" &&
-      !!process.env.GOOGLE_REFRESH_TOKEN,
+      Boolean(
+        process.env.GOOGLE_REFRESH_TOKEN || process.env.GOOGLE_ACCESS_TOKEN,
+      ),
     calendarError:
       !!status.Calendar &&
       status.Calendar !== "Not configured" &&
@@ -141,7 +146,7 @@ api.post("/capture", (req, res) => {
     }
     db.exec("COMMIT");
   } catch (e) {
-    db.exec("ROLLBACK");
+    if (db.isTransaction) db.exec("ROLLBACK");
     throw e;
   }
   res.json({ id });
@@ -154,6 +159,10 @@ function write(req, res) {
     return res.status(400).send("Check the title, date and notes.");
   const v = parsed.data;
   if (v.kind === "project") v.project = "";
+  if (old?.kind === "message" && v.kind !== "message") {
+    v.archived = false;
+    v.triage = "Automatic";
+  }
   if (
     (v.project && get(v.project)?.kind !== "project") ||
     (old?.kind === "project" && v.kind !== "project")
@@ -199,18 +208,28 @@ function refresh() {
         events.push(item);
         return;
       }
-      if (db.prepare("SELECT id FROM imports WHERE id=?").get(item.id)) return;
-      const now = new Date().toISOString();
-      save({
-        ...item,
-        id: crypto.randomUUID(),
-        created: now,
-        updated: now,
-        done: false,
-        project: "",
-        due: "",
-      });
-      db.prepare("INSERT INTO imports VALUES(?)").run(item.id);
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        if (
+          db.prepare("INSERT OR IGNORE INTO imports VALUES(?)").run(item.id)
+            .changes
+        ) {
+          const now = new Date().toISOString();
+          save({
+            ...item,
+            id: crypto.randomUUID(),
+            created: now,
+            updated: now,
+            done: false,
+            project: "",
+            due: "",
+          });
+        }
+        db.exec("COMMIT");
+      } catch (e) {
+        if (db.isTransaction) db.exec("ROLLBACK");
+        throw e;
+      }
     },
     process.env,
     persist,
@@ -225,7 +244,7 @@ function refresh() {
 const persist = setupAuth(app, api, port, dir, refresh);
 api.get("/status", (req, res) => res.json(status));
 api.post("/sync", async (req, res) => res.json(await refresh()));
-setupPush(api, db, undefined, () => quiet(plan.hours(), new Date()));
+const push = setupPush(api, db, undefined, () => quiet(plan.hours(), new Date()));
 function scan() {
   try {
     plan.tick().catch(() => console.warn("Snapshot failed"));
@@ -234,14 +253,38 @@ function scan() {
   }
 }
 scan();
-setInterval(scan, 30000).unref();
+const routineTimer = setInterval(scan, 30000);
+routineTimer.unref();
 app.use(express.static("dist"));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   res.status(err.status || 500).send("Request failed");
 });
-app.listen(port, "127.0.0.1", () => {
+let syncTimer;
+const server = app.listen(port, "127.0.0.1", () => {
   console.log("Orbit http://127.0.0.1:" + port);
   refresh();
-  setInterval(refresh, 600000);
+  syncTimer = setInterval(refresh, 600000);
+  syncTimer.unref();
 });
+let closing = false;
+function shutdown() {
+  if (closing) return;
+  closing = true;
+  push.stop();
+  clearInterval(routineTimer);
+  clearInterval(syncTimer);
+  const finish = () => {
+    try {
+      db.close();
+    } catch {
+      /* Database already closed. */
+    }
+    process.exit(0);
+  };
+  server.close(finish);
+  server.closeIdleConnections?.();
+  setTimeout(finish, 5000).unref();
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

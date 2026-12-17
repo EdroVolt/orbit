@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { briefing, category } from "./brief.mjs";
-import { metadata } from "./hook.mjs";
+import { activityUrl, metadata } from "./hook.mjs";
 test("Briefing uses local midnight and ranks overdue, today and priority", () => {
   const now = new Date(2026, 11, 16, 12);
   const time = (h) => new Date(2026, 11, 16, h).toISOString();
@@ -56,4 +56,15 @@ test("All three hook formats discard prompts, paths, replies and raw IDs", () =>
     assert.doesNotMatch(JSON.stringify(event), /do-not-store/);
     assert.equal(metadata(source, a, "p").session, event.session);
   }
+});
+test("Hook activity URL respects ORBIT_MCP_PORT and PORT", () => {
+  assert.equal(activityUrl({}), "http://127.0.0.1:4321/api/activity");
+  assert.equal(
+    activityUrl({ PORT: "5500" }),
+    "http://127.0.0.1:5500/api/activity",
+  );
+  assert.equal(
+    activityUrl({ PORT: "5500", ORBIT_MCP_PORT: "6600" }),
+    "http://127.0.0.1:6600/api/activity",
+  );
 });

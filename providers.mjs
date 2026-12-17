@@ -121,7 +121,7 @@ async function outlook(get, emit) {
     graph +
       "/mailFolders/inbox/messages?$top=15&$orderby=receivedDateTime%20desc&$select=id,subject,from,receivedDateTime,webLink",
   );
-  for (const row of page.value) {
+  for (const row of page.value || []) {
     const sender = row.from?.emailAddress;
     emit(
       row.id,
@@ -137,7 +137,7 @@ async function teams(get, emit, chats) {
     const page = await get(
       graph + "/chats/" + encode(chat) + "/messages?$top=10",
     );
-    for (const row of page.value) {
+    for (const row of page.value || []) {
       if (row.deletedDateTime || row.messageType !== "message") continue;
       const body = row.body?.content || "";
       const line =
@@ -167,7 +167,7 @@ async function slack(get, emit, channels) {
           ? 401
           : 403,
       );
-    for (const row of page.messages) {
+    for (const row of page.messages || []) {
       if (!row.text || row.subtype === "message_deleted") continue;
       emit(
         channel + "/" + row.ts,

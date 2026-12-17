@@ -37,9 +37,9 @@ button {
   align-items: center;
   gap: 7px;
 }
-button:hover,
+button:not([data-slot="button"]):hover,
 a,
-header button:hover {
+header button:not([data-slot="button"]):hover {
   color: var(--accent);
 }
 button:focus-visible {
@@ -175,13 +175,15 @@ nav input {
 nav label:focus-within {
   color: var(--accent);
 }
-button[data-slot] {
+button[data-slot="button"] {
   border-radius: 9px;
-  color: white;
-  box-shadow: 0 2px 4px #4220ac22;
   height: 38px;
 }
-button[data-slot]:hover {
+button[data-slot="button"][data-variant="default"] {
+  color: white;
+  box-shadow: 0 2px 4px #4220ac22;
+}
+button[data-slot="button"][data-variant="default"]:hover {
   background: #5940c9;
   color: white;
 }

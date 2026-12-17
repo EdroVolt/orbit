@@ -103,10 +103,9 @@ export function routines(api, db, dir, save, copy = backup) {
     const day = new Date(+now - now.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 10);
-    const saving = snapshot(day, now);
     for (const r of list()) {
       if (
-        r.last >= day ||
+        (r.last && r.last >= day) ||
         (r.days === "Monday" && now.getDay() !== 1) ||
         (r.days === "Weekdays" && [0, 6].includes(now.getDay()))
       )
@@ -143,7 +142,7 @@ export function routines(api, db, dir, save, copy = backup) {
         console.warn("Recurring task failed, retrying on the next scan");
       }
     }
-    return saving;
+    return snapshot(day, now);
   }
   return {
     tick,
