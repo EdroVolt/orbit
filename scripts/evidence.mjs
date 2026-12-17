@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 
 const repo = "EdroVolt/orbit";
+const trelloBoard = "VOOtvr3u";
 const model = "gemini-4-neon-high";
 export const checks = [
   "Orbit / Trello tracking",
@@ -196,13 +197,43 @@ async function github() {
     );
 }
 
+export function classifyAskError(error) {
+  if (error?.killed || error?.code === "ETIMEDOUT") return "timeout";
+  if (error?.code === "ENOENT") return "missing-cli";
+  if (Number.isInteger(error?.code)) return "exit-" + error.code;
+  if (error instanceof SyntaxError) return "invalid-json";
+  if (/Missing or mismatched Neon response/.test(error?.message || ""))
+    return "invalid-response";
+  return "unknown";
+}
+
+export function pruneEvidence(sha, store = key) {
+  requireThat(
+    /^[a-f0-9]{40}$/.test(sha),
+    "Expected a full 40-char commit SHA.",
+  );
+  const entry = store("head-" + sha);
+  try {
+    entry.deletePassword();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function trello(path) {
   const auth =
     "OAuth oauth_consumer_key=" +
     JSON.stringify(key("trello-key").getPassword()) +
     ", oauth_token=" +
     JSON.stringify(key("trello-token").getPassword());
-  return request("https://api.trello.com/1/boards/VOOtvr3u/" + path, auth);
+  return request(
+    "https://api.trello.com/1/boards/" +
+      encodeURIComponent(trelloBoard) +
+      "/" +
+      path,
+    auth,
+  );
 }
 
 async function ask(prompt, conversation) {
@@ -235,9 +266,12 @@ async function ask(prompt, conversation) {
     const text = validateTurn(result, conversation);
     console.log(text);
     return { conversation: result.conversation_id, text };
-  } catch {
+  } catch (error) {
     throw new Error(
-      "Neon review failed. Check agy sign-in, model availability and prompt size.",
+      "Neon review failed (" +
+        classifyAskError(error) +
+        "). Check agy sign-in, model availability and prompt size.",
+      { cause: error },
     );
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -284,10 +318,19 @@ export function diffText(files, pr) {
 }
 
 async function run([mode, number, challenge]) {
+  if (mode === "prune") {
+    const removed = pruneEvidence(number);
+    console.log(
+      removed
+        ? "Removed cached evidence for " + number
+        : "No cached evidence found for " + number,
+    );
+    return;
+  }
   requireThat(
     ["review", "debate", "publish", "receipt"].includes(mode) &&
       /^[1-9]\d*$/.test(number),
-    "Usage: evidence.mjs review|debate|receipt|publish PR_NUMBER [screened-sha or challenge]",
+    "Usage: evidence.mjs review|debate|receipt|publish PR_NUMBER [screened-sha or challenge] | prune FULL_SHA",
   );
   const gh = await github();
   const read = async () => {

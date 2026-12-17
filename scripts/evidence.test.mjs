@@ -5,8 +5,10 @@ import {
   approved,
   assertCurrent,
   checkHead,
+  classifyAskError,
   diffText,
   matchesCard,
+  pruneEvidence,
   validateTurn,
 } from "./evidence.mjs";
 
@@ -189,4 +191,34 @@ test("only current open Verification cards with exact PR, head and receipt quali
     { desc: "[x] reviewed" },
   ])
     assert.equal(valid({ ...card, ...change }), false);
+});
+
+test("classifyAskError maps failures without leaking secrets and pruneEvidence removes valid SHAs", () => {
+  assert.equal(classifyAskError({ killed: true }), "timeout");
+  assert.equal(classifyAskError({ code: "ENOENT" }), "missing-cli");
+  assert.equal(classifyAskError({ code: 2 }), "exit-2");
+  assert.equal(classifyAskError(new SyntaxError("bad")), "invalid-json");
+  assert.equal(
+    classifyAskError(new Error("Missing or mismatched Neon response")),
+    "invalid-response",
+  );
+  assert.equal(classifyAskError(new Error("secret token")), "unknown");
+
+  assert.throws(() => pruneEvidence("short-sha"), /40-char/);
+  const deleted = [];
+  assert.equal(
+    pruneEvidence(sha, (name) => ({
+      deletePassword: () => deleted.push(name),
+    })),
+    true,
+  );
+  assert.deepEqual(deleted, ["head-" + sha]);
+  assert.equal(
+    pruneEvidence(sha, () => ({
+      deletePassword: () => {
+        throw Error("missing");
+      },
+    })),
+    false,
+  );
 });
