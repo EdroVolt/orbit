@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createECDH } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { setupPush } from "./push.mjs";
 
 test("Only one due reminder per subscription, even after restart", async () => {
@@ -61,12 +63,79 @@ test("Only one due reminder per subscription, even after restart", async () => {
   muted = false;
   await s.tick();
   assert.equal(sent.length, 0);
-  await s.tick();
+  const pending = s.tick();
+  assert.equal(s.tick(), pending);
+  assert.equal(s.stop(), pending);
+  await pending;
   assert.equal(sent.length, 1);
-  s.stop();
   const restarted = setupPush(routes, db, send);
   await restarted.tick();
   restarted.stop();
   assert.equal(sent.length, 1);
   db.close();
+});
+
+test("Service worker notificationclick focuses hash-routed Orbit windows", async () => {
+  const listeners = new Map();
+  let focused = 0;
+  let opened = null;
+  const windows = [
+    {
+      url: "https://orbit.test/offline.html",
+      focus: async () => {
+        focused += 10;
+      },
+    },
+    {
+      url: "https://orbit.test/#tasks",
+      focus: async () => {
+        focused++;
+      },
+    },
+  ];
+  const sandbox = {
+    URL,
+    self: {
+      location: { origin: "https://orbit.test" },
+      registration: { scope: "https://orbit.test/" },
+      addEventListener: (name, fn) => listeners.set(name, fn),
+    },
+    clients: {
+      matchAll: async () => windows,
+      openWindow: async (url) => {
+        opened = url;
+      },
+    },
+  };
+  runInNewContext(
+    readFileSync(new URL("./public/sw.js", import.meta.url), "utf8"),
+    sandbox,
+  );
+  let closed = false;
+  let pending;
+  listeners.get("notificationclick")({
+    notification: {
+      close: () => {
+        closed = true;
+      },
+    },
+    waitUntil: (p) => {
+      pending = p;
+    },
+  });
+  await pending;
+  assert.equal(closed, true);
+  assert.equal(focused, 1);
+  assert.equal(opened, null);
+
+  windows.splice(1, 1);
+  listeners.get("notificationclick")({
+    notification: { close: () => {} },
+    waitUntil: (p) => {
+      pending = p;
+    },
+  });
+  await pending;
+  assert.equal(focused, 1);
+  assert.equal(opened, "/");
 });

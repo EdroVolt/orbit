@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "./button";
 import { category } from "./brief.mjs";
 import { week, blocked } from "./focus.mjs";
@@ -307,15 +307,34 @@ export function Views({ items, go, row }) {
 export function Related({ api, items, query, edit, morning = false }) {
   const [ids, set] = useState(null),
     [state, status] = useState("");
+  const pending = useRef(null);
+  useEffect(
+    () => () => {
+      pending.current?.abort();
+      pending.current = null;
+    },
+    [],
+  );
   async function ask() {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
     status("Ranking…");
     try {
-      set(
-        await api("related", "POST", { query: query.slice(0, 500), morning }),
+      const next = await api(
+        "related",
+        "POST",
+        { query: query.slice(0, 500), morning },
+        controller.signal,
       );
+      if (pending.current !== controller) return;
+      set(next);
       status("");
-    } catch {
+    } catch (e) {
+      if (e?.name === "AbortError" || pending.current !== controller) return;
       status("Local model unavailable or busy. Try again.");
+    } finally {
+      if (pending.current === controller) pending.current = null;
     }
   }
   const matches = items

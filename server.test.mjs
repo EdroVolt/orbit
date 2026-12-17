@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdtempSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:net";
 
 async function availablePort() {
@@ -20,18 +21,18 @@ test("CRUD, project links, origin protection and restart", async () => {
   const base = "http://127.0.0.1:" + port;
   const dir = mkdtempSync(join(tmpdir(), "orbit-db-"));
   let child;
-  async function start() {
+  async function start(onRetry) {
     child = spawn(
       process.execPath,
       [
         "--input-type=module",
         "-e",
-        "process.stdin.resume();process.stdin.on('end',()=>process.exit());await import('./server.mjs')",
+        "process.stdin.resume();process.stdin.on('end',()=>process.emit('SIGTERM'));await import('./server.mjs')",
       ],
       {
         env: {
           PORT: port,
-          ORBIT_ORIGIN: "https://orbit.test",
+          ORBIT_ORIGIN: "https://orbit.test/",
           ORBIT_TAILSCALE_USER: "owner@example.com",
           ORBIT_DATA: dir,
           ORBIT_DISABLE: "Calendar",
@@ -39,6 +40,15 @@ test("CRUD, project links, origin protection and restart", async () => {
         },
       },
     );
+    let stderr = "";
+    child.stderr.on("data", (chunk) => {
+      if (!onRetry) return;
+      stderr += chunk;
+      if (stderr.includes("Retrying WAL setup")) {
+        onRetry();
+        onRetry = undefined;
+      }
+    });
     await Promise.race([
       once(child.stdout, "data"),
       once(child, "exit").then(() => {
@@ -49,7 +59,8 @@ test("CRUD, project links, origin protection and restart", async () => {
   async function stop() {
     if (child?.exitCode === null) {
       child.stdin.end();
-      await once(child, "exit");
+      const [code] = await once(child, "exit");
+      assert.equal(code, 0);
     }
   }
   const request = (method, path = "", body = {}, origin = base) =>
@@ -59,7 +70,40 @@ test("CRUD, project links, origin protection and restart", async () => {
       body: method === "GET" ? undefined : JSON.stringify(body),
     });
   try {
-    await start();
+    const legacy = new DatabaseSync(join(dir, "orbit.db"));
+    legacy.exec(
+      "PRAGMA journal_mode=DELETE;CREATE TABLE items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE imports(id TEXT PRIMARY KEY)",
+    );
+    legacy.prepare("INSERT INTO items VALUES(?,?)").run(
+      "legacy-1",
+      JSON.stringify({
+        id: "legacy-1",
+        kind: "task",
+        title: "Pre-existing task",
+        notes: "",
+        project: "",
+        source: "You",
+        due: "",
+        done: false,
+        priority: "Normal",
+        created: "2026-01-01T00:00:00.000Z",
+        updated: "2026-01-01T00:00:00.000Z",
+      }),
+    );
+    legacy.exec("BEGIN IMMEDIATE");
+    try {
+      await start(() => legacy.exec("COMMIT"));
+      assert.equal(
+        legacy.isTransaction,
+        false,
+        "server must encounter the held lock",
+      );
+    } finally {
+      legacy.close();
+    }
+    const initial = await (await request("GET")).json();
+    assert.ok(initial.some((i) => i.id === "legacy-1"));
+    assert.equal((await request("DELETE", "/legacy-1")).status, 200);
     const features = await (await fetch(base + "/api/features")).json();
     assert.equal(features.calendarDisabled, true);
     assert.equal(features.calendar, false);
@@ -78,13 +122,14 @@ test("CRUD, project links, origin protection and restart", async () => {
     assert.equal(captures.length, 1);
 
     const { get } = await import("node:http");
-    const checkOwner = (login) =>
+    const checkOwner = (login, origin) =>
       new Promise((resolve, reject) => {
         get(
           base + "/api/status",
           {
             headers: {
               Host: "orbit.test",
+              ...(origin ? { Origin: origin } : {}),
               ...(login ? { "Tailscale-User-Login": login } : {}),
             },
           },
@@ -96,7 +141,18 @@ test("CRUD, project links, origin protection and restart", async () => {
       });
     assert.equal(await checkOwner(), 403);
     assert.equal(await checkOwner("someone@example.com"), 403);
-    assert.equal(await checkOwner("owner@example.com"), 200);
+    assert.equal(
+      await checkOwner("owner@example.com", "https://orbit.test"),
+      200,
+    );
+    assert.equal(
+      (
+        await fetch(base + "/api/status", {
+          headers: { Forwarded: "for=198.51.100.1" },
+        })
+      ).status,
+      403,
+    );
     assert.equal(
       (await request("GET", "", {}, "https://untrusted.example")).status,
       403,
@@ -141,15 +197,32 @@ test("CRUD, project links, origin protection and restart", async () => {
     ).json();
     const updated = await (
       await request("PATCH", "/" + msg.id, {
+        done: true,
         archived: true,
         triage: "Waiting",
       })
     ).json();
     assert.equal(updated.triage, "Waiting");
     assert.equal(updated.archived, true);
+    const converted = await (
+      await request("PATCH", "/" + msg.id, { kind: "task" })
+    ).json();
+    assert.equal(converted.kind, "task");
+    assert.equal(converted.done, false);
+    assert.equal(converted.archived, false);
+    assert.equal(converted.triage, "Automatic");
     assert.equal((await request("DELETE", "/" + project.id)).status, 409);
     await request("PATCH", "/" + task.id, { done: true });
     await stop();
+    const checkDb = new DatabaseSync(join(dir, "orbit.db"), { readOnly: true });
+    try {
+      assert.equal(
+        checkDb.prepare("PRAGMA journal_mode").get().journal_mode,
+        "wal",
+      );
+    } finally {
+      checkDb.close();
+    }
     await start();
     assert.equal((await capture(payload)).status, 200);
     assert.equal(

@@ -20,7 +20,7 @@ if (import.meta.main) {
   await model(process.env.ORBIT_MODEL_HOME, true);
   console.log("Local model installed");
 }
-export function semantic(api, db, home) {
+export function semantic(api, db, home, loadModel = model) {
   let encoder,
     busy = false;
   const cache = new Map();
@@ -33,7 +33,7 @@ export function semantic(api, db, home) {
     busy = true;
     try {
       try {
-        encoder ??= await model(home);
+        encoder ??= await loadModel(home);
       } catch {
         console.warn(
           "Local ranking unavailable. Check the model installation.",
@@ -43,11 +43,14 @@ export function semantic(api, db, home) {
       const embed = async (text) =>
         (await encoder(text, { pooling: "mean", normalize: true })).data;
       const query = await embed(q);
+      if (res.destroyed || res.closed) return;
       const results = [],
         docs = [];
-      for (const { data } of db
-        .prepare("SELECT data FROM items ORDER BY rowid DESC LIMIT 300")
-        .all()) {
+      const sql =
+        req.body.morning === true
+          ? "SELECT data FROM items WHERE COALESCE(json_extract(data,'$.done'),0)=0 AND COALESCE(json_extract(data,'$.archived'),0)=0 ORDER BY rowid DESC LIMIT 300"
+          : "SELECT data FROM items ORDER BY rowid DESC LIMIT 300";
+      for (const { data } of db.prepare(sql).all()) {
         const item = JSON.parse(data);
         if (req.body.morning === true && (item.done || item.archived)) continue;
         const text = [item.kind, item.title, item.notes]
@@ -57,7 +60,7 @@ export function semantic(api, db, home) {
         docs.push({ item, key, text });
       }
       for (let i = 0; i < docs.length; i += 8) {
-        if (res.destroyed) return;
+        if (res.destroyed || res.closed) return;
         const batch = docs.slice(i, i + 8);
         const missing = batch.filter((d) => !cache.has(d.key));
         if (missing.length) {
@@ -65,16 +68,19 @@ export function semantic(api, db, home) {
             missing.map((d) => d.text),
             { pooling: "mean", normalize: true },
           );
+          if (res.destroyed || res.closed) return;
           missing.forEach((d, j) => cache.set(d.key, vectors[j].data.slice()));
         }
         for (const { item, key } of batch) {
-          const score = cache
-            .get(key)
-            .reduce((sum, x, j) => sum + x * query[j], 0);
+          const vector = cache.get(key);
+          cache.delete(key);
+          cache.set(key, vector);
+          const score = vector.reduce((sum, x, j) => sum + x * query[j], 0);
           if (score > 0.25) results.push({ id: item.id, score });
         }
         while (cache.size > 600) cache.delete(cache.keys().next().value);
       }
+      if (res.destroyed || res.closed) return;
       res.json(
         results
           .sort((a, b) => b.score - a.score)

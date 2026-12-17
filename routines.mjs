@@ -74,7 +74,18 @@ export function routines(
     db
       .prepare("SELECT * FROM routines")
       .all()
-      .map((r) => ({ ...JSON.parse(r.data), id: r.id, last: r.last }));
+      .flatMap((r) => {
+        try {
+          const rule = routine.parse(JSON.parse(r.data));
+          return [{ ...rule, id: r.id, last: r.last }];
+        } catch {
+          console.warn(
+            "Skipped invalid routine",
+            z.string().uuid().safeParse(r.id).success ? r.id : "unknown ID",
+          );
+          return [];
+        }
+      });
   let backupError = false,
     retentionError = false,
     pruneAfter = 0;
@@ -161,10 +172,15 @@ export function routines(
     const day = new Date(+now - now.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 10);
-    const saving = snapshot(day, now);
-    for (const r of list()) {
+    let rules = [];
+    try {
+      rules = list();
+    } catch {
+      console.warn("Routine list failed");
+    }
+    for (const r of rules) {
       if (
-        r.last >= day ||
+        (r.last && r.last >= day) ||
         (r.days === "Monday" && now.getDay() !== 1) ||
         (r.days === "Weekdays" && [0, 6].includes(now.getDay()))
       )
@@ -201,7 +217,7 @@ export function routines(
         diagnostic("Recurring task failed, retrying on the next scan", e);
       }
     }
-    return saving;
+    return snapshot(day, now);
   }
   return {
     tick,
