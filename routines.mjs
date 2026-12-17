@@ -21,6 +21,17 @@ export function snapshots(dir) {
     .reverse();
 }
 function diagnostic(action, error) {
+  const sqlite = {
+    5: "SQLITE_BUSY",
+    6: "SQLITE_LOCKED",
+    8: "SQLITE_READONLY",
+    10: "SQLITE_IOERR",
+    13: "SQLITE_FULL",
+  };
+  if (error?.code === "ERR_SQLITE_ERROR" && Number.isInteger(error.errcode)) {
+    console.warn(action, sqlite[error.errcode & 255] ?? "ERR_SQLITE_ERROR");
+    return;
+  }
   const code = [
     "SQLITE_BUSY",
     "SQLITE_LOCKED",

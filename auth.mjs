@@ -58,26 +58,58 @@ export function setupAuth(
     env.GOOGLE_CLIENT_SECRET = config.client_secret;
     env.ORBIT_GMAIL_ONLY = "yes";
   }
-  if (env.GOOGLE_CLIENT_ID) {
-    try {
-      const saved = entry("Calendar").getPassword();
-      if (saved === "yes" || saved === "no")
-        env.ORBIT_GMAIL_ONLY = saved === "yes" ? "no" : "yes";
-    } catch {
-      env.ORBIT_GMAIL_ONLY = "yes";
-      console.warn("Calendar preference unavailable");
-    }
-  }
+  const marker = "orbit-google-v1:";
   const ready = (p) =>
     !!env[p.prefix + "_CLIENT_ID"] &&
     (p.prefix !== "GOOGLE" || !!env.GOOGLE_CLIENT_SECRET);
-  const persist = (prefix, token) => {
-    entry(prefix).setPassword(token);
+  // One credential write commits both the token and its local access preference.
+  const persist = (
+    prefix,
+    token,
+    calendarAllowed = env.ORBIT_GMAIL_ONLY !== "yes",
+  ) => {
+    const google = prefix === "GOOGLE";
+    const encoded = google
+      ? marker + JSON.stringify({ token, calendarAllowed })
+      : token;
+    entry(prefix).setPassword(encoded);
     env[prefix + "_REFRESH_TOKEN"] = token;
+    if (google) env.ORBIT_GMAIL_ONLY = calendarAllowed ? "no" : "yes";
   };
   for (const p of Object.values(providers)) {
     if (!ready(p)) continue;
-    const value = entry(p.prefix).getPassword();
+    let value = entry(p.prefix).getPassword();
+    if (p.prefix === "GOOGLE") {
+      if (value?.startsWith(marker)) {
+        let saved;
+        try {
+          saved = JSON.parse(value.slice(marker.length));
+        } catch {
+          saved = null;
+        }
+        if (
+          !saved ||
+          typeof saved.token !== "string" ||
+          !saved.token ||
+          typeof saved.calendarAllowed !== "boolean"
+        ) {
+          console.warn("Invalid stored Google credential. Reconnect Google.");
+          env.ORBIT_GMAIL_ONLY = "yes";
+          continue;
+        }
+        value = saved.token;
+        env.ORBIT_GMAIL_ONLY = saved.calendarAllowed ? "no" : "yes";
+      } else if (value) {
+        try {
+          const saved = entry("Calendar").getPassword();
+          if (saved === "yes" || saved === "no")
+            env.ORBIT_GMAIL_ONLY = saved === "yes" ? "no" : "yes";
+        } catch {
+          env.ORBIT_GMAIL_ONLY = "yes";
+          console.warn("Calendar preference unavailable");
+        }
+      }
+    }
     if (value) env[p.prefix + "_REFRESH_TOKEN"] = value;
   }
   const local = (req) =>
@@ -181,19 +213,15 @@ export function setupAuth(
         const scopes = data.scope.split(" ");
         if (!scopes.includes(p.scope)) throw Error();
       }
-      if (id === "google") {
+      try {
         const enabled =
+          id === "google" &&
           s.scope.split(" ").includes(calendar) &&
           data.scope.split(" ").includes(calendar);
-        // Disable first so a failed credential update cannot silently restore wider access.
-        entry("Calendar").setPassword("no");
-        env.ORBIT_GMAIL_ONLY = "yes";
-        persist(p.prefix, data.refresh_token);
-        if (enabled) {
-          entry("Calendar").setPassword("yes");
-          env.ORBIT_GMAIL_ONLY = "no";
-        }
-      } else persist(p.prefix, data.refresh_token);
+        persist(p.prefix, data.refresh_token, enabled);
+      } catch {
+        return res.redirect("/#credential-error");
+      }
       await refresh();
       res.redirect("/#connected");
     } catch {

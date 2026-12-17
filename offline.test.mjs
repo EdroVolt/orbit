@@ -51,7 +51,8 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
   const events = {},
     origin = "https://orbit.test",
     stores = new Map();
-  let fail = true;
+  let fail = true,
+    requests = 0;
   const caches = {
     keys: () => [...stores.keys()],
     delete: (name) => stores.delete(name),
@@ -82,7 +83,10 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
     caches,
     URL,
     Response,
-    fetch: async () => new Response("", { status: 503 }),
+    fetch: async () => {
+      requests++;
+      return new Response("", { status: 503 });
+    },
     console: { warn() {} },
   });
   async function send(name, path = "/") {
@@ -102,10 +106,11 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
   await send("activate");
   assert.equal(await send("fetch"), "previous form");
   assert.equal(await send("fetch", "/offline.js"), "previous script");
+  const before = requests;
   assert.equal(await send("fetch", "/api/items"), undefined);
+  assert.equal(requests, before);
   fail = false;
-  await send("install");
-  await send("activate");
+  await send("fetch");
   assert.equal(stores.has("orbit-capture-v2"), false);
   assert.equal(await send("fetch"), "fresh/offline.html");
 });

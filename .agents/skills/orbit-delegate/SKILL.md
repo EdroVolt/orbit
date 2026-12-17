@@ -11,22 +11,15 @@ Assign self-contained changes to Gemini 4 Neon Medium. Run independent tasks con
 
 ## Send the minimum context
 
-Use `agy models` to confirm the model ID. Review only the relevant public source at the pinned base. Start a fresh conversation in an empty temporary directory for each assignment. Request a text proposal and tests with explicit filenames. Never grant unattended tool permissions. Use a separate branch and worktree if an agent must edit files directly.
+Confirm the model ID with `agy models`. Use `gemini-4-neon-medium` for workers. Inspect the relevant public source at the pinned base. Open a fresh session for each worker.
 
-Example for PowerShell after inspecting the committed file and setting the approved base SHA in `$base`
+For text proposals use a verified text-only session with file, command, network and MCP tools disabled. For CLI assignments verify the effective permissions first, including inherited defaults. Require a restrictive deny policy and OS isolation from the owner profile, credentials, running services and checkout. Allow only the model connection and the disposable workspace. A prompt, an empty directory, plan mode or terminal restrictions alone cannot enforce this boundary. If isolation is unavailable, keep the assignment local. Never bypass tool approval.
 
-```powershell
-$source = git show "${base}:restore.mjs" | Out-String
-if ($LASTEXITCODE) { throw "Check the pinned source" }
-$dir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid()))
-Push-Location $dir.FullName
-try {
-  $task = "Use only the supplied public text. No tools, files, MCP or network. Propose restore.mjs and a Node 24 regression test. Preserve an existing destination on collision. Return code only, labelled by filename."
-  agy --model gemini-4-neon-medium --disable-slash-commands --print-timeout 180s --print ($task + [Environment]::NewLine + $source)
-} finally { Pop-Location }
-```
+Send a small screened excerpt as input, outside the command line. Avoid whole-repo dumps and classify any private data before dispatch. Request full replacement code for the relevant function and one deterministic test. Inspect the result before applying it. Dispose of only the isolated workspace you created. For direct edits use separate branches and worktrees with disjoint ownership.
 
-A prompt is not a sandbox. Keep credentials and private paths out of prompts and outputs. If a worker fails, retry a bounded assignment or finish locally and record the change of ownership.
+Example assignment
+
+> O-13, pinned public restore function supplied. Propose a Node 24 fix for restore.mjs and a synthetic test in restore.test.mjs. Preserve a competing destination created just before publication. Return code and test assumptions. Leave integration and publishing to Codex.
 
 ## Integrate and review
 

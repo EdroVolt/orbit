@@ -157,7 +157,7 @@ function route() {
   const path = location.hash.slice(1).toLowerCase();
   return (
     Object.keys(icons).find((k) => k.toLowerCase() === path) ||
-    (["cancelled", "connected", "failed"].includes(path)
+    (["cancelled", "connected", "failed", "credential-error"].includes(path)
       ? "Connections"
       : "Today")
   );
@@ -251,10 +251,10 @@ function App() {
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "k" &&
-        !document.querySelector("[role=dialog]")
+        !document.querySelector("[role=dialog],dialog[open]:not(.palette)")
       ) {
         e.preventDefault();
-        const field = document.querySelector("dialog[open] input");
+        const field = document.querySelector("dialog.palette[open] input");
         if (field) {
           field.focus();
           field.select();
@@ -764,6 +764,12 @@ function App() {
                     </header>
                     {location.hash === "#cancelled" && (
                       <p>Sign-in cancelled. You can try again below.</p>
+                    )}
+                    {location.hash === "#credential-error" && (
+                      <p>
+                        Orbit could not save your sign-in. Check access to the
+                        system credential store and reconnect.
+                      </p>
                     )}
                     {location.hash === "#failed" && (
                       <p>

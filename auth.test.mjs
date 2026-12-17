@@ -5,6 +5,21 @@ import { once } from "node:events";
 import { sync } from "./providers.mjs";
 import { setupAuth, calendarEnabled } from "./auth.mjs";
 import { createHash } from "node:crypto";
+test("Legacy Google credential and Calendar setting remain readable without migration", () => {
+  const env = { GOOGLE_CLIENT_ID: "demo", GOOGLE_CLIENT_SECRET: "demo" };
+  const values = { GOOGLE: "legacy-token", Calendar: "yes" };
+  setupAuth(
+    express(),
+    express.Router(),
+    4321,
+    "./test-data",
+    async () => {},
+    env,
+    (name) => ({ getPassword: () => values[name] }),
+  );
+  assert.equal(env.GOOGLE_REFRESH_TOKEN, values.GOOGLE);
+  assert.equal(calendarEnabled(env), true);
+});
 test("Manual Google credentials share the same calendar state across sync and features", async (t) => {
   const env = {
     GOOGLE_CLIENT_ID: "fixture",
@@ -67,7 +82,7 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
   const entry = (name) => ({
     getPassword: () => vault.get(name),
     setPassword: (x) => {
-      if (name === "Calendar" && denyPreference) throw Error("denied");
+      if (name === "GOOGLE" && denyPreference) throw Error("denied");
       vault.set(name, x);
       if (name === "GOOGLE") saved = x;
     },
@@ -107,7 +122,7 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
     const r = await http(base + "/api/connect/" + id, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ calendar: events }),
+      body: JSON.stringify(events === null ? {} : { calendar: events }),
     });
     const params = new URL((await r.json()).url).searchParams;
     if (id === "google")
@@ -136,7 +151,8 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
   const finish = await start("google");
   assert.equal((await finish(true, false)).status, 403);
   assert.equal((await finish()).headers.get("location"), "/#connected");
-  assert.equal(saved, "test-value");
+  assert.equal(env.GOOGLE_REFRESH_TOKEN, "test-value");
+  assert.ok(saved.startsWith("orbit-google-v1:"));
   assert.equal((await finish()).status, 403);
   const consent = async () =>
     (await (await start("google", true))()).headers.get("location");
@@ -147,6 +163,7 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
   assert.equal(await consent(), "/#connected");
   assert.equal(env.ORBIT_GMAIL_ONLY, "no");
   assert.equal(restart(), "no");
+  await start("google", null, true);
   granted = undefined;
   assert.equal(await consent(), "/#connected");
   assert.equal(env.ORBIT_GMAIL_ONLY, "no");
@@ -156,12 +173,15 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
   env.ORBIT_DISABLE = "Gmail, Teams, Slack, Outlook, Other, Calendar";
   await start("google", true, false);
   delete env.ORBIT_DISABLE;
+  const previous = saved;
   denyPreference = true;
   granted = gmail;
   assert.equal(
     (await (await start("google", false))()).headers.get("location"),
-    "/#failed",
+    "/#credential-error",
   );
+  assert.equal(saved, previous);
+  assert.equal(env.ORBIT_GMAIL_ONLY, "no");
   denyPreference = false;
   assert.equal(restart(), "no");
   granted = gmail + " " + calendar;

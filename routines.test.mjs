@@ -99,7 +99,11 @@ test("A failing routine does not prevent the next task or the backup", async (t)
     db,
     dir,
     (item) => {
-      if (item.title === "bad") throw Error();
+      if (item.title === "bad")
+        throw Object.assign(Error("private text"), {
+          code: "ERR_SQLITE_ERROR",
+          errcode: 5,
+        });
       saved.push(item.title);
     },
   );
@@ -108,7 +112,11 @@ test("A failing routine does not prevent the next task or the backup", async (t)
       title,
       JSON.stringify({ time: "00:00", days: "Daily", title }),
     );
+  const logs = [];
+  t.mock.method(console, "warn", (...args) => logs.push(args.join(" ")));
   await plan.tick();
+  assert.match(logs.join(" "), /SQLITE_BUSY/);
+  assert.doesNotMatch(logs.join(" "), /private text/);
   assert.deepEqual(saved, ["good"]);
   assert.equal(snapshots(dir).length, 1);
   assert.equal(

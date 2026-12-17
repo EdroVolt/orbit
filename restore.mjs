@@ -1,7 +1,18 @@
 import { DatabaseSync } from "node:sqlite";
-import { resolve } from "node:path";
+import { resolve, dirname, basename } from "node:path";
 import fs from "node:fs";
 
+function cleanupStage(stageDir, targetDir) {
+  // Only the private mkdtemp directory belongs to this operation.
+  const actual = fs.realpathSync(stageDir);
+  if (
+    dirname(actual) !== fs.realpathSync(targetDir) ||
+    basename(actual) !== basename(stageDir) ||
+    fs.lstatSync(stageDir).isSymbolicLink()
+  )
+    throw Error("Unexpected staging directory");
+  fs.rmSync(stageDir, { recursive: true, force: true, maxRetries: 3 });
+}
 export function restore(file, target) {
   const source = new DatabaseSync(file, { readOnly: true });
   try {
@@ -32,8 +43,7 @@ export function restore(file, target) {
     } finally {
       if (stageDir) {
         try {
-          fs.rmSync(resolve(stageDir, "orbit.db"), { force: true });
-          fs.rmdirSync(stageDir);
+          cleanupStage(stageDir, targetDir);
         } catch {
           console.warn("Check the restore staging folder for remaining files.");
         }

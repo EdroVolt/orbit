@@ -27,6 +27,21 @@ function createSnapshot(file) {
   }
 }
 
+test("Failed publication removes private SQLite staging files and permits retry", (t) => {
+  const dir = makeWorkspace(t),
+    src = resolve(dir, "input.db"),
+    out = resolve(dir, "new");
+  createSnapshot(src);
+  const link = t.mock.method(fs, "linkSync", (staged) => {
+    fs.writeFileSync(staged + "-journal", "fixture");
+    throw Object.assign(Error("link not supported"), { code: "ENOTSUP" });
+  });
+  assert.throws(() => restore(src, out), { code: "ENOTSUP" });
+  assert.equal(fs.existsSync(out), false);
+  link.mock.restore();
+  restore(src, out);
+  assert.deepEqual(fs.readdirSync(out), ["orbit.db"]);
+});
 test("restores valid snapshot into new directory and cleans staging", (t) => {
   const dir = makeWorkspace(t);
   const snapshot = resolve(dir, "snapshot.db");

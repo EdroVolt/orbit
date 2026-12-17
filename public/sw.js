@@ -9,10 +9,13 @@ async function complete(name) {
     Boolean,
   );
 }
-async function prime() {
+async function prime(active = false) {
   try {
-    if (!(await complete(shell)))
+    if (!(await complete(shell))) {
       await (await caches.open(shell)).addAll(assets);
+      if (active && (await complete(shell)))
+        for (const name of await older()) await caches.delete(name);
+    }
   } catch {
     console.warn("Offline form unavailable");
   }
@@ -23,7 +26,7 @@ const older = async () =>
       (k) =>
         /^orbit-capture-v\d+$/.test(k) && Number(k.split("v").pop()) < version,
     )
-    .reverse();
+    .sort((a, b) => Number(b.split("v").pop()) - Number(a.split("v").pop()));
 self.addEventListener("install", (event) => event.waitUntil(prime()));
 self.addEventListener("activate", (event) =>
   event.waitUntil(
@@ -47,7 +50,7 @@ self.addEventListener("fetch", (event) => {
     return;
   const home = event.request.mode === "navigate" && url.pathname === "/";
   if (!home && url.pathname !== "/offline.js") return;
-  if (home) event.waitUntil(prime());
+  if (home) event.waitUntil(prime(true));
   event.respondWith(
     (async () => {
       let response;

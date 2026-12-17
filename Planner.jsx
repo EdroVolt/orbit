@@ -16,14 +16,16 @@ function readDraft(key) {
   }
 }
 function LinkedRow({ url, children }) {
-  let valid = false;
+  let href;
   try {
-    valid = new URL(url).protocol === "https:";
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" && !parsed.username && !parsed.password)
+      href = parsed.href;
   } catch {
     /* Render a plain row. */
   }
-  return valid ? (
-    <a className="row" href={url} target="_blank" rel="noreferrer">
+  return href ? (
+    <a className="row" href={href} target="_blank" rel="noreferrer">
       {children} ↗
     </a>
   ) : (
@@ -213,15 +215,17 @@ export function Insights({ items, sessions, feeds, edit }) {
                   : "Updated"}{" "}
             {f.updated && when(f.updated)}
           </p>
-          {f.rows?.map((r) => (
-            <LinkedRow key={r.url} url={r.url}>
+          {f.rows?.map((r, index) => (
+            <LinkedRow key={JSON.stringify([r.url, index])} url={r.url}>
               <div className="label">
                 <strong>{r.title}</strong>
                 <small>{r.detail}</small>
               </div>
             </LinkedRow>
           ))}
-          {!f.error && !f.rows?.length && <p>No open items</p>}
+          {!f.error && !f.partial && !f.limited && !f.rows?.length && (
+            <p>No open items</p>
+          )}
         </section>
       ))}
     </>
