@@ -98,7 +98,13 @@ export function setupAuth(
       verifier = random(),
       client_id = env[p.prefix + "_CLIENT_ID"];
     const redirect_uri = "http://" + req.headers.host + "/oauth/" + id;
+    const scope =
+      id === "google" &&
+      (req.body?.calendar === true || env.ORBIT_GMAIL_ONLY === "no")
+        ? p.scope + " " + calendar
+        : p.scope;
     pending.set(id, {
+      scope,
       state,
       verifier,
       redirect_uri,
@@ -115,11 +121,7 @@ export function setupAuth(
       client_id,
       redirect_uri,
       response_type: "code",
-      scope:
-        id === "google" &&
-        (req.body?.calendar === true || env.ORBIT_GMAIL_ONLY === "no")
-          ? p.scope + " " + calendar
-          : p.scope,
+      scope,
       state,
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
@@ -166,7 +168,8 @@ export function setupAuth(
       const data = await response.json();
       if (!data.refresh_token) throw Error();
       if (id === "google") {
-        const scopes = (data.scope || "").split(" ");
+        if (data.scope === undefined) data.scope = s.scope;
+        const scopes = data.scope.split(" ");
         if (!scopes.includes(p.scope)) throw Error();
       }
       persist(p.prefix, data.refresh_token);

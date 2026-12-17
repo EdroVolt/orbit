@@ -102,7 +102,9 @@ api.get("/features", (req, res) =>
   res.json({
     ai: !!process.env.ORBIT_MODEL_HOME,
     meetings,
-    calendar: process.env.ORBIT_GMAIL_ONLY === "no",
+    calendar:
+      process.env.ORBIT_GMAIL_ONLY !== "yes" &&
+      !!process.env.GOOGLE_REFRESH_TOKEN,
     calendarError:
       !!status.Calendar &&
       status.Calendar !== "Not configured" &&

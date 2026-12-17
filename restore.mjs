@@ -9,7 +9,7 @@ export function restore(file, target) {
     source.prepare("SELECT id,data FROM items LIMIT 1").get();
     source.prepare("SELECT id FROM imports LIMIT 1").get();
     if (existsSync(target)) throw Error("Choose a new directory");
-    mkdirSync(target);
+    mkdirSync(target, { mode: 0o700 });
     const path = resolve(target, "orbit.db");
     try {
       source.prepare("VACUUM INTO ?").run(path);

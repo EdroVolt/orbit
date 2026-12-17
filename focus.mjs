@@ -11,33 +11,37 @@ export function search(items, query, now = new Date()) {
   );
   const docs = items.map((i) => ({
     i,
-    body: [
-      i.title,
-      i.source,
-      i.notes,
-      projects.get(i.project),
-      i.kind + "s",
-      i.kind === "decision" ? "decide decided" : "",
-      i.kind === "message" ? "email mail inbox" : "",
-      i.done ? "completed done" : i.kind === "task" ? "open" : "",
-      !i.done && Date.parse(i.due) < +now ? "overdue late" : "",
-    ]
-      .join(" ")
-      .toLowerCase(),
+    headline: words(i.title),
+    body: words(
+      [
+        i.title,
+        i.source,
+        i.notes,
+        projects.get(i.project),
+        i.kind + "s",
+        i.kind === "decision" ? "decide decided" : "",
+        i.kind === "message" ? "email mail inbox" : "",
+        i.done ? "completed done" : i.kind === "task" ? "open" : "",
+        !i.done && Date.parse(i.due) < +now ? "overdue late" : "",
+      ].join(" "),
+    ),
   }));
+  const matches = (tokens, w) =>
+    tokens.some(
+      (t) => t === w || (!["late", "open"].includes(w) && t.startsWith(w)),
+    );
   const weights = terms.map((w) =>
     Math.log(
-      1 + docs.length / (1 + docs.filter((x) => x.body.includes(w)).length),
+      1 + docs.length / (1 + docs.filter((x) => matches(x.body, w)).length),
     ),
   );
   return docs
-    .map(({ i, body }) => ({
+    .map(({ i, body, headline }) => ({
       i,
       score: terms.reduce(
         (n, w, j) =>
           n +
-          weights[j] *
-            (i.title.toLowerCase().includes(w) ? 2 : body.includes(w) ? 1 : 0),
+          weights[j] * (matches(headline, w) ? 2 : matches(body, w) ? 1 : 0),
         0,
       ),
     }))

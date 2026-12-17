@@ -29,7 +29,12 @@ test("Upgrade preserves data, once per day scheduling, rotation and non-destruct
     await plan.tick(now);
   }
   assert.equal(saved.length, 10);
-  assert.equal(snapshots(dir).length, 7);
+  assert.deepEqual(
+    snapshots(dir),
+    [14, 13, 12, 11, 10, 9, 8].map(
+      (n) => "orbit-auto-2026-01-" + String(n).padStart(2, "0") + ".db",
+    ),
+  );
   const file = join(dir, snapshots(dir)[0]);
   assert.throws(() => restore(file, dir), /new directory/);
   const target = join(dir, "copy");
@@ -49,7 +54,14 @@ test("Failed snapshot leaves no temporary copy and backs off", async (t) => {
     rmSync(dir, { recursive: true, force: true });
   });
   let count = 0;
-  const handlers = { get() {}, post() {}, delete() {} };
+  let report;
+  const handlers = {
+    get(path, fn) {
+      if (path === "/plan") report = fn;
+    },
+    post() {},
+    delete() {},
+  };
   const plan = routines(
     handlers,
     db,
@@ -65,6 +77,7 @@ test("Failed snapshot leaves no temporary copy and backs off", async (t) => {
   await plan.tick();
   await plan.tick();
   assert.equal(count, 1);
+  report({}, { json: (plan) => assert.equal(plan.backup, "Snapshot failed") });
   assert.deepEqual(readdirSync(dir), []);
 });
 test("A failing routine does not prevent the next task or the backup", async (t) => {

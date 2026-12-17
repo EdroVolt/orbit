@@ -93,6 +93,9 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
   granted = gmail + " " + calendar;
   assert.equal(await consent(), "/#connected");
   assert.equal(env.ORBIT_GMAIL_ONLY, "no");
+  granted = undefined;
+  assert.equal(await consent(), "/#connected");
+  assert.equal(env.ORBIT_GMAIL_ONLY, "no");
   granted = calendar;
   assert.equal(await consent(), "/#failed");
   assert.equal(env.ORBIT_GMAIL_ONLY, "no");

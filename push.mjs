@@ -91,6 +91,7 @@ export function setupPush(
           )
             continue;
           try {
+            if (muted()) return;
             await send(sub, tag, {
               TTL: 900,
               timeout: 10000,
