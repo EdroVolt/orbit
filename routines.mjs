@@ -40,12 +40,19 @@ export function routines(api, db, dir, save, copy = backup) {
       .all()
       .map((r) => ({ ...JSON.parse(r.data), id: r.id, last: r.last }));
   let backupError = false;
+  function latest() {
+    try {
+      return backupError ? "Snapshot failed" : snapshots(dir)[0] || "Pending";
+    } catch {
+      return "Snapshot unavailable";
+    }
+  }
   api.get("/plan", (req, res) =>
     res.json({
       hours: hours(),
       rules: list(),
       health: read("health", {}),
-      backup: backupError ? "Snapshot failed" : snapshots(dir)[0] || "Pending",
+      backup: latest(),
     }),
   );
   api.post("/quiet", (req, res) => {
@@ -96,6 +103,7 @@ export function routines(api, db, dir, save, copy = backup) {
     const day = new Date(+now - now.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 10);
+    const saving = snapshot(day, now);
     for (const r of list()) {
       if (
         r.last >= day ||
@@ -105,8 +113,8 @@ export function routines(api, db, dir, save, copy = backup) {
         continue;
       const due = new Date(day + "T" + r.time);
       if (due > now) continue;
-      db.exec("BEGIN IMMEDIATE");
       try {
+        db.exec("BEGIN IMMEDIATE");
         if (
           db
             .prepare(
@@ -130,12 +138,12 @@ export function routines(api, db, dir, save, copy = backup) {
           });
         }
         db.exec("COMMIT");
-      } catch (e) {
-        db.exec("ROLLBACK");
-        throw e;
+      } catch {
+        if (db.isTransaction) db.exec("ROLLBACK");
+        console.warn("Recurring task failed, retrying on the next scan");
       }
     }
-    return snapshot(day, now);
+    return saving;
   }
   return {
     tick,

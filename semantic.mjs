@@ -32,11 +32,19 @@ export function semantic(api, db, home) {
       return res.sendStatus(400);
     busy = true;
     try {
-      encoder ??= await model(home);
+      try {
+        encoder ??= await model(home);
+      } catch {
+        console.warn(
+          "Local ranking unavailable. Check the model installation.",
+        );
+        return res.sendStatus(503);
+      }
       const embed = async (text) =>
         (await encoder(text, { pooling: "mean", normalize: true })).data;
       const query = await embed(q);
-      const results = [];
+      const results = [],
+        docs = [];
       for (const { data } of db
         .prepare("SELECT data FROM items ORDER BY rowid DESC LIMIT 300")
         .all()) {
@@ -46,14 +54,26 @@ export function semantic(api, db, home) {
           .join(" ")
           .slice(0, 512);
         const key = createHash("sha256").update(text).digest("hex");
-        if (!cache.has(key)) {
-          if (cache.size >= 600) cache.delete(cache.keys().next().value);
-          cache.set(key, await embed(text));
+        docs.push({ item, key, text });
+      }
+      for (let i = 0; i < docs.length; i += 8) {
+        if (res.destroyed) return;
+        const batch = docs.slice(i, i + 8);
+        const missing = batch.filter((d) => !cache.has(d.key));
+        if (missing.length) {
+          const vectors = await encoder(
+            missing.map((d) => d.text),
+            { pooling: "mean", normalize: true },
+          );
+          missing.forEach((d, j) => cache.set(d.key, vectors[j].data.slice()));
         }
-        const score = cache
-          .get(key)
-          .reduce((sum, x, j) => sum + x * query[j], 0);
-        if (score > 0.25) results.push({ id: item.id, score });
+        for (const { item, key } of batch) {
+          const score = cache
+            .get(key)
+            .reduce((sum, x, j) => sum + x * query[j], 0);
+          if (score > 0.25) results.push({ id: item.id, score });
+        }
+        while (cache.size > 600) cache.delete(cache.keys().next().value);
       }
       res.json(
         results

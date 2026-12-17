@@ -30,7 +30,12 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
     "./test-data",
     async () => {},
     env,
-    () => ({ getPassword: () => null, setPassword: (x) => (saved = x) }),
+    (name) => ({
+      getPassword: () => null,
+      setPassword: (x) => {
+        if (name === "GOOGLE") saved = x;
+      },
+    }),
   );
   const http = global.fetch;
   t.mock.method(global, "fetch", async (url, { body }) => {

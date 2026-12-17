@@ -6,7 +6,8 @@ const encode = encodeURIComponent;
 const problem = (status) =>
   Object.assign(new Error("Provider error"), { status });
 
-async function request(url, options = {}) {
+// A refresh POST may rotate its token. Never replay it automatically.
+export async function request(url, options = {}) {
   try {
     return await once(url, options);
   } catch (e) {

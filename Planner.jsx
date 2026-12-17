@@ -49,12 +49,19 @@ export function Recovery() {
   });
 }
 export function Controls({ plan, mutate }) {
+  const [posting, setPosting] = useState(false);
   if (!plan) return null;
   const submit = (path) => async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
-    if (await mutate(path, "POST", Object.fromEntries(new FormData(form))))
-      form.reset();
+    if (posting) return;
+    setPosting(true);
+    try {
+      if (await mutate(path, "POST", Object.fromEntries(new FormData(form))))
+        form.reset();
+    } finally {
+      setPosting(false);
+    }
   };
   return (
     <section className="planner">
@@ -83,7 +90,7 @@ export function Controls({ plan, mutate }) {
           required
           defaultValue="09:00"
         />
-        <Button>Add routine</Button>
+        <Button disabled={posting}>Add routine</Button>
       </form>
       {plan.rules.map((r) => (
         <div className="row" key={r.id}>
@@ -107,7 +114,7 @@ export function Controls({ plan, mutate }) {
             <input type="time" required name={k} defaultValue={plan.hours[k]} />
           </label>
         ))}
-        <Button>Save hours</Button>
+        <Button disabled={posting}>Save hours</Button>
       </form>
       <h2>Latest local snapshot</h2>
       <p>{plan.backup} · Recovery steps in README.md</p>
@@ -293,10 +300,20 @@ export function Related({ api, items, query, edit, morning = false }) {
   );
 }
 export function Agenda({ brief, edit, features, api, items }) {
-  const [visible, toggle] = useState(() => localStorage.agenda !== "hidden");
+  const [visible, toggle] = useState(() => {
+    try {
+      return localStorage.agenda !== "hidden";
+    } catch {
+      return true;
+    }
+  });
   const meetings = features.meetings;
+  const start = (i) =>
+    Date.parse(
+      i.due || (i.notes?.length === 10 ? i.notes + "T00:00" : i.notes),
+    );
   const schedule = [...meetings, ...brief.dueToday].sort(
-    (a, b) => Date.parse(a.due || a.notes) - Date.parse(b.due || b.notes),
+    (a, b) => start(a) - start(b),
   );
   const waiting = brief.messages.filter((i) => category(i) === "Waiting");
   return (
@@ -305,7 +322,11 @@ export function Agenda({ brief, edit, features, api, items }) {
         <h2>Up next</h2>
         <button
           onClick={() => {
-            localStorage.agenda = visible ? "hidden" : "shown";
+            try {
+              localStorage.agenda = visible ? "hidden" : "shown";
+            } catch {
+              /* Session-only preference. */
+            }
             toggle(!visible);
           }}
         >
@@ -346,7 +367,9 @@ export function Agenda({ brief, edit, features, api, items }) {
                 target="_blank"
                 rel="noreferrer"
               >
-                <small>{i.notes.length === 10 ? i.notes : when(i.notes)}</small>
+                <small>
+                  {i.notes?.length === 10 ? i.notes : when(i.notes)}
+                </small>
                 {i.title} ↗
               </a>
             ) : (

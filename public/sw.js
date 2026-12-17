@@ -1,28 +1,48 @@
 // Only the empty capture form and script are cached.
-const shell = "orbit-capture-v1";
-self.addEventListener("install", (event) =>
+// Bump when changing either capture asset.
+const shell = "orbit-capture-v2";
+const assets = ["/offline.html", "/offline.js"];
+const prime = async () => {
+  try {
+    const cache = await caches.open(shell);
+    await cache.addAll(assets);
+  } catch {
+    console.warn("Offline form unavailable");
+  }
+};
+self.addEventListener("install", (event) => event.waitUntil(prime()));
+self.addEventListener("activate", (event) =>
   event.waitUntil(
-    caches.open(shell).then((c) => c.addAll(["/offline.html", "/offline.js"])),
+    (async () => {
+      for (const name of await caches.keys())
+        if (name.startsWith("orbit-capture-") && name !== shell)
+          await caches.delete(name);
+    })(),
   ),
 );
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || event.request.method !== "GET")
     return;
-  if (
-    url.pathname === "/offline.js" ||
-    (event.request.mode === "navigate" && url.pathname === "/")
-  ) {
-    event.respondWith(
-      fetch(event.request).catch(
-        async () =>
-          (await (
-            await caches.open(shell)
-          ).match(url.pathname === "/" ? "/offline.html" : "/offline.js")) ||
-          Response.error(),
-      ),
-    );
-  }
+  const home = event.request.mode === "navigate" && url.pathname === "/";
+  if (!home && url.pathname !== "/offline.js") return;
+  if (home) event.waitUntil(prime());
+  event.respondWith(
+    (async () => {
+      let response;
+      try {
+        response = await fetch(event.request);
+        if (response.status < 500) return response;
+      } catch {
+        response = Response.error();
+      }
+      return (
+        (await (
+          await caches.open(shell)
+        ).match(home ? assets[0] : assets[1])) || response
+      );
+    })(),
+  );
 });
 self.addEventListener("push", (event) => {
   const tag = event.data?.text() || "orbit";

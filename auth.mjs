@@ -52,6 +52,8 @@ export function setupAuth(
     env.GOOGLE_CLIENT_SECRET = config.client_secret;
     env.ORBIT_GOOGLE_DESKTOP = "yes";
     env.ORBIT_GMAIL_ONLY = "yes";
+  }
+  if (env.GOOGLE_CLIENT_ID) {
     try {
       if (entry("Calendar").getPassword() === "yes")
         env.ORBIT_GMAIL_ONLY = "no";
@@ -114,7 +116,8 @@ export function setupAuth(
       redirect_uri,
       response_type: "code",
       scope:
-        id === "google" && req.body?.calendar === true
+        id === "google" &&
+        (req.body?.calendar === true || env.ORBIT_GMAIL_ONLY === "no")
           ? p.scope + " " + calendar
           : p.scope,
       state,
@@ -170,12 +173,11 @@ export function setupAuth(
       if (id === "google") {
         const enabled = data.scope.split(" ").includes(calendar);
         env.ORBIT_GMAIL_ONLY = enabled ? "no" : "yes";
-        if (env.ORBIT_GOOGLE_DESKTOP === "yes")
-          try {
-            entry("Calendar").setPassword(enabled ? "yes" : "no");
-          } catch {
-            console.warn("Could not save Calendar preference");
-          }
+        try {
+          entry("Calendar").setPassword(enabled ? "yes" : "no");
+        } catch {
+          console.warn("Could not save Calendar preference");
+        }
       }
       await refresh();
       res.redirect("/#connected");

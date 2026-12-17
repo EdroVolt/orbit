@@ -171,11 +171,14 @@ function App() {
     [page, P] = useState(route),
     [q, Q] = useState(""),
     [draft, D] = useState(null),
-    [dark, T] = useState(
-      localStorage.theme
-        ? localStorage.theme === "dark"
-        : matchMedia("(prefers-color-scheme:dark)").matches,
-    ),
+    [dark, T] = useState(() => {
+      try {
+        if (localStorage.theme) return localStorage.theme === "dark";
+      } catch {
+        return false;
+      }
+      return matchMedia("(prefers-color-scheme:dark)").matches;
+    }),
     [err, E] = useState(""),
     [status, S] = useState({}),
     [accounts, A] = useState({}),
@@ -248,7 +251,7 @@ function App() {
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "k" &&
-        !document.querySelector("[role=dialog]")
+        !document.querySelector("[role=dialog],dialog[open]")
       ) {
         e.preventDefault();
         showPalette(true);
@@ -485,7 +488,11 @@ function App() {
           <button
             aria-label="Toggle theme"
             onClick={() => {
-              localStorage.theme = dark ? "light" : "dark";
+              try {
+                localStorage.theme = dark ? "light" : "dark";
+              } catch {
+                E("Theme will only apply until reload");
+              }
               T(!dark);
             }}
           >

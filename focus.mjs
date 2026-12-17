@@ -5,7 +5,7 @@ const skip = new Set(
   ),
 );
 export function search(items, query, now = new Date()) {
-  const terms = words(query).filter((w) => !skip.has(w));
+  const terms = words(query).filter((w) => w.length > 1 && !skip.has(w));
   const projects = new Map(
     items.filter((x) => x.kind === "project").map((x) => [x.id, x.title]),
   );

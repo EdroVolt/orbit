@@ -42,7 +42,8 @@ test("Only one due reminder per subscription, even after restart", async () => {
     await generateRequestDetails(sub, tag, options);
     sent.push(tag);
   };
-  const s = setupPush(routes, db, send);
+  let muted = true;
+  const s = setupPush(routes, db, send, () => muted);
   const keys = {
     auth: randomBytes(16).toString("base64url"),
     p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
@@ -55,6 +56,10 @@ test("Only one due reminder per subscription, even after restart", async () => {
   );
   assert.ok(res.value.ok);
   await s.tick();
+  assert.equal(sent.length, 0);
+  muted = false;
+  await s.tick();
+  assert.equal(sent.length, 1);
   s.stop();
   const restarted = setupPush(routes, db, send);
   await restarted.tick();

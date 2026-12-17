@@ -67,6 +67,36 @@ test("Failed snapshot leaves no temporary copy and backs off", async (t) => {
   assert.equal(count, 1);
   assert.deepEqual(readdirSync(dir), []);
 });
+test("A failing routine does not prevent the next task or the backup", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-isolation-"));
+  const db = new DatabaseSync(":memory:");
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const saved = [];
+  const plan = routines(
+    { get() {}, post() {}, delete() {} },
+    db,
+    dir,
+    (item) => {
+      if (item.title === "bad") throw Error();
+      saved.push(item.title);
+    },
+  );
+  for (const title of ["bad", "good"])
+    db.prepare("insert into routines(id,data) values(?,?)").run(
+      title,
+      JSON.stringify({ time: "00:00", days: "Daily", title }),
+    );
+  await plan.tick();
+  assert.deepEqual(saved, ["good"]);
+  assert.equal(snapshots(dir).length, 1);
+  assert.equal(
+    db.prepare("select last from routines where id='bad'").get().last,
+    null,
+  );
+});
 test("quiet hours cross midnight with exclusive end", () => {
   const range = { start: "22:00", end: "07:00" };
   for (const hour of [22, 0, 6, 7, 14])

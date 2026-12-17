@@ -34,6 +34,13 @@ test("project names give linked decisions context and weekly counts use completi
     "decision",
   );
   assert.deepEqual(search(items, "unknown"), []);
+  assert.deepEqual(
+    search(
+      [{ title: "unrelated task", kind: "task" }],
+      "What's the status of Phoenix?",
+    ),
+    [],
+  );
   assert.equal(
     week(
       [{ done: true, completedAt: "2020-01-01" }],

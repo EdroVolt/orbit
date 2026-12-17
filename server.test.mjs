@@ -71,7 +71,7 @@ test("CRUD, project links, origin protection and restart", async () => {
       assert.equal((await capture(payload)).status, 200);
     const captures = await (await request("GET")).json();
     assert.equal(captures.length, 1);
-    await request("DELETE", "/" + captures[0].id);
+
     const { get } = await import("node:http");
     const checkOwner = (login) =>
       new Promise((resolve, reject) => {
@@ -146,6 +146,13 @@ test("CRUD, project links, origin protection and restart", async () => {
     await request("PATCH", "/" + task.id, { done: true });
     await stop();
     await start();
+    assert.equal((await capture(payload)).status, 200);
+    assert.equal(
+      (await (await request("GET")).json()).filter(
+        (i) => i.title === payload.title,
+      ).length,
+      1,
+    );
     assert.equal(
       (await (await request("GET")).json()).find((i) => i.id === task.id).done,
       true,

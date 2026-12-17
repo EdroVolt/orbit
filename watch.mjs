@@ -21,44 +21,52 @@ export async function github(repo, get = read) {
   );
   return Promise.all(
     prs.map(async (p) => {
-      const [checks, reviews] = await Promise.all([
-        get(base + "/commits/" + p.head.sha + "/check-runs?per_page=100"),
-        get(base + "/pulls/" + p.number + "/reviews?per_page=100"),
-      ]);
-      const latest = new Map();
-      for (const r of reviews)
-        if (
-          r.user &&
-          ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(r.state)
-        )
-          latest.set(r.user.id, r.state);
-      const states = [...latest.values()];
-      const runs = checks.check_runs;
-      const failed = runs.filter(
-        (c) =>
-          c.conclusion &&
-          !["success", "neutral", "skipped"].includes(c.conclusion),
-      ).length;
-      const pending = runs.filter((c) => !c.conclusion).length;
-      return {
-        title: repo + " #" + p.number + " · " + p.title,
-        url: "https://github.com/" + repo + "/pull/" + p.number,
-        detail: [
-          p.draft ? "Draft" : "Open",
-          states.includes("CHANGES_REQUESTED")
-            ? "Changes requested"
-            : states.includes("APPROVED")
-              ? "Approval recorded"
-              : "No approval",
-          failed
-            ? failed + " failed"
-            : pending
-              ? pending + " pending"
-              : runs.length
-                ? runs.length + " checks finished"
-                : "No checks",
-        ].join(" · "),
-      };
+      try {
+        const [checks, reviews] = await Promise.all([
+          get(base + "/commits/" + p.head.sha + "/check-runs?per_page=100"),
+          get(base + "/pulls/" + p.number + "/reviews?per_page=100"),
+        ]);
+        const latest = new Map();
+        for (const r of reviews)
+          if (
+            r.user &&
+            ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(r.state)
+          )
+            latest.set(r.user.id, r.state);
+        const states = [...latest.values()];
+        const runs = checks.check_runs;
+        const failed = runs.filter(
+          (c) =>
+            c.conclusion &&
+            !["success", "neutral", "skipped"].includes(c.conclusion),
+        ).length;
+        const pending = runs.filter((c) => !c.conclusion).length;
+        return {
+          title: repo + " #" + p.number + " · " + p.title,
+          url: "https://github.com/" + repo + "/pull/" + p.number,
+          detail: [
+            p.draft ? "Draft" : "Open",
+            states.includes("CHANGES_REQUESTED")
+              ? "Changes requested"
+              : states.includes("APPROVED")
+                ? "Approval recorded"
+                : "No approval",
+            failed
+              ? failed + " failed"
+              : pending
+                ? pending + " pending"
+                : runs.length
+                  ? runs.length + " checks finished"
+                  : "No checks",
+          ].join(" · "),
+        };
+      } catch {
+        return {
+          title: repo + " #" + p.number + " · " + p.title,
+          url: "https://github.com/" + repo + "/pull/" + p.number,
+          detail: "Checks and reviews unavailable",
+        };
+      }
     }),
   );
 }
