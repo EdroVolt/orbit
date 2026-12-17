@@ -60,7 +60,40 @@ test("CRUD, project links, origin protection and restart", async () => {
       body: method === "GET" ? undefined : JSON.stringify(body),
     });
   try {
+    const legacy = new DatabaseSync(join(dir, "orbit.db"));
+    legacy.exec(
+      "PRAGMA journal_mode=DELETE;CREATE TABLE items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE imports(id TEXT PRIMARY KEY)",
+    );
+    legacy
+      .prepare("INSERT INTO items VALUES(?,?)")
+      .run(
+        "legacy-1",
+        JSON.stringify({
+          id: "legacy-1",
+          kind: "task",
+          title: "Pre-existing task",
+          notes: "",
+          project: "",
+          source: "You",
+          due: "",
+          done: false,
+          priority: "Normal",
+          created: "2026-01-01T00:00:00.000Z",
+          updated: "2026-01-01T00:00:00.000Z",
+        }),
+      );
+    legacy.exec("BEGIN IMMEDIATE");
+    setTimeout(() => {
+      try {
+        legacy.exec("COMMIT");
+      } finally {
+        legacy.close();
+      }
+    }, 250);
     await start();
+    const initial = await (await request("GET")).json();
+    assert.ok(initial.some((i) => i.id === "legacy-1"));
+    assert.equal((await request("DELETE", "/legacy-1")).status, 200);
     const capture = (body) =>
       fetch(base + "/api/capture", {
         method: "POST",

@@ -13,8 +13,18 @@ const port = Number(process.env.PORT || 4321),
   dir = process.env.ORBIT_DATA || "data";
 mkdirSync(dir, { recursive: true });
 const db = new DatabaseSync(dir + "/orbit.db");
+db.exec("PRAGMA busy_timeout=5000");
+for (let attempt = 0; attempt < 20; attempt++) {
+  try {
+    db.exec("PRAGMA journal_mode=WAL");
+    break;
+  } catch {
+    if (attempt === 19) console.warn("WAL mode deferred until next restart");
+    else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+}
 db.exec(
-  "PRAGMA journal_mode=WAL;PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS imports(id TEXT PRIMARY KEY)",
+  "CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS imports(id TEXT PRIMARY KEY)",
 );
 const app = express(),
   api = express.Router();
