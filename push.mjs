@@ -63,7 +63,8 @@ export function setupPush(
     res.json({ ok: true });
   });
   let busy = false;
-  async function tick() {
+  let active = null;
+  async function runTick() {
     if (busy || muted()) return;
     busy = true;
     try {
@@ -120,10 +121,24 @@ export function setupPush(
       busy = false;
     }
   }
+  function tick() {
+    if (active) return active;
+    const current = runTick().finally(() => {
+      if (active === current) active = null;
+    });
+    active = current;
+    return current;
+  }
   const timer = setInterval(
     () => tick().catch(() => console.warn("Reminder scan failed")),
     30000,
   );
   timer.unref();
-  return { tick, stop: () => clearInterval(timer) };
+  return {
+    tick,
+    stop: () => {
+      clearInterval(timer);
+      return active;
+    },
+  };
 }

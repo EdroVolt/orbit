@@ -115,10 +115,10 @@ export function Digest({ brief, go, edit, review }) {
   );
 }
 export function Mailbox({ items, edit, save, filter: controlled, onFilter }) {
-  const [localFilter, setLocalFilter] = useState("Inbox"),
+  const [localFilter, setLocalFilter] = useState(controlled || "Inbox"),
     [source, S] = useState("All sources"),
     [term, Q] = useState("");
-  const filter = controlled ?? localFilter;
+  const filter = onFilter ? controlled : localFilter;
   const F = onFilter ?? setLocalFilter;
   const all = items.filter((x) => x.kind === "message");
   const rows = all.filter(

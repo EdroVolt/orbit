@@ -67,6 +67,9 @@ test("Hook activity URL respects ORBIT_MCP_PORT and PORT", () => {
     activityUrl({ PORT: "5500", ORBIT_MCP_PORT: "6600" }),
     "http://127.0.0.1:6600/api/activity",
   );
-  assert.throws(() => activityUrl({ ORBIT_MCP_PORT: "invalid" }));
-  assert.throws(() => activityUrl({ PORT: "70000" }));
+  assert.throws(
+    () => activityUrl({ ORBIT_MCP_PORT: "invalid" }),
+    /Invalid Orbit port/,
+  );
+  assert.throws(() => activityUrl({ PORT: "70000" }), /Invalid Orbit port/);
 });

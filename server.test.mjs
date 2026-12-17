@@ -133,6 +133,14 @@ test("CRUD, project links, origin protection and restart", async () => {
     assert.equal(await checkOwner("someone@example.com"), 403);
     assert.equal(await checkOwner("owner@example.com", "https://orbit.test"), 200);
     assert.equal(
+      (
+        await fetch(base + "/api/status", {
+          headers: { Forwarded: "for=198.51.100.1" },
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
       (await request("GET", "", {}, "https://untrusted.example")).status,
       403,
     );
@@ -176,6 +184,7 @@ test("CRUD, project links, origin protection and restart", async () => {
     ).json();
     const updated = await (
       await request("PATCH", "/" + msg.id, {
+        done: true,
         archived: true,
         triage: "Waiting",
       })
@@ -186,6 +195,7 @@ test("CRUD, project links, origin protection and restart", async () => {
       await request("PATCH", "/" + msg.id, { kind: "task" })
     ).json();
     assert.equal(converted.kind, "task");
+    assert.equal(converted.done, false);
     assert.equal(converted.archived, false);
     assert.equal(converted.triage, "Automatic");
     assert.equal((await request("DELETE", "/" + project.id)).status, 409);

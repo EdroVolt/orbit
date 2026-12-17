@@ -79,6 +79,12 @@ test("Service worker notificationclick focuses hash-routed Orbit windows", async
   let opened = null;
   const windows = [
     {
+      url: "https://orbit.test/offline.html",
+      focus: async () => {
+        focused += 10;
+      },
+    },
+    {
       url: "https://orbit.test/#tasks",
       focus: async () => {
         focused++;
@@ -86,6 +92,7 @@ test("Service worker notificationclick focuses hash-routed Orbit windows", async
     },
   ];
   const sandbox = {
+    URL,
     self: {
       location: { origin: "https://orbit.test" },
       registration: { scope: "https://orbit.test/" },
@@ -119,7 +126,7 @@ test("Service worker notificationclick focuses hash-routed Orbit windows", async
   assert.equal(focused, 1);
   assert.equal(opened, null);
 
-  windows.length = 0;
+  windows.splice(1, 1);
   listeners.get("notificationclick")({
     notification: { close: () => {} },
     waitUntil: (p) => {
@@ -127,5 +134,6 @@ test("Service worker notificationclick focuses hash-routed Orbit windows", async
     },
   });
   await pending;
+  assert.equal(focused, 1);
   assert.equal(opened, "/");
 });

@@ -517,7 +517,11 @@ function App() {
           </Button>
         </nav>
         <article>
-          {(err || syncErr) && !draft && <p role="alert">{err || syncErr}</p>}
+          {(err || syncErr) && !draft && (
+            <p role="alert">
+              {[err, syncErr].filter(Boolean).join(" · ")}
+            </p>
+          )}
           {today ? (
             <>
               <div className="hero">
@@ -1004,6 +1008,7 @@ function App() {
                     D({
                       ...draft,
                       kind: "task",
+                      done: false,
                       archived: false,
                       triage: "Automatic",
                     })

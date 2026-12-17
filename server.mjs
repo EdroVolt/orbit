@@ -15,16 +15,18 @@ mkdirSync(dir, { recursive: true });
 const db = new DatabaseSync(dir + "/orbit.db");
 const walDeadline = Date.now() + 2000;
 while (true) {
+  let err;
   try {
-    db.exec("PRAGMA journal_mode=WAL");
-    break;
-  } catch {
-    if (Date.now() >= walDeadline) {
-      console.warn("WAL mode deferred until next restart");
+    if (db.prepare("PRAGMA journal_mode=WAL").get()?.journal_mode === "wal")
       break;
-    }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  } catch (e) {
+    err = e;
   }
+  if (Date.now() >= walDeadline) {
+    console.warn("WAL mode deferred until next restart", err?.code || "");
+    break;
+  }
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
 }
 db.exec(
   "PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS imports(id TEXT PRIMARY KEY)",
@@ -170,6 +172,7 @@ function write(req, res) {
   const v = parsed.data;
   if (v.kind === "project") v.project = "";
   if (old?.kind === "message" && v.kind !== "message") {
+    v.done = false;
     v.archived = false;
     v.triage = "Automatic";
   }
@@ -295,7 +298,7 @@ let closing = false;
 function shutdown() {
   if (closing) return;
   closing = true;
-  push.stop();
+  const pushing = push.stop();
   clearInterval(routineTimer);
   clearInterval(syncTimer);
   let done = false;
@@ -310,7 +313,7 @@ function shutdown() {
     process.exit(0);
   };
   server.close(() => {
-    Promise.allSettled([running, scanning]).finally(finish);
+    Promise.allSettled([running, scanning, pushing]).finally(finish);
   });
   server.closeIdleConnections?.();
   setTimeout(finish, 5000).unref();

@@ -219,3 +219,23 @@ test("quiet hours cross midnight with exclusive end", () => {
       hour >= 22 || hour < 7,
     );
 });
+test("A corrupt routine row does not block the daily backup", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-corrupt-"));
+  const db = new DatabaseSync(":memory:");
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const plan = routines(
+    { get() {}, post() {}, delete() {} },
+    db,
+    dir,
+    () => {},
+  );
+  db.prepare("INSERT INTO routines(id,data) VALUES(?,?)").run(
+    "broken",
+    "{not-json",
+  );
+  await plan.tick(new Date(2026, 0, 15, 12));
+  assert.equal(snapshots(dir).length, 1);
+});

@@ -78,8 +78,10 @@ try {
   globalThis.fetch = async (url) => {
     if (url.includes("oauth2.googleapis.com"))
       return Response.json({ access_token: "test" });
-    if (url.includes("slack.com")) return Response.json({ ok: true });
-    if (url.includes("graph.microsoft.com")) return Response.json({ value: [] });
+    if (url.includes("slack.com"))
+      return Response.json({ ok: true, messages: [] });
+    if (url.includes("graph.microsoft.com"))
+      return Response.json({ value: [] });
     return Response.json({});
   };
   for (const state of Object.values(await sync(add, env)))
@@ -93,6 +95,7 @@ try {
   const malformed = await sync(add, env);
   assert.equal(malformed.Outlook, "Sync failed");
   assert.equal(malformed.Teams, "Sync failed");
+  assert.equal(malformed.Slack, "Sync failed");
   assert.equal(malformed.Gmail, "Synced · 0");
   assert.equal(records.size, 5);
 } finally {
