@@ -50,6 +50,15 @@ test("project names give linked decisions context and weekly counts use completi
     0,
   );
 });
+test("Search skips single characters, mid-word hits and status prefixes", () => {
+  const items = [
+    { title: "Reopened lately", kind: "update" },
+    { title: "Opener", kind: "update" },
+  ];
+  for (const query of ["R", "pen", "late", "open"])
+    assert.deepEqual(search(items, query), []);
+  assert.deepEqual(search(items, "reop"), [items[0]]);
+});
 test("PR monitor highlights failed checks and superseded reviews", async () => {
   const [row] = await github("org/repo", async (url) =>
     url.includes("reviews")

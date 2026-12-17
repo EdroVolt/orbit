@@ -175,7 +175,7 @@ function App() {
       try {
         if (localStorage.theme) return localStorage.theme === "dark";
       } catch {
-        return false;
+        /* Use the system preference when storage is blocked. */
       }
       return matchMedia("(prefers-color-scheme:dark)").matches;
     }),
@@ -251,10 +251,14 @@ function App() {
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "k" &&
-        !document.querySelector("[role=dialog],dialog[open]")
+        !document.querySelector("[role=dialog]")
       ) {
         e.preventDefault();
-        showPalette(true);
+        const field = document.querySelector("dialog[open] input");
+        if (field) {
+          field.focus();
+          field.select();
+        } else showPalette(true);
       }
     };
     window.addEventListener("popstate", navigate);
@@ -666,27 +670,34 @@ function App() {
                       }
                     }}
                   />
-                  {accounts.google?.ready && (
-                    <section>
-                      <h2>Google Calendar</h2>
-                      <p>Read upcoming events alongside Gmail headers.</p>
-                      <Button
-                        onClick={() =>
-                          run(async () =>
-                            location.assign(
-                              (
-                                await api("connect/google", "POST", {
-                                  calendar: true,
-                                })
-                              ).url,
-                            ),
-                          )
-                        }
-                      >
-                        Connect Gmail + Calendar
-                      </Button>
-                    </section>
-                  )}
+                  {accounts.google?.ready &&
+                    features.calendarDisabled === false && (
+                      <section>
+                        <h2>Google Calendar</h2>
+                        <p>
+                          {features.calendar
+                            ? "Reconnect with Gmail only to stop reading events in Orbit. Revoke previous grants in your Google account settings."
+                            : "Read upcoming events alongside Gmail headers."}
+                        </p>
+                        <Button
+                          onClick={() =>
+                            run(async () =>
+                              location.assign(
+                                (
+                                  await api("connect/google", "POST", {
+                                    calendar: !features.calendar,
+                                  })
+                                ).url,
+                              ),
+                            )
+                          }
+                        >
+                          {features.calendar
+                            ? "Switch to Gmail only"
+                            : "Connect Gmail + Calendar"}
+                        </Button>
+                      </section>
+                    )}
                   <section>
                     <header>
                       <Bell />
@@ -790,10 +801,7 @@ function App() {
                                   const { url } = await api(
                                     "connect/" + id,
                                     "POST",
-                                    {
-                                      calendar:
-                                        id === "google" && features.calendar,
-                                    },
+                                    {},
                                   );
                                   location.assign(url);
                                 })

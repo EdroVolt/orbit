@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import { dirname, resolve } from "node:path";
+
+import { DatabaseSync } from "node:sqlite";
+import { restore } from "./restore.mjs";
+
+function makeWorkspace(t) {
+  const dir = fs.mkdtempSync(resolve(os.tmpdir(), "orbit-restore-test-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function createSnapshot(file) {
+  const db = new DatabaseSync(file);
+  try {
+    db.exec(`
+      CREATE TABLE items (id INTEGER PRIMARY KEY, data TEXT);
+      CREATE TABLE imports (id INTEGER PRIMARY KEY);
+      INSERT INTO items (id, data) VALUES (1, 'alpha'), (2, 'beta');
+      INSERT INTO imports (id) VALUES (10);
+    `);
+  } finally {
+    db.close();
+  }
+}
+
+test("restores valid snapshot into new directory and cleans staging", (t) => {
+  const dir = makeWorkspace(t);
+  const snapshot = resolve(dir, "snapshot.db");
+  const target = resolve(dir, "restored");
+  createSnapshot(snapshot);
+
+  restore(snapshot, target);
+
+  assert.deepEqual(fs.readdirSync(target), ["orbit.db"]);
+  const restoredPath = resolve(target, "orbit.db");
+  if (process.platform !== "win32") {
+    assert.equal(fs.statSync(target).mode & 0o777, 0o700);
+    assert.equal(fs.statSync(restoredPath).mode & 0o777, 0o600);
+  }
+
+  const db = new DatabaseSync(restoredPath, { readOnly: true });
+  try {
+    assert.equal(
+      db.prepare("PRAGMA integrity_check").get()?.integrity_check,
+      "ok",
+    );
+    const items = db
+      .prepare("SELECT id, data FROM items ORDER BY id")
+      .all()
+      .map((r) => ({ ...r }));
+    const imports = db
+      .prepare("SELECT id FROM imports ORDER BY id")
+      .all()
+      .map((r) => ({ ...r }));
+    assert.deepEqual(items, [
+      { id: 1, data: "alpha" },
+      { id: 2, data: "beta" },
+    ]);
+    assert.deepEqual(imports, [{ id: 10 }]);
+  } finally {
+    db.close();
+  }
+});
+
+test("collision after target mkdir never overwrites or deletes competing orbit.db", (t) => {
+  const dir = makeWorkspace(t);
+  const snapshot = resolve(dir, "snapshot.db");
+  const target = resolve(dir, "raced-after-mkdir");
+  createSnapshot(snapshot);
+
+  const origMkdirSync = fs.mkdirSync;
+  t.mock.method(fs, "mkdirSync", (p, options) => {
+    const res = origMkdirSync(p, options);
+    if (p === target) {
+      fs.writeFileSync(resolve(target, "orbit.db"), "competing-after-mkdir");
+    }
+    return res;
+  });
+
+  assert.throws(() => restore(snapshot, target), { code: "EEXIST" });
+  assert.equal(
+    fs.readFileSync(resolve(target, "orbit.db"), "utf8"),
+    "competing-after-mkdir",
+  );
+  assert.deepEqual(fs.readdirSync(target), ["orbit.db"]);
+});
+
+test("collision before linkSync never overwrites or deletes competing orbit.db and cleans owned staging", (t) => {
+  const dir = makeWorkspace(t);
+  const snapshot = resolve(dir, "snapshot.db");
+  const target = resolve(dir, "raced-before-link");
+  createSnapshot(snapshot);
+
+  const origLinkSync = fs.linkSync;
+  let stagedPath;
+  t.mock.method(fs, "linkSync", (existingPath, newPath) => {
+    stagedPath = existingPath;
+    assert.notEqual(existingPath, newPath);
+    assert.equal(fs.existsSync(existingPath), true);
+    fs.writeFileSync(newPath, "competing-before-link");
+    return origLinkSync(existingPath, newPath);
+  });
+
+  assert.throws(() => restore(snapshot, target), { code: "EEXIST" });
+  assert.ok(stagedPath);
+  assert.equal(fs.existsSync(dirname(stagedPath)), false);
+  assert.equal(
+    fs.readFileSync(resolve(target, "orbit.db"), "utf8"),
+    "competing-before-link",
+  );
+  assert.deepEqual(fs.readdirSync(target), ["orbit.db"]);
+});

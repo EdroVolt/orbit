@@ -110,6 +110,45 @@ test("A failing routine does not prevent the next task or the backup", async (t)
     null,
   );
 });
+test("Retention failure preserves a usable snapshot and reports a safe diagnostic", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-retention-"));
+  const db = new DatabaseSync(":memory:");
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  let report;
+  const logs = [];
+  t.mock.method(console, "warn", (...args) => logs.push(args.join(" ")));
+  const plan = routines(
+    {
+      get(p, fn) {
+        report = fn;
+      },
+      post() {},
+      delete() {},
+    },
+    db,
+    dir,
+    () => {},
+    undefined,
+    () => {
+      throw Object.assign(Error("private title"), { code: "EACCES" });
+    },
+  );
+  for (let n = 1; n <= 8; n++) await plan.tick(new Date(2026, 0, n, 12));
+  report(
+    {},
+    {
+      json: (p) => {
+        assert.equal(p.backup, "orbit-auto-2026-01-08.db");
+        assert.equal(p.retentionError, true);
+      },
+    },
+  );
+  assert.match(logs.join(" "), /EACCES/);
+  assert.doesNotMatch(logs.join(" "), /private title/);
+});
 test("quiet hours cross midnight with exclusive end", () => {
   const range = { start: "22:00", end: "07:00" };
   for (const hour of [22, 0, 6, 7, 14])

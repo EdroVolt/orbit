@@ -20,7 +20,32 @@ export function snapshots(dir) {
     .sort()
     .reverse();
 }
-export function routines(api, db, dir, save, copy = backup) {
+function diagnostic(action, error) {
+  const code = [
+    "SQLITE_BUSY",
+    "SQLITE_LOCKED",
+    "SQLITE_FULL",
+    "SQLITE_IOERR",
+    "SQLITE_READONLY",
+    "EACCES",
+    "EPERM",
+    "EBUSY",
+    "ENOSPC",
+    "ENOENT",
+    "ERR_SQLITE_ERROR",
+  ].includes(error?.code)
+    ? error.code
+    : "UNKNOWN";
+  console.warn(action, code);
+}
+export function routines(
+  api,
+  db,
+  dir,
+  save,
+  copy = backup,
+  remove = unlinkSync,
+) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS preferences(name TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS routines(id TEXT PRIMARY KEY,data TEXT NOT NULL,last TEXT)",
   );
@@ -39,7 +64,9 @@ export function routines(api, db, dir, save, copy = backup) {
       .prepare("SELECT * FROM routines")
       .all()
       .map((r) => ({ ...JSON.parse(r.data), id: r.id, last: r.last }));
-  let backupError = false;
+  let backupError = false,
+    retentionError = false,
+    pruneAfter = 0;
   function latest() {
     try {
       return backupError ? "Snapshot failed" : snapshots(dir)[0] || "Pending";
@@ -53,6 +80,7 @@ export function routines(api, db, dir, save, copy = backup) {
       rules: list(),
       health: read("health", {}),
       backup: latest(),
+      retentionError,
     }),
   );
   api.post("/quiet", (req, res) => {
@@ -85,9 +113,19 @@ export function routines(api, db, dir, save, copy = backup) {
         await copy(db, temp);
         renameSync(temp, join(dir, "orbit-auto-" + day + ".db"));
       }
-      for (const old of snapshots(dir).slice(7)) unlinkSync(join(dir, old));
       backupError = false;
-    } catch {
+      if (+now >= pruneAfter) {
+        try {
+          for (const old of snapshots(dir).slice(7)) remove(join(dir, old));
+          retentionError = false;
+        } catch (e) {
+          diagnostic("Snapshot retention failed", e);
+          retentionError = true;
+          pruneAfter = +now + 3600000;
+        }
+      }
+    } catch (e) {
+      diagnostic("Snapshot failed", e);
       backupError = true;
       retry = +now + 3600000;
       try {
@@ -138,9 +176,9 @@ export function routines(api, db, dir, save, copy = backup) {
           });
         }
         db.exec("COMMIT");
-      } catch {
+      } catch (e) {
         if (db.isTransaction) db.exec("ROLLBACK");
-        console.warn("Recurring task failed, retrying on the next scan");
+        diagnostic("Recurring task failed, retrying on the next scan", e);
       }
     }
     return saving;

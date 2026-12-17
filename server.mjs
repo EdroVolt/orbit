@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { z } from "zod";
 import { sync } from "./providers.mjs";
-import { setupAuth } from "./auth.mjs";
+import { setupAuth, calendarDisabled } from "./auth.mjs";
 import { setupPush } from "./push.mjs";
 const port = Number(process.env.PORT || 4321),
   dir = process.env.ORBIT_DATA || "data";
@@ -101,9 +101,14 @@ semantic(api, db, process.env.ORBIT_MODEL_HOME);
 api.get("/features", (req, res) =>
   res.json({
     ai: !!process.env.ORBIT_MODEL_HOME,
-    meetings,
+    meetings:
+      process.env.ORBIT_GMAIL_ONLY === "yes" || calendarDisabled(process.env)
+        ? []
+        : meetings,
+    calendarDisabled: calendarDisabled(process.env),
     calendar:
-      process.env.ORBIT_GMAIL_ONLY !== "yes" &&
+      !calendarDisabled(process.env) &&
+      process.env.ORBIT_GMAIL_ONLY === "no" &&
       !!process.env.GOOGLE_REFRESH_TOKEN,
     calendarError:
       !!status.Calendar &&
@@ -141,7 +146,7 @@ api.post("/capture", (req, res) => {
     }
     db.exec("COMMIT");
   } catch (e) {
-    db.exec("ROLLBACK");
+    if (db.isTransaction) db.exec("ROLLBACK");
     throw e;
   }
   res.json({ id });
@@ -219,10 +224,17 @@ function refresh() {
       meetings = s.Calendar?.startsWith("Synced") ? events : [];
       return (status = plan.record(s));
     })
-    .catch(() => (status = { Sync: "Failed" }))
+    .catch(() => {
+      meetings = [];
+      return (status = { Sync: "Failed" });
+    })
     .finally(() => (running = null)));
 }
-const persist = setupAuth(app, api, port, dir, refresh);
+const persist = setupAuth(app, api, port, dir, async () => {
+  meetings = [];
+  if (running) await running;
+  return refresh();
+});
 api.get("/status", (req, res) => res.json(status));
 api.post("/sync", async (req, res) => res.json(await refresh()));
 setupPush(api, db, undefined, () => quiet(plan.hours(), new Date()));

@@ -1,13 +1,71 @@
 import { Entry } from "@napi-rs/keyring";
+
+const feedMeta = Symbol("feedMeta");
+
+function isRateLimited(response) {
+  if (response.status === 429) return true;
+  if (response.status !== 403 || !response.headers) return false;
+  return (
+    response.headers.get("x-ratelimit-remaining")?.trim() === "0" ||
+    response.headers.has("retry-after")
+  );
+}
+
+function isLimitedError(error) {
+  return Boolean(
+    error &&
+    (error.limited === true ||
+      error.status === 429 ||
+      error.statusCode === 429),
+  );
+}
+
 async function read(url, headers) {
   const response = await fetch(url, {
     headers: { "User-Agent": "Orbit-personal", ...headers },
     redirect: "error",
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw Error("Feed unavailable");
+  if (!response.ok) {
+    const error = Error("Feed unavailable");
+    if (isRateLimited(response)) error.limited = true;
+    throw error;
+  }
   return response.json();
 }
+
+function reviewSummary(reviews) {
+  const latest = new Map();
+  for (const r of reviews)
+    if (
+      r.user &&
+      ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(r.state)
+    )
+      latest.set(r.user.id, r.state);
+  const states = [...latest.values()];
+  return states.includes("CHANGES_REQUESTED")
+    ? "Changes requested"
+    : states.includes("APPROVED")
+      ? "Approval recorded"
+      : "No approval";
+}
+
+function checkSummary(runs) {
+  const failed = runs.filter(
+    (c) =>
+      c.conclusion && !["success", "neutral", "skipped"].includes(c.conclusion),
+  ).length;
+  const pending = runs.filter((c) => !c.conclusion).length;
+  return failed
+    ? failed + " failed"
+    : pending
+      ? pending + " pending"
+      : runs.length
+        ? runs.length +
+          (runs.length === 1 ? " check finished" : " checks finished")
+        : "No checks";
+}
+
 export async function github(repo, get = read) {
   if (
     !/^[\w-]+\/[\w.-]+$/.test(repo) ||
@@ -19,57 +77,68 @@ export async function github(repo, get = read) {
   const prs = await get(
     base + "/pulls?state=open&per_page=3&sort=updated&direction=desc",
   );
-  return Promise.all(
+  let partial = false;
+  let limited = false;
+  const rows = await Promise.all(
     prs.map(async (p) => {
-      try {
-        const [checks, reviews] = await Promise.all([
+      const [checksResult, reviewsResult] = await Promise.allSettled([
+        Promise.resolve().then(() =>
           get(base + "/commits/" + p.head.sha + "/check-runs?per_page=100"),
+        ),
+        Promise.resolve().then(() =>
           get(base + "/pulls/" + p.number + "/reviews?per_page=100"),
-        ]);
-        const latest = new Map();
-        for (const r of reviews)
-          if (
-            r.user &&
-            ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(r.state)
-          )
-            latest.set(r.user.id, r.state);
-        const states = [...latest.values()];
-        const runs = checks.check_runs;
-        const failed = runs.filter(
-          (c) =>
-            c.conclusion &&
-            !["success", "neutral", "skipped"].includes(c.conclusion),
-        ).length;
-        const pending = runs.filter((c) => !c.conclusion).length;
-        return {
-          title: repo + " #" + p.number + " · " + p.title,
-          url: "https://github.com/" + repo + "/pull/" + p.number,
-          detail: [
-            p.draft ? "Draft" : "Open",
-            states.includes("CHANGES_REQUESTED")
-              ? "Changes requested"
-              : states.includes("APPROVED")
-                ? "Approval recorded"
-                : "No approval",
-            failed
-              ? failed + " failed"
-              : pending
-                ? pending + " pending"
-                : runs.length
-                  ? runs.length + " checks finished"
-                  : "No checks",
-          ].join(" · "),
-        };
-      } catch {
-        return {
-          title: repo + " #" + p.number + " · " + p.title,
-          url: "https://github.com/" + repo + "/pull/" + p.number,
-          detail: "Checks and reviews unavailable",
-        };
+        ),
+      ]);
+      const checksOk =
+        checksResult.status === "fulfilled" &&
+        Array.isArray(checksResult.value?.check_runs);
+      const reviewsOk =
+        reviewsResult.status === "fulfilled" &&
+        Array.isArray(reviewsResult.value);
+      if (!checksOk) {
+        partial = true;
+        if (
+          checksResult.status === "rejected" &&
+          isLimitedError(checksResult.reason)
+        )
+          limited = true;
       }
+      if (!reviewsOk) {
+        partial = true;
+        if (
+          reviewsResult.status === "rejected" &&
+          isLimitedError(reviewsResult.reason)
+        )
+          limited = true;
+      }
+      const detail =
+        !checksOk && !reviewsOk
+          ? "Checks and reviews unavailable"
+          : [
+              p.draft ? "Draft" : "Open",
+              reviewsOk
+                ? reviewSummary(reviewsResult.value)
+                : "Reviews unavailable",
+              checksOk
+                ? checkSummary(checksResult.value.check_runs)
+                : "Checks unavailable",
+            ].join(" · ");
+      return {
+        title: repo + " #" + p.number + " · " + p.title,
+        url: "https://github.com/" + repo + "/pull/" + p.number,
+        detail,
+      };
     }),
   );
+  if (partial || limited) {
+    Object.defineProperty(rows, feedMeta, {
+      value: { partial, limited },
+      enumerable: false,
+    });
+  }
+  return rows;
 }
+
 export async function board(
   get = read,
   value = (name) => new Entry("Orbit checks", name).getPassword(),
@@ -92,6 +161,7 @@ export async function board(
       .map((c) => ({ title: c.name, detail: l.name, url: c.shortUrl })),
   );
 }
+
 export function watch(api, env) {
   const feeds = {};
   api.get("/watch", (req, res) => res.json(feeds));
@@ -107,16 +177,25 @@ export function watch(api, env) {
     await Promise.all(
       [...sources].map(async ([name, load]) => {
         try {
-          feeds[name] = {
-            rows: await load(),
+          const rows = await load();
+          const meta = rows?.[feedMeta];
+          const feed = {
+            rows,
             updated: new Date().toISOString(),
           };
-        } catch {
-          feeds[name] = { ...feeds[name], error: true };
+          if (meta?.partial) feed.partial = true;
+          if (meta?.limited) feed.limited = true;
+          feeds[name] = feed;
+        } catch (error) {
+          const feed = { ...feeds[name], error: true };
+          if (isLimitedError(error)) feed.limited = true;
+          else delete feed.limited;
+          feeds[name] = feed;
         }
       }),
     );
   }
-  poll();
-  setInterval(poll, 1800000).unref();
+  const timer = setInterval(poll, 1800000);
+  timer.unref();
+  return { ready: poll(), stop: () => clearInterval(timer) };
 }

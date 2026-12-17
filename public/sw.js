@@ -1,25 +1,46 @@
 // Only the empty capture form and script are cached.
 // Bump when changing either capture asset.
-const shell = "orbit-capture-v2";
+const version = 3;
+const shell = "orbit-capture-v" + version;
 const assets = ["/offline.html", "/offline.js"];
-const prime = async () => {
+async function complete(name) {
+  const cache = await caches.open(name);
+  return (await Promise.all(assets.map((path) => cache.match(path)))).every(
+    Boolean,
+  );
+}
+async function prime() {
   try {
-    const cache = await caches.open(shell);
-    await cache.addAll(assets);
+    if (!(await complete(shell)))
+      await (await caches.open(shell)).addAll(assets);
   } catch {
     console.warn("Offline form unavailable");
   }
-};
+}
+const older = async () =>
+  (await caches.keys())
+    .filter(
+      (k) =>
+        /^orbit-capture-v\d+$/.test(k) && Number(k.split("v").pop()) < version,
+    )
+    .reverse();
 self.addEventListener("install", (event) => event.waitUntil(prime()));
 self.addEventListener("activate", (event) =>
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys())
-        if (name.startsWith("orbit-capture-") && name !== shell)
-          await caches.delete(name);
+      if (await complete(shell))
+        for (const key of await older()) await caches.delete(key);
     })(),
   ),
 );
+async function fallback(path, response) {
+  for (const name of [shell, ...(await older())]) {
+    if (!(await complete(name))) continue;
+    const hit = await (await caches.open(name)).match(path);
+    if (hit) return hit;
+  }
+  return response;
+}
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || event.request.method !== "GET")
@@ -36,11 +57,7 @@ self.addEventListener("fetch", (event) => {
       } catch {
         response = Response.error();
       }
-      return (
-        (await (
-          await caches.open(shell)
-        ).match(home ? assets[0] : assets[1])) || response
-      );
+      return fallback(home ? assets[0] : assets[1], response);
     })(),
   );
 });

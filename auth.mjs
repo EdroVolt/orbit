@@ -2,6 +2,8 @@ import { randomBytes, createHash } from "node:crypto";
 import { Entry } from "@napi-rs/keyring";
 import { resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
+export const calendarDisabled = (env) =>
+  (env.ORBIT_DISABLE || "").split(",").some((v) => v.trim() === "Calendar");
 const random = () => randomBytes(32).toString("base64url");
 export function setupAuth(
   app,
@@ -50,14 +52,15 @@ export function setupAuth(
       throw Error("Expected Google desktop client");
     env.GOOGLE_CLIENT_ID = config.client_id;
     env.GOOGLE_CLIENT_SECRET = config.client_secret;
-    env.ORBIT_GOOGLE_DESKTOP = "yes";
     env.ORBIT_GMAIL_ONLY = "yes";
   }
   if (env.GOOGLE_CLIENT_ID) {
     try {
-      if (entry("Calendar").getPassword() === "yes")
-        env.ORBIT_GMAIL_ONLY = "no";
+      const saved = entry("Calendar").getPassword();
+      if (saved === "yes" || saved === "no")
+        env.ORBIT_GMAIL_ONLY = saved === "yes" ? "no" : "yes";
     } catch {
+      env.ORBIT_GMAIL_ONLY = "yes";
       console.warn("Calendar preference unavailable");
     }
   }
@@ -100,7 +103,9 @@ export function setupAuth(
     const redirect_uri = "http://" + req.headers.host + "/oauth/" + id;
     const scope =
       id === "google" &&
-      (req.body?.calendar === true || env.ORBIT_GMAIL_ONLY === "no")
+      !calendarDisabled(env) &&
+      (req.body?.calendar === true ||
+        (req.body?.calendar === undefined && env.ORBIT_GMAIL_ONLY === "no"))
         ? p.scope + " " + calendar
         : p.scope;
     pending.set(id, {
@@ -172,16 +177,19 @@ export function setupAuth(
         const scopes = data.scope.split(" ");
         if (!scopes.includes(p.scope)) throw Error();
       }
-      persist(p.prefix, data.refresh_token);
       if (id === "google") {
-        const enabled = data.scope.split(" ").includes(calendar);
-        env.ORBIT_GMAIL_ONLY = enabled ? "no" : "yes";
-        try {
-          entry("Calendar").setPassword(enabled ? "yes" : "no");
-        } catch {
-          console.warn("Could not save Calendar preference");
+        const enabled =
+          s.scope.split(" ").includes(calendar) &&
+          data.scope.split(" ").includes(calendar);
+        // Disable first so a failed credential update cannot silently restore wider access.
+        entry("Calendar").setPassword("no");
+        env.ORBIT_GMAIL_ONLY = "yes";
+        persist(p.prefix, data.refresh_token);
+        if (enabled) {
+          entry("Calendar").setPassword("yes");
+          env.ORBIT_GMAIL_ONLY = "no";
         }
-      }
+      } else persist(p.prefix, data.refresh_token);
       await refresh();
       res.redirect("/#connected");
     } catch {

@@ -19,12 +19,13 @@ page.querySelector("form").onsubmit = (e) => {
   }
 };
 page.querySelector("a").onclick = (e) => {
-  if (page.querySelector("input").value) {
+  if (page.querySelector("input").value.trim()) {
     e.preventDefault();
     page.querySelector("[role=status]").textContent =
       "Save or clear the task before retrying.";
   }
 };
 globalThis.addEventListener("online", () => {
-  if (!page.querySelector("input").value) globalThis.location.assign("/");
+  if (!page.querySelector("input").value.trim())
+    globalThis.location.assign("/");
 });

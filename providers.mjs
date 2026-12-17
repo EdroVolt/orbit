@@ -1,3 +1,4 @@
+import { calendarDisabled } from "./auth.mjs";
 import { createHash } from "node:crypto";
 
 const graph = "https://graph.microsoft.com/v1.0/me";
@@ -44,20 +45,20 @@ async function token(env, prefix, endpoint, persist) {
   });
   if (client_secret) body.set("client_secret", client_secret);
   const result = await request(endpoint, { method: "POST", body });
-  if (!result.access_token) throw problem(401);
+  if (!result.access_token || env[prefix + "_REFRESH_TOKEN"] !== refresh_token)
+    throw problem(401);
   if (result.refresh_token && persist) persist(prefix, result.refresh_token);
   if (result.refresh_token)
     env[prefix + "_REFRESH_TOKEN"] = result.refresh_token;
+  // Refresh may narrow consent. Never turn Calendar back on after a local opt-out.
   if (
     prefix === "GOOGLE" &&
-    env.ORBIT_GOOGLE_DESKTOP === "yes" &&
-    typeof result.scope === "string"
-  )
-    env.ORBIT_GMAIL_ONLY = result.scope
+    typeof result.scope === "string" &&
+    !result.scope
       .split(" ")
       .includes("https://www.googleapis.com/auth/calendar.events.readonly")
-      ? "no"
-      : "yes";
+  )
+    env.ORBIT_GMAIL_ONLY = "yes";
   return result.access_token;
 }
 
@@ -214,7 +215,8 @@ export async function sync(add, env = process.env, persist) {
             !access ||
             selected?.length === 0 ||
             ids(env.ORBIT_DISABLE).includes(source) ||
-            (source === "Calendar" && env.ORBIT_GMAIL_ONLY === "yes")
+            (source === "Calendar" &&
+              (calendarDisabled(env) || env.ORBIT_GMAIL_ONLY === "yes"))
           )
             return [source, "Not configured"];
           const get = (url) =>
