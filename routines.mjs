@@ -79,7 +79,10 @@ export function routines(
           const rule = routine.parse(JSON.parse(r.data));
           return [{ ...rule, id: r.id, last: r.last }];
         } catch {
-          console.warn("Skipped invalid routine");
+          console.warn(
+            "Skipped invalid routine",
+            z.string().uuid().safeParse(r.id).success ? r.id : "unknown ID",
+          );
           return [];
         }
       });

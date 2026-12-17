@@ -15,7 +15,7 @@ export function metadata(input, source, project) {
   };
 }
 export function activityUrl(env = process.env) {
-  const port = env.ORBIT_MCP_PORT || env.PORT || "4321";
+  const port = env.ORBIT_MCP_PORT || "4321";
   if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
     throw new Error("Invalid Orbit port");
   return "http://127.0.0.1:" + port + "/api/activity";

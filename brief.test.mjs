@@ -57,11 +57,11 @@ test("All three hook formats discard prompts, paths, replies and raw IDs", () =>
     assert.equal(metadata(source, a, "p").session, event.session);
   }
 });
-test("Hook activity URL respects ORBIT_MCP_PORT and PORT", () => {
+test("Hook activity URL ignores ambient PORT and respects ORBIT_MCP_PORT", () => {
   assert.equal(activityUrl({}), "http://127.0.0.1:4321/api/activity");
   assert.equal(
     activityUrl({ PORT: "5500" }),
-    "http://127.0.0.1:5500/api/activity",
+    "http://127.0.0.1:4321/api/activity",
   );
   assert.equal(
     activityUrl({ PORT: "5500", ORBIT_MCP_PORT: "6600" }),
@@ -71,5 +71,9 @@ test("Hook activity URL respects ORBIT_MCP_PORT and PORT", () => {
     () => activityUrl({ ORBIT_MCP_PORT: "invalid" }),
     /Invalid Orbit port/,
   );
-  assert.throws(() => activityUrl({ PORT: "70000" }), /Invalid Orbit port/);
+  assert.equal(activityUrl({ PORT: "invalid" }), activityUrl({}));
+  assert.throws(
+    () => activityUrl({ ORBIT_MCP_PORT: "70000" }),
+    /Invalid Orbit port/,
+  );
 });

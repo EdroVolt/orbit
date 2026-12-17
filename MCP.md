@@ -1,6 +1,6 @@
 # Orbit assistant bridge
 
-Start Orbit on the same machine as the assistant. The bridge uses Node 24 and the loopback API on port 4321. If using another port, set ORBIT_MCP_PORT (or PORT for hook.mjs) in the client environment. Run the following from this folder in PowerShell for each installed client you want to use.
+Start Orbit on the same machine as the assistant. The bridge uses Node 24 and the loopback API on port 4321. If using another port, set ORBIT_MCP_PORT in the client environment. Run the following from this folder in PowerShell for each installed client you want to use.
 
 ## [Codex](https://developers.openai.com/codex/mcp/)
 
