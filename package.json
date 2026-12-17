@@ -1,12 +1,14 @@
 {
   "name": "orbit",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Single-user personal work hub",
   "scripts": {
     "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage",
     "start": "node --env-file-if-exists=.env server.mjs",
     "build": "vite build",
+    "format": "prettier --end-of-line auto --write \"**/*.{js,mjs,cjs,jsx,ts,tsx,css}\"",
+    "format:check": "prettier --end-of-line auto --check \"**/*.{js,mjs,cjs,jsx,ts,tsx,css}\"",
     "review": "node scripts/review.mjs",
     "typecheck": "node scripts/typecheck.mjs",
     "verify": "node --test && npm run typecheck && node scripts/check-build.mjs",
