@@ -23,6 +23,8 @@ Example assignment
 
 ## Integrate and review
 
+Keep credentials and private paths out of outputs. If a worker fails, retry a bounded assignment under the same isolation requirements or finish locally. Record the change of ownership on Trello.
+
 Treat output as an untrusted proposal. Inspect edits, reject out-of-scope changes, reproduce failure cases and run focused tests against temporary fixtures. Check the combined staged diff, run `npm run check` and verify affected UI. Record accepted work, rejected suggestions and test results on Trello without transcripts.
 
 Codex pushes and opens the PR. Use [orbit-neon-review](../orbit-neon-review/SKILL.md) for a fresh Gemini 4 Neon High review and evidence-backed debate through the installed verifier. Never use a worker conversation as gate evidence. Every push invalidates the previous review. Merge only with authorization after all required checks pass and review threads are resolved.

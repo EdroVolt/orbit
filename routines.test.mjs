@@ -132,6 +132,7 @@ test("Retention failure preserves a usable snapshot and reports a safe diagnosti
     rmSync(dir, { recursive: true, force: true });
   });
   let report;
+  db.exec("CREATE TABLE marker(id INTEGER); INSERT INTO marker VALUES(42)");
   const logs = [];
   t.mock.method(console, "warn", (...args) => logs.push(args.join(" ")));
   const plan = routines(
@@ -156,6 +157,12 @@ test("Retention failure preserves a usable snapshot and reports a safe diagnosti
     {
       json: (p) => {
         assert.equal(p.backup, "orbit-auto-2026-01-08.db");
+        const copy = new DatabaseSync(join(dir, p.backup), { readOnly: true });
+        try {
+          assert.equal(copy.prepare("SELECT id FROM marker").get().id, 42);
+        } finally {
+          copy.close();
+        }
         assert.equal(p.retentionError, true);
       },
     },

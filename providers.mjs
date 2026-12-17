@@ -47,9 +47,20 @@ async function token(env, prefix, endpoint, persist) {
   const result = await request(endpoint, { method: "POST", body });
   if (!result.access_token || env[prefix + "_REFRESH_TOKEN"] !== refresh_token)
     throw problem(401);
-  if (result.refresh_token && persist) persist(prefix, result.refresh_token);
-  if (result.refresh_token)
+  if (result.refresh_token !== undefined) {
+    if (typeof result.refresh_token !== "string" || !result.refresh_token)
+      throw problem(401);
+    // The old token may already be invalid. Retain its replacement even if storage fails.
     env[prefix + "_REFRESH_TOKEN"] = result.refresh_token;
+    try {
+      persist?.(prefix, result.refresh_token);
+    } catch {
+      console.warn(
+        "Rotated credential is in memory only. Reconnect before restart.",
+      );
+      throw problem(401);
+    }
+  }
   // Refresh may narrow consent. Never turn Calendar back on after a local opt-out.
   if (
     prefix === "GOOGLE" &&

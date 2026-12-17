@@ -68,6 +68,7 @@ export function setupAuth(
     token,
     calendarAllowed = env.ORBIT_GMAIL_ONLY !== "yes",
   ) => {
+    if (typeof token !== "string" || !token) throw Error("Invalid token");
     const google = prefix === "GOOGLE";
     const encoded = google
       ? marker + JSON.stringify({ token, calendarAllowed })
@@ -78,7 +79,14 @@ export function setupAuth(
   };
   for (const p of Object.values(providers)) {
     if (!ready(p)) continue;
-    let value = entry(p.prefix).getPassword();
+    let value;
+    try {
+      value = entry(p.prefix).getPassword();
+    } catch {
+      if (p.prefix === "GOOGLE") env.ORBIT_GMAIL_ONLY = "yes";
+      console.warn("Credential unavailable. Check the keyring and reconnect.");
+      continue;
+    }
     if (p.prefix === "GOOGLE") {
       if (value?.startsWith(marker)) {
         let saved;
@@ -99,7 +107,7 @@ export function setupAuth(
         }
         value = saved.token;
         env.ORBIT_GMAIL_ONLY = saved.calendarAllowed ? "no" : "yes";
-      } else if (value) {
+      } else {
         try {
           const saved = entry("Calendar").getPassword();
           if (saved === "yes" || saved === "no")
@@ -207,7 +215,8 @@ export function setupAuth(
       });
       if (!response.ok) throw Error();
       const data = await response.json();
-      if (!data.refresh_token) throw Error();
+      if (typeof data.refresh_token !== "string" || !data.refresh_token)
+        throw Error();
       if (id === "google") {
         if (data.scope === undefined) data.scope = s.scope;
         const scopes = data.scope.split(" ");

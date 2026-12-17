@@ -20,6 +20,33 @@ test("Legacy Google credential and Calendar setting remain readable without migr
   assert.equal(env.GOOGLE_REFRESH_TOKEN, values.GOOGLE);
   assert.equal(calendarEnabled(env), true);
 });
+test("Keyring errors disable Calendar and preserve rotated tokens in memory", async (t) => {
+  const env = {
+    GOOGLE_CLIENT_ID: "fixture",
+    GOOGLE_CLIENT_SECRET: "fixture",
+    GOOGLE_REFRESH_TOKEN: "old",
+  };
+  t.mock.method(console, "warn", () => {});
+  const persist = setupAuth(
+    express(),
+    express.Router(),
+    4321,
+    "./test-data",
+    async () => {},
+    env,
+    () => {
+      throw Error("locked");
+    },
+  );
+  assert.equal(calendarEnabled(env), false);
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ access_token: "fixture", refresh_token: "new" }),
+  );
+  const result = await sync(() => {}, env, persist);
+  assert.equal(result.Gmail, "Reconnect");
+  assert.equal(env.GOOGLE_REFRESH_TOKEN, "new");
+  assert.equal(calendarEnabled(env), false);
+});
 test("Manual Google credentials share the same calendar state across sync and features", async (t) => {
   const env = {
     GOOGLE_CLIENT_ID: "fixture",
@@ -33,8 +60,10 @@ test("Manual Google credentials share the same calendar state across sync and fe
     "./test-data",
     async () => {},
     env,
-    () => ({ getPassword: () => null }),
+    (name) => ({ getPassword: () => (name === "Calendar" ? "no" : null) }),
   );
+  assert.equal(calendarEnabled(env), false);
+  assert.equal(env.GOOGLE_REFRESH_TOKEN, "dummy");
   let calls = 0;
   t.mock.method(global, "fetch", async (url) => {
     if (url.includes("oauth2"))

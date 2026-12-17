@@ -54,6 +54,7 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
   let fail = true,
     requests = 0;
   const caches = {
+    match: (path, { cacheName }) => stores.get(cacheName)?.get(path),
     keys: () => [...stores.keys()],
     delete: (name) => stores.delete(name),
     open: (name) => {
@@ -110,7 +111,12 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
   assert.equal(await send("fetch", "/api/items"), undefined);
   assert.equal(requests, before);
   fail = false;
-  await send("fetch");
+  const recovered = await Promise.all([send("fetch"), send("fetch")]);
+  assert.ok(
+    recovered.every((value) =>
+      ["previous form", "fresh/offline.html"].includes(value),
+    ),
+  );
   assert.equal(stores.has("orbit-capture-v2"), false);
   assert.equal(await send("fetch"), "fresh/offline.html");
 });

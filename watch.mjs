@@ -91,10 +91,20 @@ export async function github(repo, get = read) {
       ]);
       const checksOk =
         checksResult.status === "fulfilled" &&
-        Array.isArray(checksResult.value?.check_runs);
+        Array.isArray(checksResult.value?.check_runs) &&
+        checksResult.value.check_runs.every(
+          (c) =>
+            c && (c.conclusion === null || typeof c.conclusion === "string"),
+        );
       const reviewsOk =
         reviewsResult.status === "fulfilled" &&
-        Array.isArray(reviewsResult.value);
+        Array.isArray(reviewsResult.value) &&
+        reviewsResult.value.every(
+          (r) =>
+            r &&
+            typeof r.state === "string" &&
+            (r.user === null || Number.isInteger(r.user?.id)),
+        );
       if (!checksOk) {
         partial = true;
         if (

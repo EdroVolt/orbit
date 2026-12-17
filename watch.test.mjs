@@ -52,6 +52,24 @@ test("github keeps review status when check-runs fails independently", async () 
   ]);
 });
 
+test("malformed review rows preserve valid checks and flag partial results", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.includes("/pulls?"))
+      return jsonResponse([
+        { number: 1, title: "Example", head: { sha: "abc" } },
+      ]);
+    if (url.includes("/reviews")) return jsonResponse([null]);
+    return jsonResponse({ check_runs: [{ conclusion: "success" }] });
+  });
+  const api = makeApi();
+  const run = watch(api, { ORBIT_REPOS: "acme/orbit" });
+  t.after(run.stop);
+  await run.ready;
+  const feed = api.read("/watch")["GitHub · acme/orbit"];
+  assert.equal(feed.partial, true);
+  assert.match(feed.rows[0].detail, /1 check finished/);
+});
+
 test("watch flags both partial and limited when a GitHub detail call is rate limited", async (t) => {
   const errLog = t.mock.method(console, "error", () => {});
   t.mock.method(globalThis, "fetch", async (url) => {

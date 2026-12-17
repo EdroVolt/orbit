@@ -27,6 +27,24 @@ function createSnapshot(file) {
   }
 }
 
+test("restore reports a live staging link if cleanup fails after publication", (t) => {
+  const dir = makeWorkspace(t),
+    src = resolve(dir, "snapshot.db"),
+    out = resolve(dir, "out");
+  createSnapshot(src);
+  const locked = t.mock.method(fs, "rmSync", () => {
+    throw Error("busy");
+  });
+  try {
+    assert.throws(
+      () => restore(src, out),
+      /Database published.*orbit-restore-/,
+    );
+    assert.equal(fs.statSync(resolve(out, "orbit.db")).nlink, 2);
+  } finally {
+    locked.mock.restore();
+  }
+});
 test("Failed publication removes private SQLite staging files and permits retry", (t) => {
   const dir = makeWorkspace(t),
     src = resolve(dir, "input.db"),

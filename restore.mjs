@@ -31,21 +31,42 @@ export function restore(file, target) {
       throw e;
     }
     const destPath = resolve(targetDir, "orbit.db");
-    let stageDir;
+    let stageDir, cleanupError;
     let published = false;
     try {
       stageDir = fs.mkdtempSync(resolve(targetDir, ".orbit-restore-"));
       const stagePath = resolve(stageDir, "orbit.db");
       source.prepare("VACUUM INTO ?").run(stagePath);
       fs.chmodSync(stagePath, 0o600);
-      fs.linkSync(stagePath, destPath);
+      try {
+        fs.linkSync(stagePath, destPath);
+      } catch (cause) {
+        if (cause.code === "EEXIST") throw cause;
+        throw Object.assign(
+          Error(
+            "Restore requires a writable destination with hard-link support",
+            { cause },
+          ),
+          { code: cause.code },
+        );
+      }
       published = true;
     } finally {
       if (stageDir) {
         try {
           cleanupStage(stageDir, targetDir);
-        } catch {
-          console.warn("Check the restore staging folder for remaining files.");
+        } catch (cause) {
+          if (published)
+            cleanupError = Error(
+              "Database published. Before use, remove the private staging directory and any live hard link at " +
+                stageDir,
+              { cause },
+            );
+          else
+            console.warn(
+              "Check this restore staging folder for private files:",
+              stageDir,
+            );
         }
       }
       if (!published) {
@@ -56,6 +77,7 @@ export function restore(file, target) {
         }
       }
     }
+    if (cleanupError) throw cleanupError;
   } finally {
     source.close();
   }

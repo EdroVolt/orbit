@@ -4,12 +4,19 @@ const version = 3;
 const shell = "orbit-capture-v" + version;
 const assets = ["/offline.html", "/offline.js"];
 async function complete(name) {
-  const cache = await caches.open(name);
-  return (await Promise.all(assets.map((path) => cache.match(path)))).every(
-    Boolean,
-  );
+  return (
+    await Promise.all(
+      assets.map((path) => caches.match(path, { cacheName: name })),
+    )
+  ).every(Boolean);
 }
-async function prime(active = false) {
+let warming;
+function prime(active = false) {
+  return (warming ??= fill(active).finally(() => {
+    warming = undefined;
+  }));
+}
+async function fill(active) {
   try {
     if (!(await complete(shell))) {
       await (await caches.open(shell)).addAll(assets);
@@ -37,9 +44,9 @@ self.addEventListener("activate", (event) =>
   ),
 );
 async function fallback(path, response) {
-  for (const name of [shell, ...(await older())]) {
+  for (const name of [shell, ...(await older()), shell]) {
     if (!(await complete(name))) continue;
-    const hit = await (await caches.open(name)).match(path);
+    const hit = await caches.match(path, { cacheName: name });
     if (hit) return hit;
   }
   return response;
