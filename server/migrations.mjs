@@ -4,10 +4,13 @@ export function migrate(db) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS imports(id TEXT PRIMARY KEY)",
   );
-  const current = db.prepare("PRAGMA user_version").get().user_version;
-  if (current < 1) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
+  if (db.prepare("PRAGMA user_version").get().user_version >= SCHEMA_VERSION) {
+    return db.prepare("PRAGMA user_version").get().user_version;
+  }
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const current = db.prepare("PRAGMA user_version").get().user_version;
+    if (current < 1) {
       db.exec(`
         CREATE INDEX IF NOT EXISTS idx_items_kind
           ON items(json_extract(data, '$.kind'));
@@ -20,15 +23,8 @@ export function migrate(db) {
           );
         PRAGMA user_version = 1;
       `);
-      db.exec("COMMIT");
-    } catch (error) {
-      if (db.isTransaction) db.exec("ROLLBACK");
-      throw error;
     }
-  }
-  if (current < 2) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
+    if (current < 2) {
       db.exec(`
         CREATE TABLE IF NOT EXISTS embeddings(
           hash TEXT PRIMARY KEY,
@@ -39,11 +35,11 @@ export function migrate(db) {
           ON embeddings(accessed);
         PRAGMA user_version = 2;
       `);
-      db.exec("COMMIT");
-    } catch (error) {
-      if (db.isTransaction) db.exec("ROLLBACK");
-      throw error;
     }
+    db.exec("COMMIT");
+  } catch (error) {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    throw error;
   }
   return db.prepare("PRAGMA user_version").get().user_version;
 }

@@ -40,23 +40,43 @@ export function semantic(api, db, home, loadModel = model) {
     "DELETE FROM embeddings WHERE hash IN (SELECT hash FROM embeddings ORDER BY accessed DESC LIMIT -1 OFFSET 1000)",
   );
   function hydrate(key) {
-    if (cache.has(key)) return cache.get(key);
-    const row = readPersisted.get(key);
+    if (cache.has(key)) {
+      try {
+        touchPersisted.run(Date.now(), key);
+      } catch {
+        /* Keep serving from memory if SQLite timestamp touch fails. */
+      }
+      return cache.get(key);
+    }
+    let row;
+    try {
+      row = readPersisted.get(key);
+    } catch {
+      return null;
+    }
     if (!row?.vector || row.vector.byteLength % 4 !== 0) return null;
     const copy = new Uint8Array(row.vector);
     const vector = new Float32Array(copy.buffer);
     cache.set(key, vector);
-    touchPersisted.run(Date.now(), key);
+    try {
+      touchPersisted.run(Date.now(), key);
+    } catch {
+      /* Ignore persistence touch errors. */
+    }
     return vector;
   }
   function remember(key, vector) {
     const owned = new Float32Array(vector);
     cache.set(key, owned);
-    writePersisted.run(
-      key,
-      new Uint8Array(owned.buffer, owned.byteOffset, owned.byteLength),
-      Date.now(),
-    );
+    try {
+      writePersisted.run(
+        key,
+        new Uint8Array(owned.buffer, owned.byteOffset, owned.byteLength),
+        Date.now(),
+      );
+    } catch {
+      /* Keep in-memory cache working even if SQLite write fails. */
+    }
   }
   api.post("/related", async (req, res) => {
     if (!home) return res.sendStatus(404);
@@ -104,7 +124,11 @@ export function semantic(api, db, home, loadModel = model) {
           );
           if (res.destroyed || res.closed) return;
           missing.forEach((d, j) => remember(d.key, vectors[j].data));
-          prunePersisted.run();
+          try {
+            prunePersisted.run();
+          } catch {
+            /* Pruning will retry on the next write. */
+          }
         }
         for (const { item, key } of batch) {
           const vector = cache.get(key);

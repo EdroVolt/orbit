@@ -35,7 +35,7 @@ import {
 import { Button } from "./button";
 import { Digest, Mailbox, Sessions } from "./Workspace";
 import { briefing } from "./brief.mjs";
-import { commitOptimisticPatch, initials } from "./ui";
+import { commitOptimisticPatch, createRefreshQueue, initials } from "./ui";
 import {
   apiFetch as api,
   formatDate as date,
@@ -191,7 +191,7 @@ function App() {
 
   const toastTimer = useRef(null);
   const syncInFlight = useRef(false);
-  const loadInFlight = useRef(null);
+  const refreshQueue = useRef(null);
 
   const openDraft = useCallback((item) => {
     setErr("");
@@ -229,62 +229,65 @@ function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileMenu]);
 
-  const load = useCallback(() => {
-    if (loadInFlight.current) return loadInFlight.current;
-    const pending = (async () => {
-      let issue = "";
-      try {
-        for (const key of Object.keys(localStorage).filter((k) =>
-          k.startsWith("orbit.capture."),
-        )) {
-          const id = key.slice("orbit.capture.".length);
-          const title = localStorage.getItem(key);
-          if (localStorage.getItem("orbit.rejected." + id)) {
-            issue = "A draft needs recovery in Settings.";
-            continue;
-          }
-          if (title)
-            try {
-              if ((await api("capture", "POST", { id, title })).id === id)
-                localStorage.removeItem(key);
-            } catch (e) {
-              if ([400, 413, 422].includes(e.status)) {
-                localStorage.setItem("orbit.rejected." + id, "yes");
-                issue = "A draft needs recovery in Settings.";
-              } else if (!issue) issue = "Offline task pending. Will retry.";
-            }
+  const fetchWorkspace = useCallback(async () => {
+    let issue = "";
+    try {
+      for (const key of Object.keys(localStorage).filter((k) =>
+        k.startsWith("orbit.capture."),
+      )) {
+        const id = key.slice("orbit.capture.".length);
+        const title = localStorage.getItem(key);
+        if (localStorage.getItem("orbit.rejected." + id)) {
+          issue = "A draft needs recovery in Settings.";
+          continue;
         }
-      } catch {
-        issue = "Device storage unavailable";
-      }
-      try {
-        setItems(await api("items"));
-      } finally {
-        setLoading(false);
-      }
-      await Promise.all(
-        [
-          ["plan", setPlan],
-          ["features", setFeatures],
-          ["watch", setFeeds],
-          ["status", setStatus],
-          ["accounts", setAccounts],
-          ["activity", setSessions],
-        ].map(async ([path, store]) => {
+        if (title)
           try {
-            store(await api(path));
-          } catch {
-            if (!issue) issue = "Could not refresh " + path;
+            if ((await api("capture", "POST", { id, title })).id === id)
+              localStorage.removeItem(key);
+          } catch (e) {
+            if ([400, 413, 422].includes(e.status)) {
+              localStorage.setItem("orbit.rejected." + id, "yes");
+              issue = "A draft needs recovery in Settings.";
+            } else if (!issue) issue = "Offline task pending. Will retry.";
           }
-        }),
-      );
-      setSyncErr(issue);
-    })().finally(() => {
-      if (loadInFlight.current === pending) loadInFlight.current = null;
-    });
-    loadInFlight.current = pending;
-    return pending;
+      }
+    } catch {
+      issue = "Device storage unavailable";
+    }
+    try {
+      setItems(await api("items"));
+    } finally {
+      setLoading(false);
+    }
+    await Promise.all(
+      [
+        ["plan", setPlan],
+        ["features", setFeatures],
+        ["watch", setFeeds],
+        ["status", setStatus],
+        ["accounts", setAccounts],
+        ["activity", setSessions],
+      ].map(async ([path, store]) => {
+        try {
+          store(await api(path));
+        } catch {
+          if (!issue) issue = "Could not refresh " + path;
+        }
+      }),
+    );
+    setSyncErr(issue);
   }, []);
+
+  const load = useCallback(
+    (options) => {
+      if (!refreshQueue.current)
+        refreshQueue.current = createRefreshQueue(fetchWorkspace);
+      return refreshQueue.current(options);
+    },
+    [fetchWorkspace],
+  );
+  const loadFresh = useCallback(() => load({ fresh: true }), [load]);
 
   const run = useCallback(async (fn) => {
     try {
@@ -375,19 +378,18 @@ function App() {
     run(async () => {
       await api("items" + (i.id ? "/" + i.id : ""), i.id ? "PATCH" : "POST", i);
       closeDraft();
-      await load();
+      await loadFresh();
     });
 
   const toggleTheme = () => {
-    setDark((prev) => {
-      const next = !prev;
-      try {
-        localStorage.theme = next ? "dark" : "light";
-      } catch {
-        setErr("Theme will only apply until reload");
-      }
-      return next;
-    });
+    const next = !dark;
+    setDark(next);
+    try {
+      localStorage.theme = next ? "dark" : "light";
+      setErr("");
+    } catch {
+      setErr("Theme will only apply until reload");
+    }
   };
 
   const syncNow = () => {
@@ -397,7 +399,7 @@ function App() {
       setSyncing(true);
       try {
         setStatus(await api("sync", "POST", {}));
-        await load();
+        await loadFresh();
       } finally {
         syncInFlight.current = false;
         setSyncing(false);
@@ -412,7 +414,7 @@ function App() {
         patch,
         apply: setItems,
         mutate: (body) => api("items/" + item.id, "PATCH", body),
-        refresh: load,
+        refresh: loadFresh,
         onRefreshError: () => setSyncErr("Saved. Refresh pending."),
       });
       if (undoLabel) {
@@ -424,7 +426,7 @@ function App() {
               patch: revertPatch,
               apply: setItems,
               mutate: (body) => api("items/" + item.id, "PATCH", body),
-              refresh: load,
+              refresh: loadFresh,
               onRefreshError: () => setSyncErr("Reverted. Refresh pending."),
             });
           });
@@ -448,7 +450,7 @@ function App() {
         });
         setQuickTitle((curr) => (curr.trim() === title ? "" : curr));
         showToast("Task added");
-        await load();
+        await loadFresh();
       } finally {
         setQuickBusy(false);
       }
@@ -878,6 +880,7 @@ function App() {
                     try {
                       if (name) localStorage.orbitName = name;
                       else localStorage.removeItem("orbitName");
+                      setErr("");
                     } catch {
                       stored = false;
                       setErr("Profile name will only apply until reload");
@@ -897,7 +900,7 @@ function App() {
                         due: due.toISOString(),
                       });
                       setTestTime(due.toLocaleTimeString());
-                      await load();
+                      await loadFresh();
                     })
                   }
                   recovery={<Recovery />}
@@ -908,7 +911,7 @@ function App() {
                         try {
                           await api(path, method, body);
                           setErr("");
-                          await load().catch(() =>
+                          await loadFresh().catch(() =>
                             setErr("Saved. Refresh pending."),
                           );
                           return true;
@@ -931,19 +934,20 @@ function App() {
                   hash={location.hash}
                   onSyncNow={syncNow}
                   onToggleCalendar={() =>
-                    run(async () =>
-                      location.assign(
-                        (
-                          await api("connect/google", "POST", {
-                            calendar: !features.calendar,
-                          })
-                        ).url,
-                      ),
-                    )
+                    run(async () => {
+                      const { url } = await api("connect/google", "POST", {
+                        calendar: !features.calendar,
+                      });
+                      if (typeof url !== "string" || !/^https:\/\//i.test(url))
+                        throw Error("Invalid authorization URL");
+                      location.assign(url);
+                    })
                   }
                   onConnectProvider={(id) =>
                     run(async () => {
                       const { url } = await api("connect/" + id, "POST", {});
+                      if (typeof url !== "string" || !/^https:\/\//i.test(url))
+                        throw Error("Invalid authorization URL");
                       location.assign(url);
                     })
                   }
@@ -1001,7 +1005,7 @@ function App() {
             await api("items/" + id, "DELETE", {});
             if (page === id) go("Projects");
             closeDraft();
-            await load();
+            await loadFresh();
           })
         }
       />

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Bell } from "lucide-react";
 import { Button } from "../button.tsx";
 
@@ -7,8 +7,8 @@ interface SettingsViewProps {
   pushEnabled: boolean;
   testTime: string;
   onSaveProfile: (name: string) => void;
-  onToggleReminder: () => void;
-  onScheduleTest: () => void;
+  onToggleReminder: () => Promise<void> | void;
+  onScheduleTest: () => Promise<void> | void;
   recovery: ReactNode;
   controls: ReactNode;
 }
@@ -24,6 +24,12 @@ export function SettingsView({
   controls,
 }: SettingsViewProps) {
   const [nameInput, setNameInput] = useState(profileName);
+  const [toggling, setToggling] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
+
+  useEffect(() => {
+    setNameInput(profileName);
+  }, [profileName]);
 
   return (
     <>
@@ -57,8 +63,19 @@ export function SettingsView({
         <header>
           <Bell />
           <h2>Task reminders</h2>
-          <button onClick={onToggleReminder}>
-            {pushEnabled ? "Disable" : "Enable"}
+          <button
+            disabled={toggling}
+            onClick={async () => {
+              if (toggling) return;
+              setToggling(true);
+              try {
+                await onToggleReminder();
+              } finally {
+                setToggling(false);
+              }
+            }}
+          >
+            {toggling ? "Updating…" : pushEnabled ? "Disable" : "Enable"}
           </button>
         </header>
         <p>
@@ -73,7 +90,20 @@ export function SettingsView({
                 to a minute for delivery.
               </span>
             ) : (
-              <Button onClick={onScheduleTest}>Test in 2 minutes</Button>
+              <Button
+                disabled={scheduling}
+                onClick={async () => {
+                  if (scheduling) return;
+                  setScheduling(true);
+                  try {
+                    await onScheduleTest();
+                  } finally {
+                    setScheduling(false);
+                  }
+                }}
+              >
+                {scheduling ? "Scheduling…" : "Test in 2 minutes"}
+              </Button>
             )}
           </p>
         )}

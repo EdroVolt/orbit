@@ -102,6 +102,37 @@ export async function commitOptimisticPatch<T extends { id: string }>(options: {
   return { revertPatch };
 }
 
+export function createRefreshQueue(
+  runLoad: () => Promise<void>,
+): (options?: { fresh?: boolean }) => Promise<void> {
+  let active: Promise<void> | null = null;
+  let queued: Promise<void> | null = null;
+
+  const start = (): Promise<void> => {
+    const run = runLoad().finally(() => {
+      if (active === run) active = null;
+    });
+    active = run;
+    return run;
+  };
+
+  return (options?: { fresh?: boolean }) => {
+    if (!active) return start();
+    if (!options?.fresh) return active;
+    if (!queued) {
+      const wait = active;
+      const next = wait
+        .catch(() => {})
+        .then(() => {
+          if (queued === next) queued = null;
+          return start();
+        });
+      queued = next;
+    }
+    return queued;
+  };
+}
+
 export function initials(name: string): string {
   const parts = String(name || "")
     .trim()

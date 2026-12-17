@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ChevronRight,
   Orbit,
@@ -23,8 +24,10 @@ interface ConnectionsViewProps {
   busy: boolean;
   hash: string;
   onSyncNow: () => void;
-  onToggleCalendar: () => void;
-  onConnectProvider: (providerId: "google" | "microsoft") => void;
+  onToggleCalendar: () => Promise<void> | void;
+  onConnectProvider: (
+    providerId: "google" | "microsoft",
+  ) => Promise<void> | void;
   onOpenSettings: () => void;
 }
 
@@ -41,6 +44,22 @@ export function ConnectionsView({
   onConnectProvider,
   onOpenSettings,
 }: ConnectionsViewProps) {
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const locked = busy || connecting !== null;
+
+  const startConnect = async (
+    key: string,
+    action: () => Promise<void> | void,
+  ) => {
+    if (locked) return;
+    setConnecting(key);
+    try {
+      await action();
+    } finally {
+      setConnecting(null);
+    }
+  };
+
   return (
     <>
       {accounts.google?.ready && features.calendarDisabled === false && (
@@ -51,10 +70,15 @@ export function ConnectionsView({
               ? "Reconnect with Gmail only to stop reading events in Orbit. Revoke previous grants in your Google account settings."
               : "Read upcoming events alongside Gmail headers."}
           </p>
-          <Button onClick={onToggleCalendar}>
-            {features.calendar
-              ? "Switch to Gmail only"
-              : "Connect Gmail + Calendar"}
+          <Button
+            disabled={locked}
+            onClick={() => startConnect("calendar", onToggleCalendar)}
+          >
+            {connecting === "calendar"
+              ? "Opening Google…"
+              : features.calendar
+                ? "Switch to Gmail only"
+                : "Connect Gmail + Calendar"}
           </Button>
         </section>
       )}
@@ -62,7 +86,7 @@ export function ConnectionsView({
         <header>
           <Plug />
           <h2>Read-only feeds</h2>
-          <button disabled={busy} onClick={onSyncNow}>
+          <button disabled={locked} onClick={onSyncNow}>
             <RefreshCw />
             {busy ? "Syncing" : "Sync now"}
           </button>
@@ -100,9 +124,14 @@ export function ConnectionsView({
                 </small>
               </div>
               {id && accounts[id]?.ready && (
-                <button onClick={() => onConnectProvider(id)}>
-                  {accounts[id].connected ? "Reconnect" : "Connect"}{" "}
-                  {id === "google" ? "Gmail" : "Microsoft"}
+                <button
+                  disabled={locked}
+                  onClick={() => startConnect(id, () => onConnectProvider(id))}
+                >
+                  {connecting === id
+                    ? "Connecting…"
+                    : (accounts[id].connected ? "Reconnect " : "Connect ") +
+                      (id === "google" ? "Gmail" : "Microsoft")}
                 </button>
               )}
             </div>

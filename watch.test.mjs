@@ -155,4 +155,27 @@ test("createReader sends If-None-Match and reuses cached JSON on HTTP 304", asyn
   const second = await reader("https://api.github.com/repos/acme/orbit/pulls");
   assert.deepEqual(seen, [null, '"v1"']);
   assert.deepEqual(second, first);
+
+  // 200 without ETag clears the cached ETag; lowercase authorization skips cache.
+  const noTagSeen = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    noTagSeen.push(options.headers["If-None-Match"] || null);
+    return jsonResponse([{ ok: true }], 200, {});
+  });
+  await reader("https://api.github.com/repos/acme/orbit/pulls");
+  await reader("https://api.github.com/repos/acme/orbit/pulls");
+  assert.deepEqual(noTagSeen, ['"v1"', null]);
+
+  const authSeen = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    authSeen.push(options.headers["If-None-Match"] || null);
+    return jsonResponse({ private: true }, 200, { etag: '"secret"' });
+  });
+  await reader("https://api.trello.com/1/boards/demo", {
+    authorization: "OAuth demo",
+  });
+  await reader("https://api.trello.com/1/boards/demo", {
+    authorization: "OAuth demo",
+  });
+  assert.deepEqual(authSeen, [null, null]);
 });

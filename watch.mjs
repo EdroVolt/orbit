@@ -23,7 +23,10 @@ function isLimitedError(error) {
 export function createReader() {
   const etags = new Map();
   return async function readWithEtag(url, headers) {
-    const cacheable = !headers?.Authorization;
+    const hasAuth =
+      !!headers &&
+      Object.keys(headers).some((k) => k.toLowerCase() === "authorization");
+    const cacheable = !hasAuth;
     const cached = cacheable ? etags.get(url) : undefined;
     const response = await fetch(url, {
       headers: {
@@ -46,6 +49,8 @@ export function createReader() {
       etags.delete(url);
       etags.set(url, { etag, data: structuredClone(data) });
       while (etags.size > 64) etags.delete(etags.keys().next().value);
+    } else if (cacheable) {
+      etags.delete(url);
     }
     return data;
   };

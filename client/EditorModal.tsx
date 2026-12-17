@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { Button } from "../button.tsx";
 import {
@@ -52,6 +52,10 @@ export function EditorModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [draft?.id, draft?.kind]);
 
   const busy = deleting || saving;
   const field = <K extends keyof DraftRecord>(
@@ -194,7 +198,7 @@ export function EditorModal({
                 />
               </div>
             )}
-            {draft.url && (
+            {draft.url && /^https:\/\//i.test(draft.url) && (
               <a href={draft.url} target="_blank" rel="noreferrer">
                 Open original ↗
               </a>
