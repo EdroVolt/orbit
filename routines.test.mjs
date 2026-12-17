@@ -2,7 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { mkdtempSync, rmSync, readdirSync } from "node:fs";
+import {
+  mkdtempSync,
+  rmSync,
+  readdirSync,
+  writeFileSync,
+  unlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { quiet, routines, snapshots } from "./routines.mjs";
 import { restore } from "./restore.mjs";
@@ -148,6 +154,47 @@ test("Retention failure preserves a usable snapshot and reports a safe diagnosti
   );
   assert.match(logs.join(" "), /EACCES/);
   assert.doesNotMatch(logs.join(" "), /private title/);
+});
+test("A locked expired snapshot cannot protect older files and retries clear the warning", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-locked-"));
+  const db = new DatabaseSync(":memory:");
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  for (let n = 1; n <= 9; n++)
+    writeFileSync(join(dir, "orbit-auto-2026-01-0" + n + ".db"), "fixture");
+  let report,
+    locked = true;
+  const stuck = "orbit-auto-2026-01-03.db";
+  const plan = routines(
+    {
+      get(path, fn) {
+        report = fn;
+      },
+      post() {},
+      delete() {},
+    },
+    db,
+    dir,
+    () => {},
+    undefined,
+    (file) => {
+      if (locked && file === join(dir, stuck))
+        throw Object.assign(Error(), { code: "EBUSY" });
+      unlinkSync(file);
+    },
+  );
+  const warning = () => report({}, { json: (p) => p.retentionError });
+  await plan.tick(new Date(2026, 0, 10, 12));
+  assert.deepEqual(snapshots(dir).slice(7), [stuck]);
+  assert.equal(warning(), true);
+  locked = false;
+  await plan.tick(new Date(2026, 0, 10, 12, 59));
+  assert.equal(warning(), true);
+  await plan.tick(new Date(2026, 0, 10, 13));
+  assert.equal(snapshots(dir).length, 7);
+  assert.equal(warning(), false);
 });
 test("quiet hours cross midnight with exclusive end", () => {
   const range = { start: "22:00", end: "07:00" };

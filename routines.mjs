@@ -115,14 +115,23 @@ export function routines(
       }
       backupError = false;
       if (+now >= pruneAfter) {
+        let failure;
         try {
-          for (const old of snapshots(dir).slice(7)) remove(join(dir, old));
-          retentionError = false;
+          for (const old of snapshots(dir).slice(7)) {
+            try {
+              remove(join(dir, old));
+            } catch (e) {
+              failure ??= e ?? new Error("Removal failed");
+            }
+          }
         } catch (e) {
-          diagnostic("Snapshot retention failed", e);
-          retentionError = true;
-          pruneAfter = +now + 3600000;
+          failure = e ?? new Error("Listing failed");
         }
+        retentionError = failure !== undefined;
+        if (retentionError) {
+          diagnostic("Snapshot retention failed", failure);
+          pruneAfter = +now + 3600000;
+        } else pruneAfter = 0;
       }
     } catch (e) {
       diagnostic("Snapshot failed", e);
