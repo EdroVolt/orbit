@@ -37,7 +37,10 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
         .digest("base64url"),
       challenge,
     );
-    return Response.json({ refresh_token: "test-value" });
+    return Response.json({
+      scope: "https://www.googleapis.com/auth/gmail.metadata",
+      refresh_token: "test-value",
+    });
   });
   async function start(id) {
     const r = await http(base + "/api/connect/" + id, { method: "POST" });

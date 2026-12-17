@@ -1,0 +1,356 @@
+import { useState } from "react";
+import { Button } from "./button";
+import { category } from "./brief.mjs";
+import { week, blocked } from "./focus.mjs";
+import "./planner.css";
+const when = (t) =>
+  new Date(t).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+export function Controls({ plan, mutate }) {
+  if (!plan) return null;
+  const submit = (path) => async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (await mutate(path, "POST", Object.fromEntries(new FormData(form))))
+      form.reset();
+  };
+  return (
+    <section className="planner">
+      <h2>Recurring tasks</h2>
+      <p>
+        Created at the selected time on the host PC. Missed runs catch up the
+        same day.
+      </p>
+      <form onSubmit={submit("rules")}>
+        <input
+          required
+          maxLength={200}
+          name="title"
+          aria-label="Recurring task"
+          placeholder="Plan the day"
+        />
+        <select name="days" aria-label="Repeat">
+          <option>Weekdays</option>
+          <option>Daily</option>
+          <option>Monday</option>
+        </select>
+        <input
+          name="time"
+          aria-label="At"
+          type="time"
+          required
+          defaultValue="09:00"
+        />
+        <Button>Add routine</Button>
+      </form>
+      {plan.rules.map((r) => (
+        <div className="row" key={r.id}>
+          <div className="label">
+            <strong>{r.title}</strong>
+            <small>
+              {r.days} · {r.time}
+            </small>
+          </div>
+          <button onClick={() => mutate("rules/" + r.id, "DELETE", {})}>
+            Stop routine
+          </button>
+        </div>
+      ))}
+      <h2>Quiet hours</h2>
+      <p>Use equal times to turn off. Alerts over an hour old expire.</p>
+      <form key={plan.hours.start + plan.hours.end} onSubmit={submit("quiet")}>
+        {["start", "end"].map((k) => (
+          <label key={k}>
+            {k}{" "}
+            <input type="time" required name={k} defaultValue={plan.hours[k]} />
+          </label>
+        ))}
+        <Button>Save hours</Button>
+      </form>
+      <h2>Latest local snapshot</h2>
+      <p>{plan.backup} · Recovery steps in README.md</p>
+    </section>
+  );
+}
+export function Insights({ items, sessions, feeds, edit }) {
+  const { done, decisions, delayed, counts } = week(items, sessions);
+  return (
+    <>
+      <section className="planner">
+        <h2>Last seven days</h2>
+        <div className="metrics">
+          {[
+            [done.length, "Tasks finished"],
+            [decisions.length, "Decisions"],
+            [delayed.length, "Overdue now"],
+          ].map(([n, k]) => (
+            <div key={k}>
+              <b>{n}</b>
+              {k}
+            </div>
+          ))}
+        </div>
+        <p>
+          {counts.map(([agent, n]) => agent + " · " + n).join("  /  ") ||
+            "No assistant sessions this week"}
+        </p>
+        {[...delayed, ...done].slice(0, 10).map((i) => (
+          <button className="row" key={i.id} onClick={() => edit(i)}>
+            {i.done ? "✓" : "Overdue ·"} {i.title}
+          </button>
+        ))}
+      </section>
+      {!Object.keys(feeds).length && (
+        <section>
+          <p>
+            GitHub and Trello feeds are optional. See README.md to connect them.
+          </p>
+        </section>
+      )}
+      {Object.entries(feeds).map(([name, f]) => (
+        <section key={name}>
+          <h2>{name}</h2>
+          <p>
+            {f.error ? "Refresh failed · data may be stale" : "Updated"}{" "}
+            {f.updated && when(f.updated)}
+          </p>
+          {f.rows?.map((r) => (
+            <a
+              key={r.url}
+              className="row"
+              href={r.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <div className="label">
+                <strong>{r.title}</strong>
+                <small>{r.detail}</small>
+              </div>
+              ↗
+            </a>
+          ))}
+          {!f.error && !f.rows?.length && <p>No open items</p>}
+        </section>
+      ))}
+    </>
+  );
+}
+export function Suggestions({ items, edit }) {
+  const rows = items.filter(blocked).slice(0, 5);
+  return rows.length ? (
+    <section>
+      <h2>Possible blockers</h2>
+      {rows.map((i) => (
+        <div key={i.id} className="row">
+          <button className="label" onClick={() => edit(i)}>
+            {i.title}
+          </button>
+          {i.kind === "update" && (
+            <button
+              onClick={() =>
+                edit({
+                  kind: "task",
+                  title: ("Follow up · " + i.title).slice(0, 500),
+                  project: i.project,
+                  notes: "",
+                  due: "",
+                })
+              }
+            >
+              Draft task
+            </button>
+          )}
+        </div>
+      ))}
+    </section>
+  ) : null;
+}
+export function Views({ items, go, row }) {
+  const [mode, setMode] = useState("List");
+  const projects = items.filter((i) => i.kind === "project");
+  return (
+    <>
+      <div className="tabs">
+        {["List", "Board", "Timeline"].map((k) => (
+          <button key={k} aria-pressed={k === mode} onClick={() => setMode(k)}>
+            {k}
+          </button>
+        ))}
+      </div>
+      {mode === "List" ? (
+        <section>{projects.map(row)}</section>
+      ) : mode === "Timeline" ? (
+        <section>
+          <h2>Project deadlines</h2>
+          {items
+            .filter((i) => i.project && i.kind === "task" && i.due && !i.done)
+            .sort((a, b) => Date.parse(a.due) - Date.parse(b.due))
+            .map(row)}
+          <p>Only open project tasks with dates appear here.</p>
+        </section>
+      ) : (
+        <div className="lanes">
+          {projects.map((p) => (
+            <section key={p.id}>
+              <button onClick={() => go(p.id)}>
+                <strong>{p.title} ↗</strong>
+              </button>
+              {items
+                .filter(
+                  (i) => i.project === p.id && i.kind === "task" && !i.done,
+                )
+                .map(row)}
+            </section>
+          ))}
+        </div>
+      )}
+      {!projects.length && <p>Add your first project to get started.</p>}
+    </>
+  );
+}
+export function Related({ api, items, query, edit, morning = false }) {
+  const [ids, set] = useState(null),
+    [state, status] = useState("");
+  async function ask() {
+    status("Ranking…");
+    try {
+      set(await api("related", "POST", { query }));
+      status("");
+    } catch {
+      status("Local model unavailable or busy. Try again.");
+    }
+  }
+  const matches = items
+    .filter(
+      (x) => ids?.includes(x.id) && (!morning || (!x.archived && !x.done)),
+    )
+    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  return (
+    <div>
+      <Button disabled={state === "Ranking…"} onClick={ask}>
+        {morning
+          ? "Find follow-ups with local AI"
+          : "Find related records with local AI"}
+      </Button>
+      <p role="status">
+        {state || (ids && !matches.length ? "No close matches" : "")}
+      </p>
+      {matches.map((i) => (
+        <button key={i.id} className="row" onClick={() => edit(i)}>
+          <div className="label">
+            <strong>{i.title}</strong>
+            <small>
+              {i.source} · {i.notes?.slice(0, 140)}
+            </small>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+export function Agenda({ brief, edit, features, api, items }) {
+  const [visible, toggle] = useState(() => localStorage.agenda !== "hidden");
+  const meetings = features.meetings;
+  const schedule = [...meetings, ...brief.dueToday].sort(
+    (a, b) => Date.parse(a.due || a.notes) - Date.parse(b.due || b.notes),
+  );
+  const waiting = brief.messages.filter((i) => category(i) === "Waiting");
+  return (
+    <section className="planner">
+      <header>
+        <h2>Up next</h2>
+        <button
+          onClick={() => {
+            localStorage.agenda = visible ? "hidden" : "shown";
+            toggle(!visible);
+          }}
+        >
+          {visible ? "Hide agenda" : "Show agenda"}
+        </button>
+      </header>
+      {visible && (
+        <>
+          <p>
+            {brief.open[0]
+              ? "Start with " + brief.open[0].title
+              : "No open tasks"}{" "}
+            · {meetings.length} upcoming meetings · {waiting.length} waiting
+          </p>
+          {features.ai && (
+            <Related
+              morning
+              api={api}
+              items={items}
+              edit={edit}
+              query={
+                "Urgent deadlines, requests for review, pending decisions and blockers for " +
+                (brief.open[0]?.title || "today")
+              }
+            />
+          )}
+          {schedule.slice(0, 6).map((i) =>
+            i.source === "Calendar" ? (
+              <a
+                className="row"
+                key={i.id}
+                href={i.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <small>{i.notes.length === 10 ? i.notes : when(i.notes)}</small>
+                {i.title} ↗
+              </a>
+            ) : (
+              <button className="row" key={i.id} onClick={() => edit(i)}>
+                <small>{when(i.due || i.notes)}</small>
+                {i.title}
+              </button>
+            ),
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+export function Palette({ pages, go, add, close }) {
+  const [term, set] = useState("");
+  const actions = [
+    ...pages.map((p) => [p, () => go(p)]),
+    ...["task", "decision", "project", "update"].map((k) => [
+      "New " + k,
+      () => add(k),
+    ]),
+  ].filter(([label]) => label.toLowerCase().includes(term.toLowerCase()));
+  const choose = (fn) => {
+    close();
+    fn();
+  };
+  return (
+    <dialog
+      className="palette"
+      ref={(el) => {
+        if (el && !el.open) el.showModal();
+      }}
+      onCancel={close}
+    >
+      <input
+        autoFocus
+        placeholder="Go to or create…"
+        aria-label="Command"
+        value={term}
+        onChange={(e) => set(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && actions.length) choose(actions[0][1]);
+        }}
+      />
+      {actions.map(([label, fn]) => (
+        <button className="row" key={label} onClick={() => choose(fn)}>
+          {label}
+        </button>
+      ))}
+      <button onClick={close}>Close · Esc</button>
+    </dialog>
+  );
+}

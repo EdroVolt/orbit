@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width"
+  /><title>Orbit · Offline</title>
+  <style>
+    body {
+      color-scheme: light dark;
+      font: 16px/1.6 system-ui;
+      max-width: 30rem;
+      margin: 12vh auto;
+      padding: 1rem;
+    }
+    input,
+    button {
+      padding: 1rem;
+      border-radius: 1rem;
+      font: inherit;
+      box-sizing: border-box;
+      width: 100%;
+      margin-bottom: 1rem;
+    }
+    button {
+      background: #6043cc;
+      color: white;
+      border: none;
+    }
+    a {
+      color: inherit;
+    }
+  </style>
+  <h1>Orbit is offline</h1>
+  <p>
+    Tasks stay on this device until you reopen Orbit online. Only use on a
+    personal device.
+  </p>
+  <form>
+    <input
+      aria-label="Task title"
+      placeholder="What needs doing?"
+      required
+      maxlength="500"
+    /><button>Save task on device</button>
+  </form>
+  <p role="status"></p>
+  <a href="/">Retry connection</a>
+  <script src="/offline.js"></script>
+</html>

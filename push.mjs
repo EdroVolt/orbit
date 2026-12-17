@@ -25,6 +25,7 @@ export function setupPush(
   app,
   db,
   send = webpush.sendNotification.bind(webpush),
+  muted = () => false,
 ) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS vapid (id INTEGER PRIMARY KEY, keys TEXT);
@@ -63,7 +64,7 @@ export function setupPush(
   });
   let busy = false;
   async function tick() {
-    if (busy) return;
+    if (busy || muted()) return;
     busy = true;
     try {
       const now = Date.now();

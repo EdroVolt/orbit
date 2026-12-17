@@ -7,6 +7,16 @@ const problem = (status) =>
   Object.assign(new Error("Provider error"), { status });
 
 async function request(url, options) {
+  try {
+    return await once(url, options);
+  } catch (e) {
+    if (options.method || (e.status && ![502, 503, 504].includes(e.status)))
+      throw e;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return once(url, options);
+  }
+}
+async function once(url, options) {
   const response = await fetch(url, {
     ...options,
     redirect: "error",

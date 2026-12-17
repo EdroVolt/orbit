@@ -17,6 +17,7 @@ export function setupAuth(
       name,
     ),
 ) {
+  const calendar = "https://www.googleapis.com/auth/calendar.events.readonly";
   const pending = new Map();
   const ms =
     "https://login.microsoftonline.com/" +
@@ -49,7 +50,8 @@ export function setupAuth(
       throw Error("Expected Google desktop client");
     env.GOOGLE_CLIENT_ID = config.client_id;
     env.GOOGLE_CLIENT_SECRET = config.client_secret;
-    env.ORBIT_GMAIL_ONLY = "yes";
+    env.ORBIT_GMAIL_ONLY =
+      entry("Calendar").getPassword() === "yes" ? "no" : "yes";
   }
   const ready = (p) =>
     !!env[p.prefix + "_CLIENT_ID"] &&
@@ -105,7 +107,10 @@ export function setupAuth(
       client_id,
       redirect_uri,
       response_type: "code",
-      scope: p.scope,
+      scope:
+        id === "google" && req.body?.calendar === true
+          ? p.scope + " " + calendar
+          : p.scope,
       state,
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
@@ -151,6 +156,13 @@ export function setupAuth(
       if (!response.ok) throw Error();
       const data = await response.json();
       if (!data.refresh_token) throw Error();
+      if (id === "google") {
+        const scopes = (data.scope || "").split(" ");
+        if (!scopes.includes(p.scope)) throw Error();
+        const enabled = scopes.includes(calendar);
+        entry("Calendar").setPassword(enabled ? "yes" : "no");
+        env.ORBIT_GMAIL_ONLY = enabled ? "no" : "yes";
+      }
       persist(p.prefix, data.refresh_token);
       await refresh();
       res.redirect("/#connected");

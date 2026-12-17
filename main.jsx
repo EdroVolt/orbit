@@ -1,4 +1,15 @@
 import { useState, useEffect, useCallback } from "react";
+import {
+  Agenda,
+  Related,
+  Controls,
+  Insights,
+  Palette,
+  Suggestions,
+  Views,
+} from "./Planner";
+import { search } from "./focus.mjs";
+import { ChartColumn } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import {
   Sun,
@@ -43,6 +54,7 @@ const icons = {
   Decisions: Scale,
   Updates: Radio,
   Assistants: Orbit,
+  Insights: ChartColumn,
   Connections: Plug,
 };
 const names = {
@@ -147,6 +159,10 @@ function route() {
   );
 }
 function App() {
+  const [features, setFeatures] = useState({ meetings: [] });
+  const [palette, showPalette] = useState(false),
+    [plan, setPlan] = useState(null),
+    [feeds, setFeeds] = useState({});
   const [items, set] = useState([]),
     [page, P] = useState(route),
     [q, Q] = useState(""),
@@ -166,7 +182,23 @@ function App() {
     [testTime, setTestTime] = useState(""),
     [busy, W] = useState(false);
   const load = useCallback(async () => {
+    for (const key of Object.keys(localStorage).filter((k) =>
+      k.startsWith("orbit.capture."),
+    )) {
+      const id = key.slice("orbit.capture.".length);
+      const title = localStorage.getItem(key);
+      if (title)
+        try {
+          if ((await api("capture", "POST", { id, title })).id === id)
+            localStorage.removeItem(key);
+        } catch {
+          E("Offline task pending. Will retry.");
+        }
+    }
     set(await api("items"));
+    setPlan(await api("plan"));
+    setFeatures(await api("features"));
+    setFeeds(await api("watch"));
     S(await api("status"));
     A(await api("accounts"));
     setSessions(await api("activity"));
@@ -194,7 +226,7 @@ function App() {
         !document.querySelector("[role=dialog]")
       ) {
         e.preventDefault();
-        document.querySelector("nav input")?.focus();
+        showPalette(true);
       }
     };
     window.addEventListener("popstate", navigate);
@@ -364,6 +396,14 @@ function App() {
   const field = (key, v) => D({ ...draft, [key]: v });
   return (
     <div className={"app " + (dark ? "dark" : "")}>
+      {palette && (
+        <Palette
+          pages={Object.keys(icons)}
+          go={go}
+          add={add}
+          close={() => showPalette(false)}
+        />
+      )}
       {mobile && <div className="shade" onClick={() => M(false)} />}
       <aside className={mobile ? "show" : ""}>
         <b>
@@ -463,6 +503,13 @@ function App() {
                   </p>
                 </div>
               </div>
+              <Agenda
+                brief={brief}
+                edit={D}
+                features={features}
+                api={api}
+                items={items}
+              />
               <Digest
                 brief={brief}
                 go={go}
@@ -513,33 +560,51 @@ function App() {
             <>
               <h1>{q ? "Search results" : current?.title || page}</h1>
               {q ? (
-                card(
-                  "Workspace",
-                  items.filter((i) =>
-                    [i.title, i.notes, i.source]
-                      .join(" ")
-                      .toLowerCase()
-                      .includes(q.toLowerCase()),
-                  ),
-                  "No matches",
-                )
-              ) : page === "Inbox" ? (
-                <Mailbox
+                <>
+                  {features.ai && (
+                    <Related
+                      key={q}
+                      api={api}
+                      items={items}
+                      query={q}
+                      edit={D}
+                    />
+                  )}{" "}
+                  {card("Workspace", search(items, q), "No matches")}
+                </>
+              ) : page === "Insights" ? (
+                <Insights
                   items={items}
-                  save={save}
-                  edit={D}
-                  initial={mailView}
-                />
-              ) : page === "Assistants" ? (
-                <Sessions
                   sessions={sessions}
-                  items={items}
-                  projects={projects}
+                  feeds={feeds}
                   edit={D}
                 />
+              ) : page === "Projects" ? (
+                <Views items={items} go={go} row={row} />
+              ) : page === "Inbox" ? (
+                <>
+                  <Suggestions items={items} edit={D} />
+                  <Mailbox
+                    items={items}
+                    save={save}
+                    edit={D}
+                    initial={mailView}
+                  />
+                </>
+              ) : page === "Assistants" ? (
+                <>
+                  <Suggestions items={items} edit={D} />
+                  <Sessions
+                    sessions={sessions}
+                    items={items}
+                    projects={projects}
+                    edit={D}
+                  />
+                </>
               ) : current ? (
                 <>
                   <p>{current.notes}</p>
+                  <Button onClick={() => add("update")}>Write handoff</Button>
                   <Button onClick={() => D(current)}>Edit project</Button>
                   {["task", "decision", "update"].map((k) => (
                     <div key={k}>
@@ -554,6 +619,41 @@ function App() {
                 </>
               ) : page === "Connections" ? (
                 <>
+                  <Controls
+                    plan={plan}
+                    mutate={async (path, method, body) => {
+                      try {
+                        await api(path, method, body);
+                        await load();
+                        E("");
+                        return true;
+                      } catch (e) {
+                        E(e.message);
+                        return false;
+                      }
+                    }}
+                  />
+                  {accounts.google?.ready && (
+                    <section>
+                      <h2>Google Calendar</h2>
+                      <p>Read upcoming events alongside Gmail headers.</p>
+                      <Button
+                        onClick={() =>
+                          run(async () =>
+                            location.assign(
+                              (
+                                await api("connect/google", "POST", {
+                                  calendar: true,
+                                })
+                              ).url,
+                            ),
+                          )
+                        }
+                      >
+                        Connect Gmail + Calendar
+                      </Button>
+                    </section>
+                  )}
                   <section>
                     <header>
                       <Bell />
@@ -645,6 +745,9 @@ function App() {
                               {count > 0 && v === "Not configured"
                                 ? count + " imported · automatic sync off"
                                 : v}
+                              {plan?.health[k]?.success &&
+                                " · Last success " +
+                                  date(plan.health[k].success)}
                             </small>
                           </div>
                           {id && accounts[id]?.ready && (
@@ -654,7 +757,11 @@ function App() {
                                   const { url } = await api(
                                     "connect/" + id,
                                     "POST",
-                                    {},
+                                    {
+                                      calendar:
+                                        id === "google" &&
+                                        status.Calendar?.startsWith("Synced"),
+                                    },
                                   );
                                   location.assign(url);
                                 })

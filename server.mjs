@@ -1,3 +1,6 @@
+import { routines, quiet } from "./routines.mjs";
+import { watch } from "./watch.mjs";
+import { semantic } from "./semantic.mjs";
 import express from "express";
 import { activity } from "./activity.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -93,6 +96,46 @@ api.get("/items", (req, res) =>
   ),
 );
 activity(api, db, get);
+watch(api, process.env);
+semantic(api, db, process.env.ORBIT_MODEL_HOME);
+api.get("/features", (req, res) =>
+  res.json({ ai: !!process.env.ORBIT_MODEL_HOME, meetings }),
+);
+const plan = routines(api, db, dir, save);
+api.post("/capture", (req, res) => {
+  const parsed = z
+    .object({ id: z.string().uuid(), title: z.string().trim().min(1).max(500) })
+    .safeParse(req.body);
+  if (!parsed.success) return res.sendStatus(400);
+  const { id, title } = parsed.data;
+  const key = "capture:" + id;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (
+      db.prepare("INSERT OR IGNORE INTO imports VALUES(?)").run(key).changes
+    ) {
+      const now = new Date().toISOString();
+      save({
+        id: crypto.randomUUID(),
+        kind: "task",
+        title,
+        source: "You",
+        notes: "",
+        project: "",
+        created: now,
+        updated: now,
+        due: "",
+        done: false,
+        priority: "Normal",
+      });
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  res.json({ id });
+});
 function write(req, res) {
   const old = req.params.id ? get(req.params.id) : null;
   if (req.params.id && !old) return res.sendStatus(404);
@@ -134,11 +177,18 @@ api.delete("/items/:id", (req, res) => {
   db.prepare("DELETE FROM activity WHERE project=?").run(req.params.id);
   res.json({ ok: true });
 });
+let meetings = [];
 let status = {},
   running;
 function refresh() {
+  if (running) return running;
+  const events = [];
   return (running ??= sync(
     (item) => {
+      if (item.source === "Calendar") {
+        events.push(item);
+        return;
+      }
       if (db.prepare("SELECT id FROM imports WHERE id=?").get(item.id)) return;
       const now = new Date().toISOString();
       save({
@@ -155,14 +205,26 @@ function refresh() {
     process.env,
     persist,
   )
-    .then((s) => (status = s))
+    .then((s) => {
+      meetings = s.Calendar?.startsWith("Synced") ? events : [];
+      return (status = plan.record(s));
+    })
     .catch(() => (status = { Sync: "Failed" }))
     .finally(() => (running = null)));
 }
 const persist = setupAuth(app, api, port, dir, refresh);
 api.get("/status", (req, res) => res.json(status));
 api.post("/sync", async (req, res) => res.json(await refresh()));
-setupPush(api, db);
+setupPush(api, db, undefined, () => quiet(plan.hours(), new Date()));
+function scan() {
+  try {
+    plan.tick();
+  } catch {
+    console.warn("Routine scan failed");
+  }
+}
+scan();
+setInterval(scan, 30000).unref();
 app.use(express.static("dist"));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
