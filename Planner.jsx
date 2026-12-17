@@ -512,6 +512,9 @@ export function Palette({
         </DialogHeader>
         <input
           autoFocus
+          role="combobox"
+          aria-expanded={open}
+          aria-controls="palette-listbox"
           placeholder="Type a page, project, task, or action…"
           aria-label="Command"
           aria-activedescendant={
@@ -536,6 +539,7 @@ export function Palette({
           }}
         />
         <div
+          id="palette-listbox"
           ref={listRef}
           className="palette-list"
           role="listbox"

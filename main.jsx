@@ -46,7 +46,7 @@ import {
 } from "./dialog";
 import { Digest, Mailbox, Sessions } from "./Workspace";
 import { briefing } from "./brief.mjs";
-import { applyOptimisticItem, initials, reminderPreset } from "./ui";
+import { commitOptimisticPatch, initials, reminderPreset } from "./ui";
 import "@fontsource-variable/inter";
 import "./style.css";
 const kinds = {
@@ -406,43 +406,32 @@ function App() {
       }
     });
   };
-  const optimisticPatch = (item, patch, undoLabel) => {
-    const revertPatch = Object.fromEntries(
-      Object.keys(patch).map((key) => [
-        key,
-        item[key] !== undefined
-          ? item[key]
-          : key === "triage"
-            ? "Automatic"
-            : false,
-      ]),
-    );
-    set((curr) => applyOptimisticItem(curr, item.id, patch).next);
-    return run(async () => {
-      try {
-        await api("items/" + item.id, "PATCH", patch);
-        if (undoLabel) {
-          showToast(undoLabel, () => {
-            setToast(null);
-            set((curr) => applyOptimisticItem(curr, item.id, revertPatch).next);
-            run(async () => {
-              try {
-                await api("items/" + item.id, "PATCH", revertPatch);
-                await load();
-              } catch (undoErr) {
-                set((curr) => applyOptimisticItem(curr, item.id, patch).next);
-                throw undoErr;
-              }
+  const optimisticPatch = (item, patch, undoLabel) =>
+    run(async () => {
+      const { revertPatch } = await commitOptimisticPatch({
+        item,
+        patch,
+        apply: set,
+        mutate: (body) => api("items/" + item.id, "PATCH", body),
+        refresh: load,
+        onRefreshError: () => setSyncErr("Saved. Refresh pending."),
+      });
+      if (undoLabel) {
+        showToast(undoLabel, () => {
+          setToast(null);
+          run(async () => {
+            await commitOptimisticPatch({
+              item: { ...item, ...patch },
+              patch: revertPatch,
+              apply: set,
+              mutate: (body) => api("items/" + item.id, "PATCH", body),
+              refresh: load,
+              onRefreshError: () => setSyncErr("Reverted. Refresh pending."),
             });
           });
-        }
-        await load();
-      } catch (error) {
-        set((curr) => applyOptimisticItem(curr, item.id, revertPatch).next);
-        throw error;
+        });
       }
     });
-  };
   const quickCapture = (e) => {
     e.preventDefault();
     const title = quickTitle.trim();
@@ -816,10 +805,11 @@ function App() {
                     items={items}
                     save={(next) => {
                       const prev = items.find((x) => x.id === next.id);
+                      if (!prev) return save(next);
                       const archivedChanged =
-                        prev && prev.archived !== next.archived;
+                        Boolean(prev.archived) !== Boolean(next.archived);
                       return optimisticPatch(
-                        prev || next,
+                        prev,
                         { archived: next.archived, triage: next.triage },
                         archivedChanged
                           ? next.archived
@@ -1134,7 +1124,7 @@ function App() {
       <Dialog
         open={!!draft}
         onOpenChange={(open) => {
-          if (!open) closeDraft();
+          if (!open && !deleting) closeDraft();
         }}
       >
         <DialogContent>
@@ -1142,7 +1132,7 @@ function App() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                save(draft);
+                if (!deleting) save(draft);
               }}
             >
               <DialogHeader>
@@ -1305,6 +1295,7 @@ function App() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={deleting}
                         onClick={() => setConfirmDelete(false)}
                       >
                         Cancel
@@ -1340,7 +1331,9 @@ function App() {
                   </Button>
                 )}
                 <span className="spacer" />
-                <Button type="submit">Save</Button>
+                <Button type="submit" disabled={deleting}>
+                  Save
+                </Button>
               </div>
             </form>
           )}

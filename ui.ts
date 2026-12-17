@@ -69,6 +69,39 @@ export function applyOptimisticItem<T extends { id: string }>(
   };
 }
 
+export async function commitOptimisticPatch<T extends { id: string }>(options: {
+  item: T;
+  patch: Partial<T>;
+  apply: (updater: (items: T[]) => T[]) => void;
+  mutate: (patch: Partial<T>) => Promise<unknown>;
+  refresh: () => Promise<unknown>;
+  onRefreshError?: (error: unknown) => void;
+}): Promise<{ revertPatch: Partial<T> }> {
+  const { item, patch, apply, mutate, refresh, onRefreshError } = options;
+  const revertPatch = Object.fromEntries(
+    Object.keys(patch).map((key) => {
+      const val = (item as Record<string, unknown>)[key];
+      return [
+        key,
+        val !== undefined ? val : key === "triage" ? "Automatic" : false,
+      ];
+    }),
+  ) as Partial<T>;
+  apply((curr) => applyOptimisticItem(curr, item.id, patch).next);
+  try {
+    await mutate(patch);
+  } catch (error) {
+    apply((curr) => applyOptimisticItem(curr, item.id, revertPatch).next);
+    throw error;
+  }
+  try {
+    await refresh();
+  } catch (error) {
+    onRefreshError?.(error);
+  }
+  return { revertPatch };
+}
+
 export function initials(name: string): string {
   const parts = String(name || "")
     .trim()
@@ -123,7 +156,7 @@ export function paletteActions(options: {
     },
     ...projects.map((p) => ({
       id: "project:" + p.id,
-      label: p.title,
+      label: p.title || "(Untitled project)",
       group: "Project",
       run: () => go(p.id),
     })),

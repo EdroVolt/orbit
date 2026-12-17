@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   applyOptimisticItem,
+  commitOptimisticPatch,
   initials,
   paletteActions,
   reminderPreset,
@@ -50,6 +51,43 @@ test("applyOptimisticItem updates matching records immutably and returns rollbac
     applyOptimisticItem(items, "missing", { done: true }).previous,
     undefined,
   );
+});
+
+test("commitOptimisticPatch keeps confirmed state when refresh fails and rolls back only when mutation fails", async () => {
+  let state = [{ id: "1", title: "Ship UI", done: false }];
+  let refreshErrors = 0;
+  await commitOptimisticPatch({
+    item: state[0],
+    patch: { done: true },
+    apply: (updater) => {
+      state = updater(state);
+    },
+    mutate: async () => ({ ok: true }),
+    refresh: async () => {
+      throw new Error("offline");
+    },
+    onRefreshError: () => {
+      refreshErrors++;
+    },
+  });
+  assert.equal(state[0].done, true);
+  assert.equal(refreshErrors, 1);
+
+  await assert.rejects(
+    commitOptimisticPatch({
+      item: state[0],
+      patch: { done: false },
+      apply: (updater) => {
+        state = updater(state);
+      },
+      mutate: async () => {
+        throw new Error("server rejected");
+      },
+      refresh: async () => {},
+    }),
+    /server rejected/,
+  );
+  assert.equal(state[0].done, true);
 });
 
 test("initials derives crisp avatar labels with fallback and Unicode safety", () => {
