@@ -45,26 +45,48 @@
   font-size: 26px;
 }
 .palette {
-  margin: auto;
-  background: var(--panel);
-  color: var(--ink);
-  padding: 20px;
-  width: min(440px, 94vw);
-  max-height: 75dvh;
-  border-radius: 18px;
+  max-height: 78dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.palette::backdrop {
-  background: #10112380;
-  backdrop-filter: blur(4px);
+.palette input {
+  width: 100%;
 }
-.palette input,
-.palette button.row,
+.palette-list {
+  overflow: auto;
+  max-height: 46dvh;
+}
+.palette-item {
+  width: 100%;
+  padding: 10px 8px;
+  border-radius: 8px;
+}
+.palette-group {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--sub);
+}
+.palette-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 12px;
+}
 .planner button.row {
   width: 100%;
 }
-.palette button:hover,
-.palette button:focus-visible {
+.palette button.palette-item:hover,
+.palette button.palette-item:focus-visible,
+.palette button.palette-item.active {
   background: var(--tint);
+  color: var(--accent);
 }
 .planner,
 .lanes {
