@@ -8,14 +8,43 @@ const when = (t) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
+function readDraft(key) {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+function LinkedRow({ url, children }) {
+  let href;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" && !parsed.username && !parsed.password)
+      href = parsed.href;
+  } catch {
+    /* Render a plain row. */
+  }
+  return href ? (
+    <a className="row" href={href} target="_blank" rel="noreferrer">
+      {children} ↗
+    </a>
+  ) : (
+    <div className="row">{children}</div>
+  );
+}
 export function Recovery() {
+  const [failure, setFailure] = useState("");
   let keys;
   try {
     keys = Object.keys(localStorage).filter((k) =>
       k.startsWith("orbit.rejected."),
     );
   } catch {
-    return null;
+    return (
+      <p role="status">
+        Storage unavailable. Allow site storage to recover offline drafts.
+      </p>
+    );
   }
   return keys.map((k) => {
     const id = k.slice("orbit.rejected.".length),
@@ -26,12 +55,16 @@ export function Recovery() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            localStorage.setItem(
-              source,
-              e.currentTarget.elements.namedItem("title").value.trim(),
-            );
-            localStorage.removeItem(k);
-            location.reload();
+            try {
+              localStorage.setItem(
+                source,
+                e.currentTarget.elements.namedItem("title").value.trim(),
+              );
+              localStorage.removeItem(k);
+              location.reload();
+            } catch {
+              setFailure(k);
+            }
           }}
         >
           <input
@@ -40,9 +73,14 @@ export function Recovery() {
             pattern=".*\S.*"
             name="title"
             maxLength={500}
-            defaultValue={localStorage.getItem(source)}
+            defaultValue={readDraft(source)}
           />
           <Button>Retry</Button>
+          {failure === k && (
+            <p role="alert">
+              Storage unavailable. Copy the title before leaving.
+            </p>
+          )}
         </form>
       </section>
     );
@@ -118,6 +156,12 @@ export function Controls({ plan, mutate }) {
       </form>
       <h2>Latest local snapshot</h2>
       <p>{plan.backup} · Recovery steps in README.md</p>
+      {plan.retentionError && (
+        <p role="alert">
+          Older snapshots could not be removed. Check disk space and file
+          permissions.
+        </p>
+      )}
     </section>
   );
 }
@@ -160,25 +204,28 @@ export function Insights({ items, sessions, feeds, edit }) {
         <section key={name}>
           <h2>{name}</h2>
           <p>
-            {f.error ? "Refresh failed · data may be stale" : "Updated"}{" "}
+            {f.error
+              ? f.limited
+                ? "Rate limit reached · data may be stale"
+                : "Refresh failed · data may be stale"
+              : f.limited
+                ? "Rate limit reached · partial update"
+                : f.partial
+                  ? "Partial update"
+                  : "Updated"}{" "}
             {f.updated && when(f.updated)}
           </p>
-          {f.rows?.map((r) => (
-            <a
-              key={r.url}
-              className="row"
-              href={r.url?.startsWith("https://") ? r.url : undefined}
-              target="_blank"
-              rel="noreferrer"
-            >
+          {f.rows?.map((r, index) => (
+            <LinkedRow key={JSON.stringify([r.url, index])} url={r.url}>
               <div className="label">
                 <strong>{r.title}</strong>
                 <small>{r.detail}</small>
               </div>
-              ↗
-            </a>
+            </LinkedRow>
           ))}
-          {!f.error && !f.rows?.length && <p>No open items</p>}
+          {!f.error && !f.partial && !f.limited && !f.rows?.length && (
+            <p>No open items</p>
+          )}
         </section>
       ))}
     </>
@@ -379,18 +426,12 @@ export function Agenda({ brief, edit, features, api, items }) {
           )}
           {schedule.slice(0, 6).map((i) =>
             i.kind === "message" && i.source === "Calendar" ? (
-              <a
-                className="row"
-                key={i.id}
-                href={i.url?.startsWith("https://") ? i.url : undefined}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <LinkedRow key={i.id} url={i.url}>
                 <small>
                   {i.notes?.length === 10 ? i.notes : when(i.notes)}
                 </small>
-                {i.title} ↗
-              </a>
+                {i.title}
+              </LinkedRow>
             ) : (
               <button className="row" key={i.id} onClick={() => edit(i)}>
                 <small>{when(i.due || i.notes)}</small>

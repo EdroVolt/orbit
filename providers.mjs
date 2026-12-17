@@ -1,3 +1,4 @@
+import { calendarEnabled } from "./auth.mjs";
 import { createHash } from "node:crypto";
 
 const graph = "https://graph.microsoft.com/v1.0/me";
@@ -44,20 +45,40 @@ async function token(env, prefix, endpoint, persist) {
   });
   if (client_secret) body.set("client_secret", client_secret);
   const result = await request(endpoint, { method: "POST", body });
-  if (!result.access_token) throw problem(401);
-  if (result.refresh_token && persist) persist(prefix, result.refresh_token);
-  if (result.refresh_token)
+  if (!result.access_token || env[prefix + "_REFRESH_TOKEN"] !== refresh_token)
+    throw problem(401);
+  if (result.refresh_token !== undefined) {
+    if (typeof result.refresh_token !== "string" || !result.refresh_token)
+      throw problem(401);
+    // The old token may already be invalid. Retain its replacement even if storage fails.
     env[prefix + "_REFRESH_TOKEN"] = result.refresh_token;
+    try {
+      persist?.(prefix, result.refresh_token);
+    } catch {
+      console.warn(
+        "Rotated credential is in memory only. Reconnect before restart.",
+      );
+      throw problem(401);
+    }
+  }
+  // Refresh may narrow consent. Never turn Calendar back on after a local opt-out.
   if (
     prefix === "GOOGLE" &&
-    env.ORBIT_GOOGLE_DESKTOP === "yes" &&
-    typeof result.scope === "string"
-  )
-    env.ORBIT_GMAIL_ONLY = result.scope
+    typeof result.scope === "string" &&
+    !result.scope
       .split(" ")
-      .includes("https://www.googleapis.com/auth/calendar.events.readonly")
-      ? "no"
-      : "yes";
+      .some((scope) =>
+        [
+          "calendar",
+          "calendar.readonly",
+          "calendar.events",
+          "calendar.events.readonly",
+          "calendar.events.owned",
+          "calendar.events.owned.readonly",
+        ].some((s) => scope === "https://www.googleapis.com/auth/" + s),
+      )
+  )
+    env.ORBIT_GMAIL_ONLY = "yes";
   return result.access_token;
 }
 
@@ -216,7 +237,7 @@ export async function sync(add, env = process.env, persist) {
             !access ||
             selected?.length === 0 ||
             ids(env.ORBIT_DISABLE).includes(source) ||
-            (source === "Calendar" && env.ORBIT_GMAIL_ONLY === "yes")
+            (source === "Calendar" && !calendarEnabled(env))
           )
             return [source, "Not configured"];
           const get = (url) =>

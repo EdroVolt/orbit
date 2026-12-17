@@ -160,7 +160,7 @@ function route() {
   const path = location.hash.slice(1).toLowerCase();
   return (
     Object.keys(icons).find((k) => k.toLowerCase() === path) ||
-    (["cancelled", "connected", "failed"].includes(path)
+    (["cancelled", "connected", "failed", "credential-error"].includes(path)
       ? "Connections"
       : "Today")
   );
@@ -178,7 +178,7 @@ function App() {
       try {
         if (localStorage.theme) return localStorage.theme === "dark";
       } catch {
-        return false;
+        /* Use the system preference when storage is blocked. */
       }
       return matchMedia("(prefers-color-scheme:dark)").matches;
     }),
@@ -257,10 +257,14 @@ function App() {
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "k" &&
-        !document.querySelector("[role=dialog],dialog[open]")
+        !document.querySelector("[role=dialog],dialog[open]:not(.palette)")
       ) {
         e.preventDefault();
-        showPalette(true);
+        const field = document.querySelector("dialog.palette[open] input");
+        if (field) {
+          field.focus();
+          field.select();
+        } else showPalette(true);
       }
     };
     window.addEventListener("popstate", navigate);
@@ -673,27 +677,34 @@ function App() {
                       }
                     }}
                   />
-                  {accounts.google?.ready && (
-                    <section>
-                      <h2>Google Calendar</h2>
-                      <p>Read upcoming events alongside Gmail headers.</p>
-                      <Button
-                        onClick={() =>
-                          run(async () =>
-                            location.assign(
-                              (
-                                await api("connect/google", "POST", {
-                                  calendar: true,
-                                })
-                              ).url,
-                            ),
-                          )
-                        }
-                      >
-                        Connect Gmail + Calendar
-                      </Button>
-                    </section>
-                  )}
+                  {accounts.google?.ready &&
+                    features.calendarDisabled === false && (
+                      <section>
+                        <h2>Google Calendar</h2>
+                        <p>
+                          {features.calendar
+                            ? "Reconnect with Gmail only to stop reading events in Orbit. Revoke previous grants in your Google account settings."
+                            : "Read upcoming events alongside Gmail headers."}
+                        </p>
+                        <Button
+                          onClick={() =>
+                            run(async () =>
+                              location.assign(
+                                (
+                                  await api("connect/google", "POST", {
+                                    calendar: !features.calendar,
+                                  })
+                                ).url,
+                              ),
+                            )
+                          }
+                        >
+                          {features.calendar
+                            ? "Switch to Gmail only"
+                            : "Connect Gmail + Calendar"}
+                        </Button>
+                      </section>
+                    )}
                   <section>
                     <header>
                       <Bell />
@@ -761,6 +772,12 @@ function App() {
                     {location.hash === "#cancelled" && (
                       <p>Sign-in cancelled. You can try again below.</p>
                     )}
+                    {location.hash === "#credential-error" && (
+                      <p>
+                        Orbit could not save your sign-in. Check access to the
+                        system credential store and reconnect.
+                      </p>
+                    )}
                     {location.hash === "#failed" && (
                       <p>
                         Authorization failed. Check your provider settings and
@@ -797,10 +814,7 @@ function App() {
                                   const { url } = await api(
                                     "connect/" + id,
                                     "POST",
-                                    {
-                                      calendar:
-                                        id === "google" && features.calendar,
-                                    },
+                                    {},
                                   );
                                   location.assign(url);
                                 })

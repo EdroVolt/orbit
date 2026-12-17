@@ -34,8 +34,8 @@ test("CRUD, project links, origin protection and restart", async () => {
           PORT: port,
           ORBIT_ORIGIN: "https://orbit.test/",
           ORBIT_TAILSCALE_USER: "owner@example.com",
-          GOOGLE_ACCESS_TOKEN: "demo-token",
           ORBIT_DATA: dir,
+          ORBIT_DISABLE: "Calendar",
           SystemRoot: process.env.SystemRoot || "",
         },
       },
@@ -94,6 +94,10 @@ test("CRUD, project links, origin protection and restart", async () => {
     const initial = await (await request("GET")).json();
     assert.ok(initial.some((i) => i.id === "legacy-1"));
     assert.equal((await request("DELETE", "/legacy-1")).status, 200);
+    const features = await (await fetch(base + "/api/features")).json();
+    assert.equal(features.calendarDisabled, true);
+    assert.equal(features.calendar, false);
+    assert.deepEqual(features.meetings, []);
     const capture = (body) =>
       fetch(base + "/api/capture", {
         method: "POST",
@@ -128,8 +132,6 @@ test("CRUD, project links, origin protection and restart", async () => {
     assert.equal(await checkOwner(), 403);
     assert.equal(await checkOwner("someone@example.com"), 403);
     assert.equal(await checkOwner("owner@example.com", "https://orbit.test"), 200);
-    const features = await (await fetch(base + "/api/features")).json();
-    assert.equal(features.calendar, true);
     assert.equal(
       (await request("GET", "", {}, "https://untrusted.example")).status,
       403,
