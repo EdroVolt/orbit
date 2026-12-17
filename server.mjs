@@ -99,7 +99,15 @@ activity(api, db, get);
 watch(api, process.env);
 semantic(api, db, process.env.ORBIT_MODEL_HOME);
 api.get("/features", (req, res) =>
-  res.json({ ai: !!process.env.ORBIT_MODEL_HOME, meetings }),
+  res.json({
+    ai: !!process.env.ORBIT_MODEL_HOME,
+    meetings,
+    calendar: process.env.ORBIT_GMAIL_ONLY === "no",
+    calendarError:
+      !!status.Calendar &&
+      status.Calendar !== "Not configured" &&
+      !status.Calendar.startsWith("Synced"),
+  }),
 );
 const plan = routines(api, db, dir, save);
 api.post("/capture", (req, res) => {
@@ -218,7 +226,7 @@ api.post("/sync", async (req, res) => res.json(await refresh()));
 setupPush(api, db, undefined, () => quiet(plan.hours(), new Date()));
 function scan() {
   try {
-    plan.tick();
+    plan.tick().catch(() => console.warn("Snapshot failed"));
   } catch {
     console.warn("Routine scan failed");
   }

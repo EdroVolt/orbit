@@ -1,7 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { github } from "./watch.mjs";
+import { board, github } from "./watch.mjs";
 import { search, week } from "./focus.mjs";
+test("Trello watches only the configured board and hides completed cards", async () => {
+  const rows = await board(
+    async (url) => {
+      assert.match(url, /\/boards\/VOOtvr3u\/lists\/open/);
+      const demo = { name: "demo", shortUrl: "https://trello.com/c/demo" };
+      return [
+        {
+          name: "Verification",
+          cards: [
+            demo,
+            { ...demo, dueComplete: true },
+            { shortUrl: "http://example.org" },
+          ],
+        },
+      ];
+    },
+    () => "fixture",
+  );
+  assert.deepEqual(rows, [
+    { title: "demo", detail: "Verification", url: "https://trello.com/c/demo" },
+  ]);
+});
 test("project names give linked decisions context and weekly counts use completion dates", () => {
   const items = [
     { id: "1", title: "Phoenix", kind: "project" },

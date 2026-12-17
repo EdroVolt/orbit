@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { join } from "node:path";
-import { readdirSync, unlinkSync } from "node:fs";
+import { backup } from "node:sqlite";
+import { readdirSync, unlinkSync, renameSync, rmSync } from "node:fs";
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const routine = z.object({
   title: z.string().trim().min(1).max(200),
@@ -19,7 +20,7 @@ export function snapshots(dir) {
     .sort()
     .reverse();
 }
-export function routines(api, db, dir, save) {
+export function routines(api, db, dir, save, copy = backup) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS preferences(name TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS routines(id TEXT PRIMARY KEY,data TEXT NOT NULL,last TEXT)",
   );
@@ -66,21 +67,35 @@ export function routines(api, db, dir, save) {
     db.prepare("DELETE FROM routines WHERE id=?").run(req.params.id);
     res.json(true);
   });
+  let writing = false,
+    retry = 0;
+  async function snapshot(day, now) {
+    if (writing || +now < retry) return;
+    writing = true;
+    const temp = join(dir, "orbit-auto-" + crypto.randomUUID() + ".tmp");
+    try {
+      if (!snapshots(dir).includes("orbit-auto-" + day + ".db")) {
+        await copy(db, temp);
+        renameSync(temp, join(dir, "orbit-auto-" + day + ".db"));
+      }
+      for (const old of snapshots(dir).slice(7)) unlinkSync(join(dir, old));
+      backupError = false;
+    } catch {
+      backupError = true;
+      retry = +now + 3600000;
+      try {
+        rmSync(temp, { force: true });
+      } catch {
+        console.warn("Snapshot cleanup failed");
+      }
+    } finally {
+      writing = false;
+    }
+  }
   function tick(now = new Date()) {
     const day = new Date(+now - now.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 10);
-    try {
-      if (!snapshots(dir).includes("orbit-auto-" + day + ".db")) {
-        const temp = join(dir, "orbit-auto-" + crypto.randomUUID() + ".tmp");
-        db.prepare("VACUUM INTO ?").run(temp);
-        renameSync(temp, join(dir, "orbit-auto-" + day + ".db"));
-        for (const old of snapshots(dir).slice(7)) unlinkSync(join(dir, old));
-      }
-      backupError = false;
-    } catch {
-      backupError = true;
-    }
     for (const r of list()) {
       if (
         r.last >= day ||
@@ -120,6 +135,7 @@ export function routines(api, db, dir, save) {
         throw e;
       }
     }
+    return snapshot(day, now);
   }
   return {
     tick,
@@ -138,4 +154,3 @@ export function routines(api, db, dir, save) {
     },
   };
 }
-import { renameSync } from "node:fs";

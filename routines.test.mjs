@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { quiet, routines, snapshots } from "./routines.mjs";
 import { restore } from "./restore.mjs";
-test("Upgrade preserves data, once per day scheduling, rotation and non-destructive restore", (t) => {
+test("Upgrade preserves data, once per day scheduling, rotation and non-destructive restore", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "orbit-check-"));
   const db = new DatabaseSync(join(dir, "orbit.db"));
   t.after(() => {
@@ -25,8 +25,8 @@ test("Upgrade preserves data, once per day scheduling, rotation and non-destruct
   );
   for (let i = 1; i <= 14; i++) {
     const now = new Date(2026, 0, i, 10);
-    plan.tick(now);
-    plan.tick(now);
+    await plan.tick(now);
+    await plan.tick(now);
   }
   assert.equal(saved.length, 10);
   assert.equal(snapshots(dir).length, 7);
@@ -40,6 +40,32 @@ test("Upgrade preserves data, once per day scheduling, rotation and non-destruct
   } finally {
     copy.close();
   }
+});
+test("Failed snapshot leaves no temporary copy and backs off", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-snapshot-"));
+  const db = new DatabaseSync(":memory:");
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  let count = 0;
+  const handlers = { get() {}, post() {}, delete() {} };
+  const plan = routines(
+    handlers,
+    db,
+    dir,
+    () => {},
+    async (db, file) => {
+      count++;
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(file, "partial");
+      throw Error("disk full");
+    },
+  );
+  await plan.tick();
+  await plan.tick();
+  assert.equal(count, 1);
+  assert.deepEqual(readdirSync(dir), []);
 });
 test("quiet hours cross midnight with exclusive end", () => {
   const range = { start: "22:00", end: "07:00" };

@@ -6,11 +6,15 @@ const encode = encodeURIComponent;
 const problem = (status) =>
   Object.assign(new Error("Provider error"), { status });
 
-async function request(url, options) {
+async function request(url, options = {}) {
   try {
     return await once(url, options);
   } catch (e) {
-    if (options.method || (e.status && ![502, 503, 504].includes(e.status)))
+    if (
+      e.name === "AbortError" ||
+      (options.method && options.method !== "GET") ||
+      (e.status && ![502, 503, 504].includes(e.status))
+    )
       throw e;
     await new Promise((resolve) => setTimeout(resolve, 600));
     return once(url, options);
@@ -43,6 +47,16 @@ async function token(env, prefix, endpoint, persist) {
   if (result.refresh_token && persist) persist(prefix, result.refresh_token);
   if (result.refresh_token)
     env[prefix + "_REFRESH_TOKEN"] = result.refresh_token;
+  if (
+    prefix === "GOOGLE" &&
+    env.ORBIT_GOOGLE_DESKTOP === "yes" &&
+    typeof result.scope === "string"
+  )
+    env.ORBIT_GMAIL_ONLY = result.scope
+      .split(" ")
+      .includes("https://www.googleapis.com/auth/calendar.events.readonly")
+      ? "no"
+      : "yes";
   return result.access_token;
 }
 

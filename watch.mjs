@@ -1,7 +1,7 @@
 import { Entry } from "@napi-rs/keyring";
 async function read(url, headers) {
   const response = await fetch(url, {
-    headers,
+    headers: { "User-Agent": "Orbit-personal", ...headers },
     redirect: "error",
     signal: AbortSignal.timeout(10000),
   });
@@ -16,7 +16,9 @@ export async function github(repo, get = read) {
   )
     throw Error("Invalid repository");
   const base = "https://api.github.com/repos/" + repo;
-  const prs = await get(base + "/pulls?state=open&per_page=3&sort=updated");
+  const prs = await get(
+    base + "/pulls?state=open&per_page=3&sort=updated&direction=desc",
+  );
   return Promise.all(
     prs.map(async (p) => {
       const [checks, reviews] = await Promise.all([
@@ -25,7 +27,11 @@ export async function github(repo, get = read) {
       ]);
       const latest = new Map();
       for (const r of reviews)
-        if (r.user && r.state !== "COMMENTED") latest.set(r.user.id, r.state);
+        if (
+          r.user &&
+          ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(r.state)
+        )
+          latest.set(r.user.id, r.state);
       const states = [...latest.values()];
       const runs = checks.check_runs;
       const failed = runs.filter(
@@ -56,12 +62,14 @@ export async function github(repo, get = read) {
     }),
   );
 }
-async function board() {
-  const value = (name) => new Entry("Orbit checks", name).getPassword();
+export async function board(
+  get = read,
+  value = (name) => new Entry("Orbit checks", name).getPassword(),
+) {
   const key = value("trello-key"),
     token = value("trello-token");
   if (!key || !token) throw Error();
-  const lists = await read(
+  const lists = await get(
     "https://api.trello.com/1/boards/VOOtvr3u/lists/open?fields=name&cards=open&card_fields=name,shortUrl,dueComplete",
     {
       Authorization:
@@ -83,6 +91,7 @@ export function watch(api, env) {
   if (env.ORBIT_TRELLO === "yes") sources.set("Trello", board);
   for (const repo of (env.ORBIT_REPOS || "")
     .split(",")
+    .map((v) => v.trim())
     .filter(Boolean)
     .slice(0, 3))
     sources.set("GitHub · " + repo, () => github(repo));

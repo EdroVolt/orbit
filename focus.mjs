@@ -46,6 +46,7 @@ export function search(items, query, now = new Date()) {
     .map((x) => x.i);
 }
 export const blocked = (i) =>
+  !i.archived &&
   !i.done &&
   ["task", "update"].includes(i.kind) &&
   /\b(blocked|blocker|waiting for|needs input)\b/i.test(
@@ -61,7 +62,8 @@ export function week(items, sessions, now = Date.now()) {
     counts: [...counts],
     done: items.filter((i) => i.done && recent(i.completedAt)),
     delayed: items.filter(
-      (i) => !i.done && i.kind === "task" && Date.parse(i.due) < now,
+      (i) =>
+        !i.archived && !i.done && i.kind === "task" && Date.parse(i.due) < now,
     ),
     decisions: items.filter((i) => i.kind === "decision" && recent(i.created)),
   };

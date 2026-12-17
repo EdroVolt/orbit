@@ -14,10 +14,12 @@ self.addEventListener("fetch", (event) => {
     (event.request.mode === "navigate" && url.pathname === "/")
   ) {
     event.respondWith(
-      fetch(event.request).catch(async () =>
-        (await caches.open(shell)).match(
-          url.pathname === "/" ? "/offline.html" : "/offline.js",
-        ),
+      fetch(event.request).catch(
+        async () =>
+          (await (
+            await caches.open(shell)
+          ).match(url.pathname === "/" ? "/offline.html" : "/offline.js")) ||
+          Response.error(),
       ),
     );
   }

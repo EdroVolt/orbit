@@ -50,8 +50,14 @@ export function setupAuth(
       throw Error("Expected Google desktop client");
     env.GOOGLE_CLIENT_ID = config.client_id;
     env.GOOGLE_CLIENT_SECRET = config.client_secret;
-    env.ORBIT_GMAIL_ONLY =
-      entry("Calendar").getPassword() === "yes" ? "no" : "yes";
+    env.ORBIT_GOOGLE_DESKTOP = "yes";
+    env.ORBIT_GMAIL_ONLY = "yes";
+    try {
+      if (entry("Calendar").getPassword() === "yes")
+        env.ORBIT_GMAIL_ONLY = "no";
+    } catch {
+      console.warn("Calendar preference unavailable");
+    }
   }
   const ready = (p) =>
     !!env[p.prefix + "_CLIENT_ID"] &&
@@ -159,11 +165,18 @@ export function setupAuth(
       if (id === "google") {
         const scopes = (data.scope || "").split(" ");
         if (!scopes.includes(p.scope)) throw Error();
-        const enabled = scopes.includes(calendar);
-        entry("Calendar").setPassword(enabled ? "yes" : "no");
-        env.ORBIT_GMAIL_ONLY = enabled ? "no" : "yes";
       }
       persist(p.prefix, data.refresh_token);
+      if (id === "google") {
+        const enabled = data.scope.split(" ").includes(calendar);
+        env.ORBIT_GMAIL_ONLY = enabled ? "no" : "yes";
+        if (env.ORBIT_GOOGLE_DESKTOP === "yes")
+          try {
+            entry("Calendar").setPassword(enabled ? "yes" : "no");
+          } catch {
+            console.warn("Could not save Calendar preference");
+          }
+      }
       await refresh();
       res.redirect("/#connected");
     } catch {

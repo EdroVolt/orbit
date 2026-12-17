@@ -3,6 +3,7 @@ import {
   Agenda,
   Related,
   Controls,
+  Recovery,
   Insights,
   Palette,
   Suggestions,
@@ -80,7 +81,10 @@ async function api(path, method = "GET", body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw Error((await r.text()).slice(0, 100));
+  if (!r.ok)
+    throw Object.assign(Error((await r.text()).slice(0, 100)), {
+      status: r.status,
+    });
   return r.json();
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
@@ -182,26 +186,47 @@ function App() {
     [testTime, setTestTime] = useState(""),
     [busy, W] = useState(false);
   const load = useCallback(async () => {
-    for (const key of Object.keys(localStorage).filter((k) =>
-      k.startsWith("orbit.capture."),
-    )) {
-      const id = key.slice("orbit.capture.".length);
-      const title = localStorage.getItem(key);
-      if (title)
-        try {
-          if ((await api("capture", "POST", { id, title })).id === id)
-            localStorage.removeItem(key);
-        } catch {
-          E("Offline task pending. Will retry.");
+    try {
+      for (const key of Object.keys(localStorage).filter((k) =>
+        k.startsWith("orbit.capture."),
+      )) {
+        const id = key.slice("orbit.capture.".length);
+        const title = localStorage.getItem(key);
+        if (localStorage.getItem("orbit.rejected." + id)) {
+          E("A draft needs recovery in Connections.");
+          continue;
         }
+        if (title)
+          try {
+            if ((await api("capture", "POST", { id, title })).id === id)
+              localStorage.removeItem(key);
+          } catch (e) {
+            if ([400, 413, 422].includes(e.status)) {
+              localStorage.setItem("orbit.rejected." + id, "yes");
+              E("A draft needs recovery in Connections.");
+            } else E("Offline task pending. Will retry.");
+          }
+      }
+    } catch {
+      E("Device storage unavailable");
     }
     set(await api("items"));
-    setPlan(await api("plan"));
-    setFeatures(await api("features"));
-    setFeeds(await api("watch"));
-    S(await api("status"));
-    A(await api("accounts"));
-    setSessions(await api("activity"));
+    await Promise.all(
+      [
+        ["plan", setPlan],
+        ["features", setFeatures],
+        ["watch", setFeeds],
+        ["status", S],
+        ["accounts", A],
+        ["activity", setSessions],
+      ].map(async ([path, store]) => {
+        try {
+          store(await api(path));
+        } catch {
+          E("Could not refresh " + path);
+        }
+      }),
+    );
   }, []);
   const run = useCallback(async (fn) => {
     try {
@@ -619,13 +644,14 @@ function App() {
                 </>
               ) : page === "Connections" ? (
                 <>
+                  <Recovery />
                   <Controls
                     plan={plan}
                     mutate={async (path, method, body) => {
                       try {
                         await api(path, method, body);
-                        await load();
                         E("");
+                        await load().catch(() => E("Saved. Refresh pending."));
                         return true;
                       } catch (e) {
                         E(e.message);
@@ -745,7 +771,7 @@ function App() {
                               {count > 0 && v === "Not configured"
                                 ? count + " imported · automatic sync off"
                                 : v}
-                              {plan?.health[k]?.success &&
+                              {plan?.health?.[k]?.success &&
                                 " · Last success " +
                                   date(plan.health[k].success)}
                             </small>
@@ -759,8 +785,7 @@ function App() {
                                     "POST",
                                     {
                                       calendar:
-                                        id === "google" &&
-                                        status.Calendar?.startsWith("Synced"),
+                                        id === "google" && features.calendar,
                                     },
                                   );
                                   location.assign(url);

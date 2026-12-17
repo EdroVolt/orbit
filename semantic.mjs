@@ -41,6 +41,7 @@ export function semantic(api, db, home) {
         .prepare("SELECT data FROM items ORDER BY rowid DESC LIMIT 300")
         .all()) {
         const item = JSON.parse(data);
+        if (req.body.morning === true && (item.done || item.archived)) continue;
         const text = [item.kind, item.title, item.notes]
           .join(" ")
           .slice(0, 512);

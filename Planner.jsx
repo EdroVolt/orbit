@@ -8,6 +8,46 @@ const when = (t) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
+export function Recovery() {
+  let keys;
+  try {
+    keys = Object.keys(localStorage).filter((k) =>
+      k.startsWith("orbit.rejected."),
+    );
+  } catch {
+    return null;
+  }
+  return keys.map((k) => {
+    const id = k.slice("orbit.rejected.".length),
+      source = "orbit.capture." + id;
+    return (
+      <section className="planner" key={k}>
+        <h2>Recover offline task</h2>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            localStorage.setItem(
+              source,
+              e.currentTarget.elements.namedItem("title").value.trim(),
+            );
+            localStorage.removeItem(k);
+            location.reload();
+          }}
+        >
+          <input
+            aria-label="Recover task"
+            required
+            pattern=".*\S.*"
+            name="title"
+            maxLength={500}
+            defaultValue={localStorage.getItem(source)}
+          />
+          <Button>Retry</Button>
+        </form>
+      </section>
+    );
+  });
+}
 export function Controls({ plan, mutate }) {
   if (!plan) return null;
   const submit = (path) => async (e) => {
@@ -120,7 +160,7 @@ export function Insights({ items, sessions, feeds, edit }) {
             <a
               key={r.url}
               className="row"
-              href={r.url}
+              href={r.url?.startsWith("https://") ? r.url : undefined}
               target="_blank"
               rel="noreferrer"
             >
@@ -216,7 +256,9 @@ export function Related({ api, items, query, edit, morning = false }) {
   async function ask() {
     status("Ranking…");
     try {
-      set(await api("related", "POST", { query }));
+      set(
+        await api("related", "POST", { query: query.slice(0, 500), morning }),
+      );
       status("");
     } catch {
       status("Local model unavailable or busy. Try again.");
@@ -276,10 +318,15 @@ export function Agenda({ brief, edit, features, api, items }) {
             {brief.open[0]
               ? "Start with " + brief.open[0].title
               : "No open tasks"}{" "}
-            · {meetings.length} upcoming meetings · {waiting.length} waiting
+            ·{" "}
+            {features.calendarError
+              ? "Calendar unavailable"
+              : meetings.length + " upcoming meetings"}{" "}
+            · {waiting.length} waiting
           </p>
           {features.ai && (
             <Related
+              key={brief.open[0]?.title}
               morning
               api={api}
               items={items}
@@ -291,11 +338,11 @@ export function Agenda({ brief, edit, features, api, items }) {
             />
           )}
           {schedule.slice(0, 6).map((i) =>
-            i.source === "Calendar" ? (
+            i.kind === "message" && i.source === "Calendar" ? (
               <a
                 className="row"
                 key={i.id}
-                href={i.url}
+                href={i.url?.startsWith("https://") ? i.url : undefined}
                 target="_blank"
                 rel="noreferrer"
               >
