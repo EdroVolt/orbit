@@ -13,6 +13,7 @@ const port = Number(process.env.PORT || 4321),
   dir = process.env.ORBIT_DATA || "data";
 mkdirSync(dir, { recursive: true });
 const db = new DatabaseSync(dir + "/orbit.db");
+let warned = false;
 const walDeadline = Date.now() + 2000;
 while (true) {
   let err;
@@ -25,6 +26,10 @@ while (true) {
   if (Date.now() >= walDeadline) {
     console.warn("WAL mode deferred until next restart", err?.code || "");
     break;
+  }
+  if (!warned) {
+    console.warn("Retrying WAL setup", err?.code || "");
+    warned = true;
   }
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
 }
@@ -264,9 +269,12 @@ const persist = setupAuth(app, api, port, dir, async () => {
 });
 api.get("/status", (req, res) => res.json(status));
 api.post("/sync", async (req, res) => res.json(await refresh()));
-const push = setupPush(api, db, undefined, () => quiet(plan.hours(), new Date()));
+const push = setupPush(api, db, undefined, () =>
+  quiet(plan.hours(), new Date()),
+);
 let scanning;
 function scan() {
+  if (scanning) return;
   try {
     const current = plan
       .tick()

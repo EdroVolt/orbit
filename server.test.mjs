@@ -21,13 +21,13 @@ test("CRUD, project links, origin protection and restart", async () => {
   const base = "http://127.0.0.1:" + port;
   const dir = mkdtempSync(join(tmpdir(), "orbit-db-"));
   let child;
-  async function start() {
+  async function start(onRetry) {
     child = spawn(
       process.execPath,
       [
         "--input-type=module",
         "-e",
-        "process.stdin.resume();process.stdin.on('end',()=>process.exit());await import('./server.mjs')",
+        "process.stdin.resume();process.stdin.on('end',()=>process.emit('SIGTERM'));await import('./server.mjs')",
       ],
       {
         env: {
@@ -40,6 +40,15 @@ test("CRUD, project links, origin protection and restart", async () => {
         },
       },
     );
+    let stderr = "";
+    child.stderr.on("data", (chunk) => {
+      if (!onRetry) return;
+      stderr += chunk;
+      if (stderr.includes("Retrying WAL setup")) {
+        onRetry();
+        onRetry = undefined;
+      }
+    });
     await Promise.race([
       once(child.stdout, "data"),
       once(child, "exit").then(() => {
@@ -50,7 +59,8 @@ test("CRUD, project links, origin protection and restart", async () => {
   async function stop() {
     if (child?.exitCode === null) {
       child.stdin.end();
-      await once(child, "exit");
+      const [code] = await once(child, "exit");
+      assert.equal(code, 0);
     }
   }
   const request = (method, path = "", body = {}, origin = base) =>
@@ -64,33 +74,33 @@ test("CRUD, project links, origin protection and restart", async () => {
     legacy.exec(
       "PRAGMA journal_mode=DELETE;CREATE TABLE items(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE imports(id TEXT PRIMARY KEY)",
     );
-    legacy
-      .prepare("INSERT INTO items VALUES(?,?)")
-      .run(
-        "legacy-1",
-        JSON.stringify({
-          id: "legacy-1",
-          kind: "task",
-          title: "Pre-existing task",
-          notes: "",
-          project: "",
-          source: "You",
-          due: "",
-          done: false,
-          priority: "Normal",
-          created: "2026-01-01T00:00:00.000Z",
-          updated: "2026-01-01T00:00:00.000Z",
-        }),
-      );
+    legacy.prepare("INSERT INTO items VALUES(?,?)").run(
+      "legacy-1",
+      JSON.stringify({
+        id: "legacy-1",
+        kind: "task",
+        title: "Pre-existing task",
+        notes: "",
+        project: "",
+        source: "You",
+        due: "",
+        done: false,
+        priority: "Normal",
+        created: "2026-01-01T00:00:00.000Z",
+        updated: "2026-01-01T00:00:00.000Z",
+      }),
+    );
     legacy.exec("BEGIN IMMEDIATE");
-    setTimeout(() => {
-      try {
-        legacy.exec("COMMIT");
-      } finally {
-        legacy.close();
-      }
-    }, 250);
-    await start();
+    try {
+      await start(() => legacy.exec("COMMIT"));
+      assert.equal(
+        legacy.isTransaction,
+        false,
+        "server must encounter the held lock",
+      );
+    } finally {
+      legacy.close();
+    }
     const initial = await (await request("GET")).json();
     assert.ok(initial.some((i) => i.id === "legacy-1"));
     assert.equal((await request("DELETE", "/legacy-1")).status, 200);
@@ -131,7 +141,10 @@ test("CRUD, project links, origin protection and restart", async () => {
       });
     assert.equal(await checkOwner(), 403);
     assert.equal(await checkOwner("someone@example.com"), 403);
-    assert.equal(await checkOwner("owner@example.com", "https://orbit.test"), 200);
+    assert.equal(
+      await checkOwner("owner@example.com", "https://orbit.test"),
+      200,
+    );
     assert.equal(
       (
         await fetch(base + "/api/status", {

@@ -74,7 +74,15 @@ export function routines(
     db
       .prepare("SELECT * FROM routines")
       .all()
-      .map((r) => ({ ...JSON.parse(r.data), id: r.id, last: r.last }));
+      .flatMap((r) => {
+        try {
+          const rule = routine.parse(JSON.parse(r.data));
+          return [{ ...rule, id: r.id, last: r.last }];
+        } catch {
+          console.warn("Skipped invalid routine");
+          return [];
+        }
+      });
   let backupError = false,
     retentionError = false,
     pruneAfter = 0;

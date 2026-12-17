@@ -219,7 +219,7 @@ test("quiet hours cross midnight with exclusive end", () => {
       hour >= 22 || hour < 7,
     );
 });
-test("A corrupt routine row does not block the daily backup", async (t) => {
+test("A corrupt routine cannot block healthy tasks or their committed backup", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "orbit-corrupt-"));
   const db = new DatabaseSync(":memory:");
   t.after(() => {
@@ -236,6 +236,21 @@ test("A corrupt routine row does not block the daily backup", async (t) => {
     "broken",
     "{not-json",
   );
+  db.prepare("INSERT INTO routines(id,data) VALUES(?,?)").run(
+    "healthy",
+    JSON.stringify({ title: "Daily", time: "08:00", days: "Daily" }),
+  );
   await plan.tick(new Date(2026, 0, 15, 12));
   assert.equal(snapshots(dir).length, 1);
+  const copy = new DatabaseSync(join(dir, snapshots(dir)[0]), {
+    readOnly: true,
+  });
+  try {
+    assert.equal(
+      copy.prepare("SELECT last FROM routines WHERE id='healthy'").get().last,
+      "2026-01-15",
+    );
+  } finally {
+    copy.close();
+  }
 });

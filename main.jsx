@@ -518,9 +518,7 @@ function App() {
         </nav>
         <article>
           {(err || syncErr) && !draft && (
-            <p role="alert">
-              {[err, syncErr].filter(Boolean).join(" · ")}
-            </p>
+            <p role="alert">{[err, syncErr].filter(Boolean).join(" · ")}</p>
           )}
           {today ? (
             <>
@@ -898,7 +896,9 @@ function App() {
                 <X />
               </button>
             </header>
-            {err && <p role="alert">{err}</p>}
+            {(err || syncErr) && (
+              <p role="alert">{[err, syncErr].filter(Boolean).join(" · ")}</p>
+            )}
             <label>
               Title
               <input

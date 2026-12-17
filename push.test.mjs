@@ -63,9 +63,11 @@ test("Only one due reminder per subscription, even after restart", async () => {
   muted = false;
   await s.tick();
   assert.equal(sent.length, 0);
-  await s.tick();
+  const pending = s.tick();
+  assert.equal(s.tick(), pending);
+  assert.equal(s.stop(), pending);
+  await pending;
   assert.equal(sent.length, 1);
-  s.stop();
   const restarted = setupPush(routes, db, send);
   await restarted.tick();
   restarted.stop();
