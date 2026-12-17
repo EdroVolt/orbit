@@ -5,6 +5,8 @@ description: Track every Orbit task, decision, blocker, PR and verification resu
 
 # Track Orbit work
 
+For PRs, use the exact URL, full head SHA and receipt printed by the [trusted verifier](../../../CHECKS.md) as separate lines in the Verification card description. Keep the evidence summary alongside them. Refresh the lines after each push and publish the required checks before merging.
+
 Use the [Orbit board](https://trello.com/b/VOOtvr3u/orbit-personal-work-hub). Prefer the Trello connector. If its account cannot see this board, open the board in the signed-in browser. Verify the board name before writing.
 
 1. Search all lists by outcome, branch and PR. Reuse a matching card or create one per independently deliverable task. Put related changes for one PR in the same card with separate acceptance checks. Give unrelated follow-ups their own card.
