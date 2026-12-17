@@ -1,5 +1,15 @@
 # Orbit
 
+## Connected workspace
+
+Ctrl/Cmd+K opens commands. Projects offers a board and deadline timeline. Connections manages recurring tasks and quiet hours (host clock, same-day catch-up, reminders expire after an hour). Offline launches at / after service worker installation offer task capture and retry. Drafts stay in plaintext browser storage until the next online load. Use only on personal devices.
+
+Enable the Google Calendar API and select Connect Gmail + Calendar locally for calendar.events.readonly. The agenda holds up to 15 events for the coming week in memory. Insights polls every 30 minutes. ORBIT_REPOS accepts up to three comma-separated public owner/repo pairs (three recently updated open PRs each, up to 100 reviews and checks per PR, indicative only). Store the Trello key and read-only token under Orbit checks in Windows Credential Manager as described in CHECKS.md. Set ORBIT_TRELLO=yes for the Orbit board. Old Calendar messages, if any, are historical copies. Archive or delete them manually after verifying the agenda.
+
+For optional local semantic ranking set ORBIT_MODEL_HOME in the shell and .env to a private absolute directory outside the checkout. In PowerShell run `npm install --prefix "$env:ORBIT_MODEL_HOME" @huggingface/transformers@3.8.1` then `node semantic.mjs` once online to install Xenova/all-MiniLM-L6-v2. Restart Orbit. Runtime remote model loading is disabled. Ranking uses the newest 300 records and first 512 characters per record. Morning suggestions and search return original records for verification.
+
+Orbit keeps seven daily SQLite snapshots alongside the database including messages and push credentials. Protect the whole directory. These copies do not cover disk failure, environment files or OS credentials. Stop Orbit and run `node restore.mjs data/orbit-auto-YYYY-MM-DD.db data/recovered` using a new target folder. On Windows use a private parent directory since permissions are inherited. Verify the copy, set ORBIT_DATA to that folder, restore client configuration separately and reconnect accounts. Older snapshots can replay reminders. Return ORBIT_DATA to its previous path to roll back. New tables are additive.
+
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md) for the shared workflow. Use one branch per task and open a pull request to `main`. Use Node 24 and run `npm ci` in a fresh checkout.
@@ -38,13 +48,13 @@ Orbit runs locally on Node 24. After reboot double-click **Start Orbit.cmd** and
 
 ## Maintenance
 
-Run npm ci, npm test, npm run build and npm start from this directory. After editing the client rebuild and refresh. After server or .env changes restart the process. Tests use fake providers and a temporary database. The local API trusts other processes on the same computer. Only deploy on a trusted single-user host. Keep data/orbit.db and .env private. They contain plaintext personal data and secrets. Stop the process and copy data and .env to encrypted storage before upgrades. Restore with the process stopped. Never commit backups. The UI needs a connection to the server. Offline launches show a retry page.
+Run npm ci, npm test, npm run build and npm start from this directory. After editing the client rebuild and refresh. After server or .env changes restart the process. Tests use fake providers and a temporary database. The local API trusts other processes on the same computer. Only deploy on a trusted single-user host. Keep data/orbit.db and .env private. They contain plaintext personal data and secrets. Stop the process and copy data and .env to encrypted storage before upgrades. Restore with the process stopped. Never commit backups. The UI needs a connection to the server. Offline launches offer capture and retry.
 
 The button component is adapted from the [shadcn registry](https://ui.shadcn.com/r/styles/new-york-v4/button.json). See [license](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md).
 
 ## Everyday use
 
-Today shows a live daily briefing in your browser's time zone. Select a counter to see its records. Tasks rank overdue work first, followed by today's deadlines, high priority and other work. Done today counts completions recorded since this feature was installed. Ctrl+K or Cmd+K focuses workspace search.
+Today shows a live daily briefing in your browser's time zone. Select a counter to see its records. Tasks rank overdue work first, followed by today's deadlines, high priority and other work. Done today counts completions recorded since this feature was installed. Ctrl+K or Cmd+K opens commands. Use the search box to find records.
 
 Inbox filters imported records by source and by Action, Waiting, FYI or Archived. Suggestions use title keywords locally. Set a category manually or switch back to automatic. Orbit archive and restore have no effect on the source account. Converting a message into a task makes it readable by assistants. Review the contents first.
 

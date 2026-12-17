@@ -1,0 +1,120 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+import { mkdtempSync, rmSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { quiet, routines, snapshots } from "./routines.mjs";
+import { restore } from "./restore.mjs";
+test("Upgrade preserves data, once per day scheduling, rotation and non-destructive restore", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-check-"));
+  const db = new DatabaseSync(join(dir, "orbit.db"));
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  db.exec(
+    "CREATE TABLE items(id TEXT PRIMARY KEY,data TEXT);CREATE TABLE imports(id TEXT PRIMARY KEY);INSERT INTO items VALUES('a','{}')",
+  );
+  const api = { get() {}, post() {}, delete() {} };
+  const saved = [];
+  const plan = routines(api, db, dir, (item) => saved.push(item));
+  db.prepare("INSERT INTO routines VALUES(?,?,NULL)").run(
+    "demo",
+    JSON.stringify({ title: "Review", time: "08:00", days: "Weekdays" }),
+  );
+  for (let i = 1; i <= 14; i++) {
+    const now = new Date(2026, 0, i, 10);
+    await plan.tick(now);
+    await plan.tick(now);
+  }
+  assert.equal(saved.length, 10);
+  assert.deepEqual(
+    snapshots(dir),
+    [14, 13, 12, 11, 10, 9, 8].map(
+      (n) => "orbit-auto-2026-01-" + String(n).padStart(2, "0") + ".db",
+    ),
+  );
+  const file = join(dir, snapshots(dir)[0]);
+  assert.throws(() => restore(file, dir), /new directory/);
+  const target = join(dir, "copy");
+  restore(file, target);
+  const copy = new DatabaseSync(join(target, "orbit.db"));
+  try {
+    assert.equal(copy.prepare("SELECT id FROM items").get().id, "a");
+  } finally {
+    copy.close();
+  }
+});
+test("Failed snapshot leaves no temporary copy and backs off", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-snapshot-"));
+  const db = new DatabaseSync(":memory:");
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  let count = 0;
+  let report;
+  const handlers = {
+    get(path, fn) {
+      if (path === "/plan") report = fn;
+    },
+    post() {},
+    delete() {},
+  };
+  const plan = routines(
+    handlers,
+    db,
+    dir,
+    () => {},
+    async (db, file) => {
+      count++;
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(file, "partial");
+      throw Error("disk full");
+    },
+  );
+  await plan.tick();
+  await plan.tick();
+  assert.equal(count, 1);
+  report({}, { json: (plan) => assert.equal(plan.backup, "Snapshot failed") });
+  assert.deepEqual(readdirSync(dir), []);
+});
+test("A failing routine does not prevent the next task or the backup", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-isolation-"));
+  const db = new DatabaseSync(":memory:");
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const saved = [];
+  const plan = routines(
+    { get() {}, post() {}, delete() {} },
+    db,
+    dir,
+    (item) => {
+      if (item.title === "bad") throw Error();
+      saved.push(item.title);
+    },
+  );
+  for (const title of ["bad", "good"])
+    db.prepare("insert into routines(id,data) values(?,?)").run(
+      title,
+      JSON.stringify({ time: "00:00", days: "Daily", title }),
+    );
+  await plan.tick();
+  assert.deepEqual(saved, ["good"]);
+  assert.equal(snapshots(dir).length, 1);
+  assert.equal(
+    db.prepare("select last from routines where id='bad'").get().last,
+    null,
+  );
+});
+test("quiet hours cross midnight with exclusive end", () => {
+  const range = { start: "22:00", end: "07:00" };
+  for (const hour of [22, 0, 6, 7, 14])
+    assert.equal(
+      quiet(range, new Date(2026, 1, 1, hour)),
+      hour >= 22 || hour < 7,
+    );
+});

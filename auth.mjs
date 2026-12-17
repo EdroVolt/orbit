@@ -17,6 +17,7 @@ export function setupAuth(
       name,
     ),
 ) {
+  const calendar = "https://www.googleapis.com/auth/calendar.events.readonly";
   const pending = new Map();
   const ms =
     "https://login.microsoftonline.com/" +
@@ -49,7 +50,16 @@ export function setupAuth(
       throw Error("Expected Google desktop client");
     env.GOOGLE_CLIENT_ID = config.client_id;
     env.GOOGLE_CLIENT_SECRET = config.client_secret;
+    env.ORBIT_GOOGLE_DESKTOP = "yes";
     env.ORBIT_GMAIL_ONLY = "yes";
+  }
+  if (env.GOOGLE_CLIENT_ID) {
+    try {
+      if (entry("Calendar").getPassword() === "yes")
+        env.ORBIT_GMAIL_ONLY = "no";
+    } catch {
+      console.warn("Calendar preference unavailable");
+    }
   }
   const ready = (p) =>
     !!env[p.prefix + "_CLIENT_ID"] &&
@@ -88,7 +98,13 @@ export function setupAuth(
       verifier = random(),
       client_id = env[p.prefix + "_CLIENT_ID"];
     const redirect_uri = "http://" + req.headers.host + "/oauth/" + id;
+    const scope =
+      id === "google" &&
+      (req.body?.calendar === true || env.ORBIT_GMAIL_ONLY === "no")
+        ? p.scope + " " + calendar
+        : p.scope;
     pending.set(id, {
+      scope,
       state,
       verifier,
       redirect_uri,
@@ -105,7 +121,7 @@ export function setupAuth(
       client_id,
       redirect_uri,
       response_type: "code",
-      scope: p.scope,
+      scope,
       state,
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
@@ -151,7 +167,21 @@ export function setupAuth(
       if (!response.ok) throw Error();
       const data = await response.json();
       if (!data.refresh_token) throw Error();
+      if (id === "google") {
+        if (data.scope === undefined) data.scope = s.scope;
+        const scopes = data.scope.split(" ");
+        if (!scopes.includes(p.scope)) throw Error();
+      }
       persist(p.prefix, data.refresh_token);
+      if (id === "google") {
+        const enabled = data.scope.split(" ").includes(calendar);
+        env.ORBIT_GMAIL_ONLY = enabled ? "no" : "yes";
+        try {
+          entry("Calendar").setPassword(enabled ? "yes" : "no");
+        } catch {
+          console.warn("Could not save Calendar preference");
+        }
+      }
       await refresh();
       res.redirect("/#connected");
     } catch {

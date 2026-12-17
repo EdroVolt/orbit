@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 test("Local consent is bound to the browser, uses PKCE and expires after one use", async (t) => {
   const app = express(),
     api = express.Router();
-  app.use("/api", api);
+  app.use("/api", express.json(), api);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
@@ -18,7 +18,11 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
     GOOGLE_CLIENT_SECRET: "fake",
     MS_CLIENT_ID: "test",
   };
-  let saved, challenge;
+  const gmail = "https://www.googleapis.com/auth/gmail.metadata",
+    calendar = "https://www.googleapis.com/auth/calendar.events.readonly";
+  let saved,
+    challenge,
+    granted = gmail;
   setupAuth(
     app,
     api,
@@ -26,7 +30,12 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
     "./test-data",
     async () => {},
     env,
-    () => ({ getPassword: () => null, setPassword: (x) => (saved = x) }),
+    (name) => ({
+      getPassword: () => null,
+      setPassword: (x) => {
+        if (name === "GOOGLE") saved = x;
+      },
+    }),
   );
   const http = global.fetch;
   t.mock.method(global, "fetch", async (url, { body }) => {
@@ -37,11 +46,23 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
         .digest("base64url"),
       challenge,
     );
-    return Response.json({ refresh_token: "test-value" });
+    return Response.json({
+      scope: granted,
+      refresh_token: "test-value",
+    });
   });
-  async function start(id) {
-    const r = await http(base + "/api/connect/" + id, { method: "POST" });
+  async function start(id, events = false) {
+    const r = await http(base + "/api/connect/" + id, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ calendar: events }),
+    });
     const params = new URL((await r.json()).url).searchParams;
+    if (id === "google")
+      assert.equal(
+        params.get("scope"),
+        events ? gmail + " " + calendar : gmail,
+      );
     challenge = params.get("code_challenge");
     const cookie = r.headers.get("set-cookie").split(";")[0];
     return (code = true, send = true) =>
@@ -65,4 +86,17 @@ test("Local consent is bound to the browser, uses PKCE and expires after one use
   assert.equal((await finish()).headers.get("location"), "/#connected");
   assert.equal(saved, "test-value");
   assert.equal((await finish()).status, 403);
+  const consent = async () =>
+    (await (await start("google", true))()).headers.get("location");
+  assert.equal(await consent(), "/#connected");
+  assert.equal(env.ORBIT_GMAIL_ONLY, "yes");
+  granted = gmail + " " + calendar;
+  assert.equal(await consent(), "/#connected");
+  assert.equal(env.ORBIT_GMAIL_ONLY, "no");
+  granted = undefined;
+  assert.equal(await consent(), "/#connected");
+  assert.equal(env.ORBIT_GMAIL_ONLY, "no");
+  granted = calendar;
+  assert.equal(await consent(), "/#failed");
+  assert.equal(env.ORBIT_GMAIL_ONLY, "no");
 });

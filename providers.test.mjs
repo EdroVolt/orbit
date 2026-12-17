@@ -1,4 +1,4 @@
-import { sync } from "./providers.mjs";
+import { sync, request } from "./providers.mjs";
 import assert from "node:assert/strict";
 const env = {
   GOOGLE_CLIENT_ID: "a",
@@ -55,4 +55,22 @@ const retry = await sync(add, env);
 assert.equal(retry.Slack, "Reconnect");
 assert.equal(retry.Gmail, "Synced · 1");
 assert.equal(refresh, 2);
+for (const failure of [503, "network", 401, "post"]) {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    if (++calls > 1) return Response.json({ ok: true });
+    if (failure === "network") throw new TypeError("offline");
+    return new Response("", { status: failure === "post" ? 503 : failure });
+  };
+  const read = request("https://example.invalid", {
+    method: failure === "post" ? "POST" : "GET",
+  });
+  if (failure === "post" || failure === 401) {
+    await assert.rejects(read);
+    assert.equal(calls, 1);
+  } else {
+    assert.equal((await read).ok, true);
+    assert.equal(calls, 2);
+  }
+}
 assert.equal(records.size, 5);

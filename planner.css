@@ -1,0 +1,72 @@
+.planner form {
+  width: 100%;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  max-height: none;
+}
+.planner form :is(input, select) {
+  width: auto;
+}
+.planner form,
+.metrics,
+.lanes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.lanes section {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.planner input,
+.planner select,
+.palette input {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  min-width: 0;
+  max-width: 100%;
+}
+.planner form > input:first-child {
+  flex: 1 1 175px;
+}
+.metrics div {
+  flex: 1 1 120px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.metrics b {
+  display: block;
+  font-size: 26px;
+}
+.palette {
+  margin: auto;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 20px;
+  width: min(440px, 94vw);
+  max-height: 75dvh;
+  border-radius: 18px;
+}
+.palette::backdrop {
+  background: #10112380;
+  backdrop-filter: blur(4px);
+}
+.palette input,
+.palette button.row,
+.planner button.row {
+  width: 100%;
+}
+.palette button:hover,
+.palette button:focus-visible {
+  background: var(--tint);
+}
+.planner,
+.lanes {
+  overflow-wrap: anywhere;
+}

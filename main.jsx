@@ -1,4 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
+import {
+  Agenda,
+  Related,
+  Controls,
+  Recovery,
+  Insights,
+  Palette,
+  Suggestions,
+  Views,
+} from "./Planner";
+import { search } from "./focus.mjs";
+import { ChartColumn } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import {
   Sun,
@@ -43,6 +55,7 @@ const icons = {
   Decisions: Scale,
   Updates: Radio,
   Assistants: Orbit,
+  Insights: ChartColumn,
   Connections: Plug,
 };
 const names = {
@@ -68,7 +81,10 @@ async function api(path, method = "GET", body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw Error((await r.text()).slice(0, 100));
+  if (!r.ok)
+    throw Object.assign(Error((await r.text()).slice(0, 100)), {
+      status: r.status,
+    });
   return r.json();
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
@@ -147,15 +163,22 @@ function route() {
   );
 }
 function App() {
+  const [features, setFeatures] = useState({ meetings: [] });
+  const [palette, showPalette] = useState(false),
+    [plan, setPlan] = useState(null),
+    [feeds, setFeeds] = useState({});
   const [items, set] = useState([]),
     [page, P] = useState(route),
     [q, Q] = useState(""),
     [draft, D] = useState(null),
-    [dark, T] = useState(
-      localStorage.theme
-        ? localStorage.theme === "dark"
-        : matchMedia("(prefers-color-scheme:dark)").matches,
-    ),
+    [dark, T] = useState(() => {
+      try {
+        if (localStorage.theme) return localStorage.theme === "dark";
+      } catch {
+        return false;
+      }
+      return matchMedia("(prefers-color-scheme:dark)").matches;
+    }),
     [err, E] = useState(""),
     [status, S] = useState({}),
     [accounts, A] = useState({}),
@@ -166,10 +189,47 @@ function App() {
     [testTime, setTestTime] = useState(""),
     [busy, W] = useState(false);
   const load = useCallback(async () => {
+    try {
+      for (const key of Object.keys(localStorage).filter((k) =>
+        k.startsWith("orbit.capture."),
+      )) {
+        const id = key.slice("orbit.capture.".length);
+        const title = localStorage.getItem(key);
+        if (localStorage.getItem("orbit.rejected." + id)) {
+          E("A draft needs recovery in Connections.");
+          continue;
+        }
+        if (title)
+          try {
+            if ((await api("capture", "POST", { id, title })).id === id)
+              localStorage.removeItem(key);
+          } catch (e) {
+            if ([400, 413, 422].includes(e.status)) {
+              localStorage.setItem("orbit.rejected." + id, "yes");
+              E("A draft needs recovery in Connections.");
+            } else E("Offline task pending. Will retry.");
+          }
+      }
+    } catch {
+      E("Device storage unavailable");
+    }
     set(await api("items"));
-    S(await api("status"));
-    A(await api("accounts"));
-    setSessions(await api("activity"));
+    await Promise.all(
+      [
+        ["plan", setPlan],
+        ["features", setFeatures],
+        ["watch", setFeeds],
+        ["status", S],
+        ["accounts", A],
+        ["activity", setSessions],
+      ].map(async ([path, store]) => {
+        try {
+          store(await api(path));
+        } catch {
+          E("Could not refresh " + path);
+        }
+      }),
+    );
   }, []);
   const run = useCallback(async (fn) => {
     try {
@@ -191,10 +251,10 @@ function App() {
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "k" &&
-        !document.querySelector("[role=dialog]")
+        !document.querySelector("[role=dialog],dialog[open]")
       ) {
         e.preventDefault();
-        document.querySelector("nav input")?.focus();
+        showPalette(true);
       }
     };
     window.addEventListener("popstate", navigate);
@@ -364,6 +424,14 @@ function App() {
   const field = (key, v) => D({ ...draft, [key]: v });
   return (
     <div className={"app " + (dark ? "dark" : "")}>
+      {palette && (
+        <Palette
+          pages={Object.keys(icons)}
+          go={go}
+          add={add}
+          close={() => showPalette(false)}
+        />
+      )}
       {mobile && <div className="shade" onClick={() => M(false)} />}
       <aside className={mobile ? "show" : ""}>
         <b>
@@ -420,7 +488,11 @@ function App() {
           <button
             aria-label="Toggle theme"
             onClick={() => {
-              localStorage.theme = dark ? "light" : "dark";
+              try {
+                localStorage.theme = dark ? "light" : "dark";
+              } catch {
+                E("Theme will only apply until reload");
+              }
               T(!dark);
             }}
           >
@@ -463,6 +535,13 @@ function App() {
                   </p>
                 </div>
               </div>
+              <Agenda
+                brief={brief}
+                edit={D}
+                features={features}
+                api={api}
+                items={items}
+              />
               <Digest
                 brief={brief}
                 go={go}
@@ -513,33 +592,51 @@ function App() {
             <>
               <h1>{q ? "Search results" : current?.title || page}</h1>
               {q ? (
-                card(
-                  "Workspace",
-                  items.filter((i) =>
-                    [i.title, i.notes, i.source]
-                      .join(" ")
-                      .toLowerCase()
-                      .includes(q.toLowerCase()),
-                  ),
-                  "No matches",
-                )
-              ) : page === "Inbox" ? (
-                <Mailbox
+                <>
+                  {features.ai && (
+                    <Related
+                      key={q}
+                      api={api}
+                      items={items}
+                      query={q}
+                      edit={D}
+                    />
+                  )}{" "}
+                  {card("Workspace", search(items, q), "No matches")}
+                </>
+              ) : page === "Insights" ? (
+                <Insights
                   items={items}
-                  save={save}
-                  edit={D}
-                  initial={mailView}
-                />
-              ) : page === "Assistants" ? (
-                <Sessions
                   sessions={sessions}
-                  items={items}
-                  projects={projects}
+                  feeds={feeds}
                   edit={D}
                 />
+              ) : page === "Projects" ? (
+                <Views items={items} go={go} row={row} />
+              ) : page === "Inbox" ? (
+                <>
+                  <Suggestions items={items} edit={D} />
+                  <Mailbox
+                    items={items}
+                    save={save}
+                    edit={D}
+                    initial={mailView}
+                  />
+                </>
+              ) : page === "Assistants" ? (
+                <>
+                  <Suggestions items={items} edit={D} />
+                  <Sessions
+                    sessions={sessions}
+                    items={items}
+                    projects={projects}
+                    edit={D}
+                  />
+                </>
               ) : current ? (
                 <>
                   <p>{current.notes}</p>
+                  <Button onClick={() => add("update")}>Write handoff</Button>
                   <Button onClick={() => D(current)}>Edit project</Button>
                   {["task", "decision", "update"].map((k) => (
                     <div key={k}>
@@ -554,6 +651,42 @@ function App() {
                 </>
               ) : page === "Connections" ? (
                 <>
+                  <Recovery />
+                  <Controls
+                    plan={plan}
+                    mutate={async (path, method, body) => {
+                      try {
+                        await api(path, method, body);
+                        E("");
+                        await load().catch(() => E("Saved. Refresh pending."));
+                        return true;
+                      } catch (e) {
+                        E(e.message);
+                        return false;
+                      }
+                    }}
+                  />
+                  {accounts.google?.ready && (
+                    <section>
+                      <h2>Google Calendar</h2>
+                      <p>Read upcoming events alongside Gmail headers.</p>
+                      <Button
+                        onClick={() =>
+                          run(async () =>
+                            location.assign(
+                              (
+                                await api("connect/google", "POST", {
+                                  calendar: true,
+                                })
+                              ).url,
+                            ),
+                          )
+                        }
+                      >
+                        Connect Gmail + Calendar
+                      </Button>
+                    </section>
+                  )}
                   <section>
                     <header>
                       <Bell />
@@ -645,6 +778,9 @@ function App() {
                               {count > 0 && v === "Not configured"
                                 ? count + " imported · automatic sync off"
                                 : v}
+                              {plan?.health?.[k]?.success &&
+                                " · Last success " +
+                                  date(plan.health[k].success)}
                             </small>
                           </div>
                           {id && accounts[id]?.ready && (
@@ -654,7 +790,10 @@ function App() {
                                   const { url } = await api(
                                     "connect/" + id,
                                     "POST",
-                                    {},
+                                    {
+                                      calendar:
+                                        id === "google" && features.calendar,
+                                    },
                                   );
                                   location.assign(url);
                                 })
