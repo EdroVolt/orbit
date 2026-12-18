@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const root = new URL("../", import.meta.url);
+const read = (file) => readFileSync(new URL(file, root), "utf8");
 import {
   activityEventSchema,
   captureSchema,
@@ -103,8 +106,9 @@ test("Node version guard and package engines enforce Node >= 24", () => {
   assert.equal(isSupportedNodeVersion("20.18.0"), false);
   assert.equal(isSupportedNodeVersion("invalid"), false);
 
-  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.engines?.node, ">=24");
+  assert.match(pkg.scripts.start, / server\.mjs$/);
 
   for (const shim of [
     "server.mjs",
@@ -115,7 +119,7 @@ test("Node version guard and package engines enforce Node >= 24", () => {
     "restore.mjs",
     "semantic.mjs",
   ]) {
-    const firstImport = readFileSync(shim, "utf8")
+    const firstImport = read(shim)
       .split(/\r?\n/)
       .find((line) => /^\s*import\b/.test(line));
     assert.equal(
@@ -128,7 +132,7 @@ test("Node version guard and package engines enforce Node >= 24", () => {
 
 test("client ESLint rules reject zod subpaths and runtime contract imports", async () => {
   const { ESLint } = await import("eslint");
-  const eslint = new ESLint();
+  const eslint = new ESLint({ cwd: fileURLToPath(root) });
   const lint = async (code) =>
     (
       await eslint.lintText(code, { filePath: "src/client/lib/probe.ts" })
@@ -163,19 +167,29 @@ test("shared modules do not depend on client code and CSS styles are layered", (
     "src/shared/contracts.ts",
     "src/shared/constants.ts",
   ]) {
-    const source = readFileSync(file, "utf8");
+    const source = read(file);
     assert.doesNotMatch(source, /\.\.\/client\//, `${file} imports client`);
   }
 
-  const styleCss = readFileSync("src/client/styles/style.css", "utf8");
-  const plannerCss = readFileSync("src/client/styles/planner.css", "utf8");
+  const styleCss = read("src/client/styles/style.css");
+  const plannerCss = read("src/client/styles/planner.css");
   assert.match(styleCss, /@layer base\s*\{/);
   assert.match(styleCss, /@layer components\s*\{/);
   assert.match(plannerCss, /@layer components\s*\{/);
   // Brand Button overrides must stay unlayered (after all layers) to keep beating utilities.
-  const lastLayerClose = styleCss.lastIndexOf("@layer components");
+  const lastLayer = styleCss.lastIndexOf("@layer components");
   const override = styleCss.indexOf('button[data-slot="button"] {');
-  assert.ok(override > lastLayerClose, "Button overrides must be unlayered");
+  assert.ok(override > lastLayer);
+  const before = styleCss.slice(0, override).replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.equal(
+    before.split("{").length,
+    before.split("}").length,
+    "Button overrides must be unlayered",
+  );
+  assert.match(
+    read("src/client/features/planner/Planner.tsx"),
+    /palette max-h-\[78dvh\]/,
+  );
   assert.equal(
     styleCss.split('button[data-slot="button"] {').length - 1,
     1,

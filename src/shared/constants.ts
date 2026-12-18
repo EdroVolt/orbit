@@ -20,7 +20,8 @@ export type TriageCategory = (typeof TRIAGE_CATEGORIES)[number];
 export const TRIAGE_VALUES = ["Automatic", ...TRIAGE_CATEGORIES] as const;
 export type TriageValue = (typeof TRIAGE_VALUES)[number];
 
-export type InboxLane = TriageCategory | "Archived";
+export const INBOX_LANES = [...TRIAGE_CATEGORIES, "Archived"] as const;
+export type InboxLane = (typeof INBOX_LANES)[number];
 
 export const INBOX_PURGE_MODES = ["archive-fyi", "purge-archived"] as const;
 export type InboxPurgeMode = (typeof INBOX_PURGE_MODES)[number];

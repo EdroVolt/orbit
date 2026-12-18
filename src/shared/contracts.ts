@@ -152,8 +152,8 @@ export interface FeaturesState {
 }
 
 export interface PlanState {
-  hours: { start: string; end: string };
-  rules: Array<{ id: string; title: string; days: string; time: string }>;
+  hours: QuietHours;
+  rules: Array<RoutineRuleInput & { id: string; last?: string | null }>;
   health: Record<string, { checked?: string; success?: string }>;
   backup: string;
   retentionError?: boolean;

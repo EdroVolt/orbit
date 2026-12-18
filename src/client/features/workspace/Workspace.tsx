@@ -1,3 +1,4 @@
+import { INBOX_LANES } from "../../../shared/constants.ts";
 import { useState } from "react";
 import {
   Sunrise,
@@ -205,7 +206,7 @@ export function Mailbox({
         </select>
       </div>
       <div className="tabs">
-        {["Inbox", ...categories, "Archived"].map((k) => (
+        {["Inbox", ...INBOX_LANES].map((k) => (
           <button
             type="button"
             key={k}

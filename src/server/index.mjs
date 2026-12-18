@@ -127,9 +127,11 @@ api.get("/work", (req, res) =>
   res.json(
     db
       .prepare(
-        "SELECT data FROM items WHERE json_extract(data,'$.kind') IN ('project','task','decision','update') ORDER BY rowid DESC",
+        "SELECT data FROM items WHERE json_extract(data,'$.kind') IN (" +
+          WORK_KINDS.map(() => "?").join(",") +
+          ") ORDER BY rowid DESC",
       )
-      .all()
+      .all(...WORK_KINDS)
       .map((r) => JSON.parse(r.data)),
   ),
 );

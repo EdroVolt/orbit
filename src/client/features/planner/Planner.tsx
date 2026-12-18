@@ -654,7 +654,7 @@ export function Palette({
         if (!next) dismiss();
       }}
     >
-      <DialogContent data-palette="true" className="palette">
+      <DialogContent data-palette="true" className="palette max-h-[78dvh]">
         <DialogHeader>
           <div>
             <DialogTitle>Command palette</DialogTitle>
