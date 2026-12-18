@@ -172,6 +172,21 @@ export function useWorkspaceData() {
   };
 }
 
+const SECONDARY_KEYS = [
+  orbitKeys.plan,
+  orbitKeys.features,
+  orbitKeys.watch,
+  orbitKeys.status,
+  orbitKeys.accounts,
+  orbitKeys.activity,
+] as const;
+
+function invalidateSecondary(queryClient: QueryClient) {
+  for (const queryKey of SECONDARY_KEYS) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}
+
 export function useSaveItemMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -183,7 +198,7 @@ export function useSaveItemMutation() {
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: orbitKeys.items });
-      void queryClient.invalidateQueries({ queryKey: orbitKeys.all });
+      invalidateSecondary(queryClient);
     },
   });
 }
@@ -195,14 +210,17 @@ export function useDeleteItemMutation() {
       apiFetch<unknown>("items/" + encodeURIComponent(id), "DELETE", {}),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: orbitKeys.items });
-      void queryClient.invalidateQueries({ queryKey: orbitKeys.all });
+      invalidateSecondary(queryClient);
     },
   });
 }
 
+const PATCH_MUTATION_KEY = ["orbit", "patch"] as const;
+
 export function useOptimisticPatchMutation() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: PATCH_MUTATION_KEY,
     mutationFn: ({ id, patch }: { id: string; patch: Partial<OrbitRecord> }) =>
       apiFetch<OrbitRecord>("items/" + encodeURIComponent(id), "PATCH", patch),
     onMutate: async ({ id, patch }) => {
@@ -247,7 +265,9 @@ export function useOptimisticPatchMutation() {
       );
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: orbitKeys.all });
+      if (queryClient.isMutating({ mutationKey: PATCH_MUTATION_KEY }) <= 1) {
+        void queryClient.invalidateQueries({ queryKey: orbitKeys.all });
+      }
     },
   });
 }

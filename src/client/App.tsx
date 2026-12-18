@@ -194,9 +194,11 @@ export function AppShell() {
   const page = activePageForPath(location.pathname);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     setQuery("");
     setDraft(null);
     setMobileMenu(false);
+    setErr("");
   }, [location.pathname]);
 
   useEffect(() => {

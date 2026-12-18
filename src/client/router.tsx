@@ -47,11 +47,17 @@ const tasksRoute = createRoute({
   component: TasksPage,
 });
 
+const VALID_INBOX_FILTERS = new Set(["Action", "Waiting", "FYI", "Archived"]);
+
 const inboxRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/inbox",
   validateSearch: (search: Record<string, unknown>) => ({
-    filter: typeof search.filter === "string" ? search.filter : undefined,
+    filter:
+      typeof search.filter === "string" &&
+      VALID_INBOX_FILTERS.has(search.filter)
+        ? search.filter
+        : undefined,
   }),
   component: InboxPage,
 });
