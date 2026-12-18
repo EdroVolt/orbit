@@ -10,19 +10,45 @@ import {
   ChevronRight,
   Undo2,
   Star,
+  type LucideIcon,
 } from "lucide-react";
-import { category, lane, categories } from "./brief.mjs";
-const when = (t) =>
-  new Date(t).toLocaleString("en-US", {
+import {
+  category,
+  lane,
+  categories,
+  type BriefingSummary,
+} from "../../../../brief.mjs";
+import type { OrbitRecord } from "../../lib/ui.ts";
+import type { DraftRecord, SessionRecord } from "../../api/client.ts";
+
+const when = (t?: string) => {
+  if (!t) return "";
+  const parsed = new Date(t);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleString("en-US", {
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
   });
-export function Digest({ brief, go, edit, review }) {
+};
+
+export function Digest({
+  brief,
+  go,
+  edit,
+  review,
+}: {
+  brief: BriefingSummary;
+  go: (target: string) => void;
+  edit: (item: DraftRecord) => void;
+  review: () => void;
+}) {
   const { open, late, dueToday, actions, completed, changes, sessions } = brief;
   const focus = open[0];
-  const stats = [
+  const stats: ReadonlyArray<
+    readonly [LucideIcon, string, OrbitRecord[], string]
+  > = [
     [Clock3, "Overdue", late, "warm"],
     [Sunrise, "Due today", dueToday, "purple"],
     [Inbox, "Needs action", actions, "blue"],
@@ -35,7 +61,7 @@ export function Digest({ brief, go, edit, review }) {
       <header>
         <Sunrise />
         <h2>Daily briefing</h2>
-        <button onClick={() => go("Assistants")}>
+        <button type="button" onClick={() => go("Assistants")}>
           {sessions.length} {sessions.length === 1 ? "session" : "sessions"}{" "}
           today <ArrowUpRight />
         </button>
@@ -43,6 +69,7 @@ export function Digest({ brief, go, edit, review }) {
       <div className="stats">
         {stats.map(([Icon, label, rows, color]) => (
           <button
+            type="button"
             key={label}
             className={color}
             aria-expanded={view === label}
@@ -58,7 +85,7 @@ export function Digest({ brief, go, edit, review }) {
         <div className="peek">
           {selected[2].length ? (
             selected[2].map((i) => (
-              <button key={i.id} onClick={() => edit(i)}>
+              <button type="button" key={i.id} onClick={() => edit(i)}>
                 {i.title}
                 <ChevronRight />
               </button>
@@ -70,7 +97,7 @@ export function Digest({ brief, go, edit, review }) {
       ) : (
         <div className="focusline">
           {focus ? (
-            <button onClick={() => edit(focus)}>
+            <button type="button" onClick={() => edit(focus)}>
               <Star />
               <span>
                 <strong>
@@ -90,7 +117,7 @@ export function Digest({ brief, go, edit, review }) {
             <span>You’re caught up on tasks.</span>
           )}
           {actions.length > 0 && (
-            <button onClick={review}>
+            <button type="button" onClick={review}>
               <Inbox />
               <span>
                 Review {actions.length}{" "}
@@ -101,7 +128,7 @@ export function Digest({ brief, go, edit, review }) {
             </button>
           )}
           {changes.length > 0 && (
-            <button onClick={() => edit(changes[0])}>
+            <button type="button" onClick={() => edit(changes[0])}>
               <Radio />
               <span>
                 <strong>Latest · {changes[0].source}</strong> {changes[0].title}
@@ -114,24 +141,42 @@ export function Digest({ brief, go, edit, review }) {
     </section>
   );
 }
-export function Mailbox({ items, edit, save, filter: controlled, onFilter }) {
-  const [localFilter, setLocalFilter] = useState(controlled || "Inbox"),
-    [source, S] = useState("All sources"),
-    [term, Q] = useState("");
-  const filter = onFilter ? controlled : localFilter;
-  const F = onFilter ?? setLocalFilter;
+
+export function Mailbox({
+  items,
+  edit,
+  save,
+  filter: controlled,
+  onFilter,
+}: {
+  items: OrbitRecord[];
+  edit: (item: DraftRecord) => void;
+  save: (next: OrbitRecord) => void;
+  filter?: string;
+  onFilter?: (next: string) => void;
+}) {
+  const [localFilter, setLocalFilter] = useState(controlled || "Inbox");
+  const [source, setSource] = useState("All sources");
+  const [term, setTerm] = useState("");
+  const filter = onFilter ? controlled || "Inbox" : localFilter;
+  const setFilter = onFilter ?? setLocalFilter;
   const all = items.filter((x) => x.kind === "message");
   const rows = all.filter(
     (x) =>
       (source === "All sources" || x.source === source) &&
-      (x.title + " " + x.notes)
+      (x.title + " " + (x.notes || ""))
         .toLowerCase()
         .includes(term.trim().toLowerCase()),
   );
-  const matches = (x, k) => (k === "Inbox" ? !x.archived : lane(x) === k);
+  const matches = (x: OrbitRecord, k: string) =>
+    k === "Inbox" ? !x.archived : lane(x) === k;
   const visible = rows
     .filter((x) => matches(x, filter))
-    .sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+    .sort((a, b) => Date.parse(b.created || "") - Date.parse(a.created || ""));
+  const sources = [
+    "All sources",
+    ...new Set(all.map((x) => x.source).filter((s): s is string => !!s)),
+  ];
   return (
     <section className="mail">
       <div className="filters">
@@ -140,28 +185,33 @@ export function Mailbox({ items, edit, save, filter: controlled, onFilter }) {
           value={term}
           aria-label="Search inbox"
           placeholder="Search subject or sender"
-          onChange={(e) => Q(e.target.value)}
+          onChange={(e) => setTerm(e.target.value)}
         />
         <select
           aria-label="Filter by source"
           value={source}
-          onChange={(e) => S(e.target.value)}
+          onChange={(e) => setSource(e.target.value)}
         >
-          {["All sources", ...new Set(all.map((x) => x.source))].map((k) => (
+          {sources.map((k) => (
             <option key={k}>{k}</option>
           ))}
         </select>
       </div>
       <div className="tabs">
         {["Inbox", ...categories, "Archived"].map((k) => (
-          <button key={k} aria-pressed={filter === k} onClick={() => F(k)}>
+          <button
+            type="button"
+            key={k}
+            aria-pressed={filter === k}
+            onClick={() => setFilter(k)}
+          >
             {k} <b>{rows.filter((x) => matches(x, k)).length}</b>
           </button>
         ))}
       </div>
       {visible.map((m) => (
         <div className="row" key={m.id}>
-          <button className="label" onClick={() => edit(m)}>
+          <button type="button" className="label" onClick={() => edit(m)}>
             <small>
               {m.source} · {when(m.created)} · imported
             </small>
@@ -171,7 +221,12 @@ export function Mailbox({ items, edit, save, filter: controlled, onFilter }) {
           <select
             aria-label={"Category for " + m.title}
             value={m.triage || "Automatic"}
-            onChange={(e) => save({ ...m, triage: e.target.value })}
+            onChange={(e) =>
+              save({
+                ...m,
+                triage: e.target.value as OrbitRecord["triage"],
+              })
+            }
           >
             <option value="Automatic">
               {category({ ...m, triage: "Automatic" })} · auto
@@ -181,6 +236,7 @@ export function Mailbox({ items, edit, save, filter: controlled, onFilter }) {
             ))}
           </select>
           <button
+            type="button"
             title={m.archived ? "Restore" : "Archive"}
             aria-label={m.archived ? "Restore" : "Archive"}
             onClick={() => save({ ...m, archived: !m.archived })}
@@ -201,14 +257,27 @@ export function Mailbox({ items, edit, save, filter: controlled, onFilter }) {
     </section>
   );
 }
-export function Sessions({ sessions, items, projects, edit }) {
+
+export function Sessions({
+  sessions,
+  items,
+  projects,
+  edit,
+}: {
+  sessions: SessionRecord[];
+  items: OrbitRecord[];
+  projects: OrbitRecord[];
+  edit: (item: DraftRecord) => void;
+}) {
   const [scope, setScope] = useState("All projects");
   const agents = ["Codex", "Claude Code", "Antigravity"];
-  const inScope = (s) => scope === "All projects" || s.project === scope;
+  const inScope = (s: { project?: string }) =>
+    scope === "All projects" || s.project === scope;
   const records = items.filter(
     (i) =>
       inScope(i) &&
       ["update", "decision"].includes(i.kind) &&
+      !!i.source &&
       agents.includes(i.source),
   );
   const events = sessions.filter(inScope);
@@ -233,8 +302,9 @@ export function Sessions({ sessions, items, projects, edit }) {
           </select>
         </header>
         {agents.map((a) => {
-          const last = events.find((x) => x.source === a),
-            update = records.find((x) => x.source === a);
+          const last = events.find((x) => x.source === a);
+          const update = records.find((x) => x.source === a);
+          const sessionCount = events.filter((x) => x.source === a).length;
           return (
             <div key={a} className="row assistant-row">
               <span className="badge update">
@@ -253,13 +323,10 @@ export function Sessions({ sessions, items, projects, edit }) {
                 </small>
               </div>
               <span>
-                {events.filter((x) => x.source === a).length}{" "}
-                {events.filter((x) => x.source === a).length === 1
-                  ? "session"
-                  : "sessions"}
+                {sessionCount} {sessionCount === 1 ? "session" : "sessions"}
               </span>
               {update && (
-                <button onClick={() => edit(update)}>
+                <button type="button" onClick={() => edit(update)}>
                   Latest note <ArrowUpRight />
                 </button>
               )}
@@ -303,7 +370,12 @@ export function Sessions({ sessions, items, projects, edit }) {
           <h2>Handoffs and decisions</h2>
         </header>
         {records.map((i) => (
-          <button className="row handoff" key={i.id} onClick={() => edit(i)}>
+          <button
+            type="button"
+            className="row handoff"
+            key={i.id}
+            onClick={() => edit(i)}
+          >
             <span className="label">
               <strong>{i.title}</strong>
               <small>

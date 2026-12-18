@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import {
   applyOptimisticItem,
   commitOptimisticPatch,
-  createRefreshQueue,
   initials,
   paletteActions,
   reminderPreset,
-} from "./ui.ts";
+  resolveLegacyHash,
+} from "./src/client/lib/ui.ts";
 
 test("reminderPreset computes valid future timestamps and clears cleanly", () => {
   const morning = new Date(2026, 5, 10, 10, 15, 0, 0); // Wed Jun 10 2026 10:15
@@ -125,42 +125,18 @@ test("paletteActions indexes pages, projects, quick actions and matching active 
   assert.deepEqual(hits, ["go:p1", "edit:t1"]);
 });
 
-test("createRefreshQueue deduplicates background polls but queues a fresh load after mutations", async () => {
-  let serverItems = ["old"];
-  let displayedItems = [];
-  let itemFetches = 0;
-  let releasePlan;
-  const holdPlan = new Promise((resolve) => {
-    releasePlan = resolve;
+test("resolveLegacyHash bridges pre-router page and OAuth hashes while leaving router paths untouched", () => {
+  assert.equal(resolveLegacyHash(""), null);
+  assert.equal(resolveLegacyHash("#/tasks"), null);
+  assert.deepEqual(resolveLegacyHash("#tasks"), { path: "/tasks" });
+  assert.deepEqual(resolveLegacyHash("#Connections"), { path: "/connections" });
+  assert.deepEqual(resolveLegacyHash("#cancelled"), {
+    path: "/connections",
+    oauth: "cancelled",
   });
-  let firstItemsDone;
-  const itemsFetchedOnce = new Promise((resolve) => {
-    firstItemsDone = resolve;
+  assert.deepEqual(resolveLegacyHash("#credential-error"), {
+    path: "/connections",
+    oauth: "credential-error",
   });
-
-  const load = createRefreshQueue(async () => {
-    const fetchNumber = ++itemFetches;
-    const snapshot = [...serverItems];
-    displayedItems = snapshot;
-    if (fetchNumber === 1) {
-      firstItemsDone();
-      await holdPlan;
-    }
-  });
-
-  // Start a background poll whose auxiliary plan call is held open.
-  const poll1 = load();
-  await itemsFetchedOnce;
-  // A second background poll shares the in-flight poll.
-  const poll2 = load();
-  assert.equal(poll1, poll2);
-
-  // A mutation lands on the server while poll1 is still finishing auxiliary calls.
-  serverItems = ["updated"];
-  const freshAfterMutation = load({ fresh: true });
-  releasePlan();
-  await Promise.all([poll1, freshAfterMutation]);
-
-  assert.equal(itemFetches, 2);
-  assert.deepEqual(displayedItems, ["updated"]);
+  assert.deepEqual(resolveLegacyHash("#unknown"), { path: "/" });
 });

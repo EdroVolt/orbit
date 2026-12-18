@@ -1,36 +1,52 @@
-import { useEffect, useRef, useState } from "react";
-import { Button } from "./button";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "../../components/ui/button.tsx";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "./dialog";
-import { category } from "./brief.mjs";
-import { week, blocked } from "./focus.mjs";
-import { paletteActions } from "./ui";
-import "./planner.css";
-const when = (t) =>
-  new Date(t).toLocaleString(undefined, {
+} from "../../components/ui/dialog.tsx";
+import { category, type BriefingSummary } from "../../../../brief.mjs";
+import { week, blocked } from "../../../../focus.mjs";
+import { paletteActions, type OrbitRecord } from "../../lib/ui.ts";
+import type {
+  DraftRecord,
+  FeaturesState,
+  FeedMap,
+  PlanState,
+  SessionRecord,
+} from "../../api/client.ts";
+import "../../styles/planner.css";
+
+const when = (t?: string) => {
+  if (!t) return "";
+  const parsed = new Date(t);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   });
-function readDraft(key) {
+};
+
+function readDraft(key: string): string {
   try {
     return localStorage.getItem(key) ?? "";
   } catch {
     return "";
   }
 }
-function LinkedRow({ url, children }) {
-  let href;
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === "https:" && !parsed.username && !parsed.password)
-      href = parsed.href;
-  } catch {
-    /* Render a plain row. */
+
+function LinkedRow({ url, children }: { url?: string; children: ReactNode }) {
+  let href: string | undefined;
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:" && !parsed.username && !parsed.password)
+        href = parsed.href;
+    } catch {
+      /* Render a plain row. */
+    }
   }
   return href ? (
     <a className="row" href={href} target="_blank" rel="noreferrer">
@@ -40,9 +56,10 @@ function LinkedRow({ url, children }) {
     <div className="row">{children}</div>
   );
 }
+
 export function Recovery() {
   const [failure, setFailure] = useState("");
-  let keys;
+  let keys: string[];
   try {
     keys = Object.keys(localStorage).filter((k) =>
       k.startsWith("orbit.rejected."),
@@ -54,61 +71,77 @@ export function Recovery() {
       </p>
     );
   }
-  return keys.map((k) => {
-    const id = k.slice("orbit.rejected.".length),
-      source = "orbit.capture." + id;
-    return (
-      <section className="planner" key={k}>
-        <h2>Recover offline task</h2>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            try {
-              localStorage.setItem(
-                source,
-                e.currentTarget.elements.namedItem("title").value.trim(),
-              );
-              localStorage.removeItem(k);
-              location.reload();
-            } catch {
-              setFailure(k);
-            }
-          }}
-        >
-          <input
-            aria-label="Recover task"
-            required
-            pattern=".*\S.*"
-            name="title"
-            maxLength={500}
-            defaultValue={readDraft(source)}
-          />
-          <Button>Retry</Button>
-          {failure === k && (
-            <p role="alert">
-              Storage unavailable. Copy the title before leaving.
-            </p>
-          )}
-        </form>
-      </section>
-    );
-  });
+  return (
+    <>
+      {keys.map((k) => {
+        const id = k.slice("orbit.rejected.".length);
+        const source = "orbit.capture." + id;
+        return (
+          <section className="planner" key={k}>
+            <h2>Recover offline task</h2>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                try {
+                  const titleInput = e.currentTarget.elements.namedItem(
+                    "title",
+                  ) as HTMLInputElement | null;
+                  localStorage.setItem(source, titleInput?.value.trim() ?? "");
+                  localStorage.removeItem(k);
+                  location.reload();
+                } catch {
+                  setFailure(k);
+                }
+              }}
+            >
+              <input
+                aria-label="Recover task"
+                required
+                pattern=".*\S.*"
+                name="title"
+                maxLength={500}
+                defaultValue={readDraft(source)}
+              />
+              <Button type="submit">Retry</Button>
+              {failure === k && (
+                <p role="alert">
+                  Storage unavailable. Copy the title before leaving.
+                </p>
+              )}
+            </form>
+          </section>
+        );
+      })}
+    </>
+  );
 }
-export function Controls({ plan, mutate }) {
+
+export function Controls({
+  plan,
+  mutate,
+}: {
+  plan: PlanState | null;
+  mutate: (
+    path: string,
+    method: "POST" | "DELETE",
+    body: unknown,
+  ) => Promise<boolean>;
+}) {
   const [posting, setPosting] = useState(false);
   if (!plan) return null;
-  const submit = (path) => async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    if (posting) return;
-    setPosting(true);
-    try {
-      if (await mutate(path, "POST", Object.fromEntries(new FormData(form))))
-        form.reset();
-    } finally {
-      setPosting(false);
-    }
-  };
+  const submit =
+    (path: string) => async (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      if (posting) return;
+      setPosting(true);
+      try {
+        if (await mutate(path, "POST", Object.fromEntries(new FormData(form))))
+          form.reset();
+      } finally {
+        setPosting(false);
+      }
+    };
   return (
     <section className="planner">
       <h2>Recurring tasks</h2>
@@ -136,7 +169,9 @@ export function Controls({ plan, mutate }) {
           required
           defaultValue="09:00"
         />
-        <Button disabled={posting}>Add routine</Button>
+        <Button type="submit" disabled={posting}>
+          Add routine
+        </Button>
       </form>
       {plan.rules.map((r) => (
         <div className="row" key={r.id}>
@@ -146,7 +181,12 @@ export function Controls({ plan, mutate }) {
               {r.days} · {r.time}
             </small>
           </div>
-          <button onClick={() => mutate("rules/" + r.id, "DELETE", {})}>
+          <button
+            type="button"
+            onClick={() =>
+              mutate("rules/" + encodeURIComponent(r.id), "DELETE", {})
+            }
+          >
             Stop routine
           </button>
         </div>
@@ -154,13 +194,15 @@ export function Controls({ plan, mutate }) {
       <h2>Quiet hours</h2>
       <p>Use equal times to turn off. Alerts over an hour old expire.</p>
       <form key={plan.hours.start + plan.hours.end} onSubmit={submit("quiet")}>
-        {["start", "end"].map((k) => (
+        {(["start", "end"] as const).map((k) => (
           <label key={k}>
             {k}{" "}
             <input type="time" required name={k} defaultValue={plan.hours[k]} />
           </label>
         ))}
-        <Button disabled={posting}>Save hours</Button>
+        <Button type="submit" disabled={posting}>
+          Save hours
+        </Button>
       </form>
       <h2>Latest local snapshot</h2>
       <p>{plan.backup} · Recovery steps in README.md</p>
@@ -173,18 +215,30 @@ export function Controls({ plan, mutate }) {
     </section>
   );
 }
-export function Insights({ items, sessions, feeds, edit }) {
+
+export function Insights({
+  items,
+  sessions,
+  feeds,
+  edit,
+}: {
+  items: OrbitRecord[];
+  sessions: SessionRecord[];
+  feeds: FeedMap;
+  edit: (item: DraftRecord) => void;
+}) {
   const { done, decisions, delayed, counts } = week(items, sessions);
+  const metrics: ReadonlyArray<readonly [number, string]> = [
+    [done.length, "Tasks finished"],
+    [decisions.length, "Decisions"],
+    [delayed.length, "Overdue now"],
+  ];
   return (
     <>
       <section className="planner">
         <h2>Last seven days</h2>
         <div className="metrics">
-          {[
-            [done.length, "Tasks finished"],
-            [decisions.length, "Decisions"],
-            [delayed.length, "Overdue now"],
-          ].map(([n, k]) => (
+          {metrics.map(([n, k]) => (
             <div key={k}>
               <b>{n}</b>
               {k}
@@ -196,7 +250,12 @@ export function Insights({ items, sessions, feeds, edit }) {
             "No assistant sessions this week"}
         </p>
         {[...delayed, ...done].slice(0, 10).map((i) => (
-          <button className="row" key={i.id} onClick={() => edit(i)}>
+          <button
+            type="button"
+            className="row"
+            key={i.id}
+            onClick={() => edit(i)}
+          >
             {i.done ? "✓" : "Overdue ·"} {i.title}
           </button>
         ))}
@@ -239,18 +298,26 @@ export function Insights({ items, sessions, feeds, edit }) {
     </>
   );
 }
-export function Suggestions({ items, edit }) {
+
+export function Suggestions({
+  items,
+  edit,
+}: {
+  items: OrbitRecord[];
+  edit: (item: DraftRecord) => void;
+}) {
   const rows = items.filter(blocked).slice(0, 5);
   return rows.length ? (
     <section>
       <h2>Possible blockers</h2>
       {rows.map((i) => (
         <div key={i.id} className="row">
-          <button className="label" onClick={() => edit(i)}>
+          <button type="button" className="label" onClick={() => edit(i)}>
             {i.title}
           </button>
           {i.kind === "update" && (
             <button
+              type="button"
               onClick={() =>
                 edit({
                   kind: "task",
@@ -269,14 +336,28 @@ export function Suggestions({ items, edit }) {
     </section>
   ) : null;
 }
-export function Views({ items, go, row }) {
-  const [mode, setMode] = useState("List");
+
+export function Views({
+  items,
+  go,
+  row,
+}: {
+  items: OrbitRecord[];
+  go: (target: string) => void;
+  row: (item: OrbitRecord) => ReactNode;
+}) {
+  const [mode, setMode] = useState<"List" | "Board" | "Timeline">("List");
   const projects = items.filter((i) => i.kind === "project");
   return (
     <>
       <div className="tabs">
-        {["List", "Board", "Timeline"].map((k) => (
-          <button key={k} aria-pressed={k === mode} onClick={() => setMode(k)}>
+        {(["List", "Board", "Timeline"] as const).map((k) => (
+          <button
+            type="button"
+            key={k}
+            aria-pressed={k === mode}
+            onClick={() => setMode(k)}
+          >
             {k}
           </button>
         ))}
@@ -288,7 +369,7 @@ export function Views({ items, go, row }) {
           <h2>Project deadlines</h2>
           {items
             .filter((i) => i.project && i.kind === "task" && i.due && !i.done)
-            .sort((a, b) => Date.parse(a.due) - Date.parse(b.due))
+            .sort((a, b) => Date.parse(a.due || "") - Date.parse(b.due || ""))
             .map(row)}
           <p>Only open project tasks with dates appear here.</p>
         </section>
@@ -296,7 +377,7 @@ export function Views({ items, go, row }) {
         <div className="lanes">
           {projects.map((p) => (
             <section key={p.id}>
-              <button onClick={() => go(p.id)}>
+              <button type="button" onClick={() => go(p.id)}>
                 <strong>{p.title} ↗</strong>
               </button>
               {items
@@ -312,10 +393,28 @@ export function Views({ items, go, row }) {
     </>
   );
 }
-export function Related({ api, items, query, edit, morning = false }) {
-  const [ids, set] = useState(null),
-    [state, status] = useState("");
-  const pending = useRef(null);
+
+export function Related({
+  api,
+  items,
+  query,
+  edit,
+  morning = false,
+}: {
+  api: <T = unknown>(
+    path: string,
+    method?: "GET" | "POST" | "PATCH" | "DELETE",
+    body?: unknown,
+    signal?: AbortSignal,
+  ) => Promise<T>;
+  items: OrbitRecord[];
+  query: string;
+  edit: (item: DraftRecord) => void;
+  morning?: boolean;
+}) {
+  const [ids, set] = useState<string[] | null>(null);
+  const [state, status] = useState("");
+  const pending = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
       pending.current?.abort();
@@ -329,7 +428,7 @@ export function Related({ api, items, query, edit, morning = false }) {
     pending.current = controller;
     status("Ranking…");
     try {
-      const next = await api(
+      const next = await api<string[]>(
         "related",
         "POST",
         { query: query.slice(0, 500), morning },
@@ -339,20 +438,26 @@ export function Related({ api, items, query, edit, morning = false }) {
       set(next);
       status("");
     } catch (e) {
-      if (e?.name === "AbortError" || pending.current !== controller) return;
+      if (
+        (e as { name?: string })?.name === "AbortError" ||
+        pending.current !== controller
+      )
+        return;
       status("Local model unavailable or busy. Try again.");
     } finally {
       if (pending.current === controller) pending.current = null;
     }
   }
-  const matches = items
-    .filter(
-      (x) => ids?.includes(x.id) && (!morning || (!x.archived && !x.done)),
-    )
-    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  const matches = ids
+    ? items
+        .filter(
+          (x) => ids.includes(x.id) && (!morning || (!x.archived && !x.done)),
+        )
+        .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+    : [];
   return (
     <div>
-      <Button disabled={state === "Ranking…"} onClick={ask}>
+      <Button type="button" disabled={state === "Ranking…"} onClick={ask}>
         {morning
           ? "Find follow-ups with local AI"
           : "Find related records with local AI"}
@@ -361,7 +466,12 @@ export function Related({ api, items, query, edit, morning = false }) {
         {state || (ids && !matches.length ? "No close matches" : "")}
       </p>
       {matches.map((i) => (
-        <button key={i.id} className="row" onClick={() => edit(i)}>
+        <button
+          type="button"
+          key={i.id}
+          className="row"
+          onClick={() => edit(i)}
+        >
           <div className="label">
             <strong>{i.title}</strong>
             <small>
@@ -373,7 +483,25 @@ export function Related({ api, items, query, edit, morning = false }) {
     </div>
   );
 }
-export function Agenda({ brief, edit, features, api, items }) {
+
+export function Agenda({
+  brief,
+  edit,
+  features,
+  api,
+  items,
+}: {
+  brief: BriefingSummary;
+  edit: (item: DraftRecord) => void;
+  features: FeaturesState;
+  api: <T = unknown>(
+    path: string,
+    method?: "GET" | "POST" | "PATCH" | "DELETE",
+    body?: unknown,
+    signal?: AbortSignal,
+  ) => Promise<T>;
+  items: OrbitRecord[];
+}) {
   const [visible, toggle] = useState(() => {
     try {
       return localStorage.agenda !== "hidden";
@@ -382,9 +510,9 @@ export function Agenda({ brief, edit, features, api, items }) {
     }
   });
   const meetings = features.meetings;
-  const start = (i) =>
+  const start = (i: OrbitRecord) =>
     Date.parse(
-      i.due || (i.notes?.length === 10 ? i.notes + "T00:00" : i.notes),
+      i.due || (i.notes?.length === 10 ? i.notes + "T00:00" : i.notes || ""),
     );
   const schedule = [...meetings, ...brief.dueToday].sort(
     (a, b) => start(a) - start(b),
@@ -395,6 +523,7 @@ export function Agenda({ brief, edit, features, api, items }) {
       <header>
         <h2>Schedule</h2>
         <button
+          type="button"
           onClick={() => {
             try {
               localStorage.agenda = visible ? "hidden" : "shown";
@@ -440,7 +569,12 @@ export function Agenda({ brief, edit, features, api, items }) {
                 {i.title}
               </LinkedRow>
             ) : (
-              <button className="row" key={i.id} onClick={() => edit(i)}>
+              <button
+                type="button"
+                className="row"
+                key={i.id}
+                onClick={() => edit(i)}
+              >
                 <small>{when(i.due || i.notes)}</small>
                 {i.title}
               </button>
@@ -451,6 +585,7 @@ export function Agenda({ brief, edit, features, api, items }) {
     </section>
   );
 }
+
 export function Palette({
   open,
   pages,
@@ -462,10 +597,21 @@ export function Palette({
   toggleTheme,
   syncNow,
   close,
+}: {
+  open: boolean;
+  pages: string[];
+  projects?: OrbitRecord[];
+  items?: OrbitRecord[];
+  go: (target: string) => void;
+  add: (kind: OrbitRecord["kind"]) => void;
+  edit: (item: DraftRecord) => void;
+  toggleTheme: () => void;
+  syncNow: () => void;
+  close: () => void;
 }) {
   const [term, set] = useState("");
   const [selected, setSelected] = useState(0);
-  const listRef = useRef(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const actions = open
     ? paletteActions({
         pages,
@@ -485,13 +631,13 @@ export function Palette({
     setSelected(0);
     close();
   };
-  const choose = (fn) => {
+  const choose = (fn: () => void) => {
     dismiss();
     fn();
   };
   useEffect(() => {
     if (!open || !listRef.current) return;
-    const node = listRef.current.children[active];
+    const node = listRef.current.children[active] as HTMLElement | undefined;
     node?.scrollIntoView?.({ block: "nearest" });
   }, [active, open]);
   return (

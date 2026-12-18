@@ -25,6 +25,56 @@ export interface PaletteCommand {
   run: () => void;
 }
 
+export type WorkspacePage =
+  | "Today"
+  | "Tasks"
+  | "Inbox"
+  | "Projects"
+  | "Decisions"
+  | "Updates"
+  | "Assistants"
+  | "Insights"
+  | "Connections"
+  | "Settings";
+
+export const PAGE_PATHS: Record<WorkspacePage, string> = {
+  Today: "/",
+  Tasks: "/tasks",
+  Inbox: "/inbox",
+  Projects: "/projects",
+  Decisions: "/decisions",
+  Updates: "/updates",
+  Assistants: "/assistants",
+  Insights: "/insights",
+  Connections: "/connections",
+  Settings: "/settings",
+};
+
+const OAUTH_HASHES = new Set([
+  "cancelled",
+  "connected",
+  "failed",
+  "credential-error",
+]);
+
+export function resolveLegacyHash(
+  rawHash: string,
+): { path: string; oauth?: string } | null {
+  const trimmed = String(rawHash || "").replace(/^#/, "");
+  if (!trimmed || trimmed.startsWith("/")) return null;
+  const lower = trimmed.toLowerCase();
+  if (OAUTH_HASHES.has(lower)) {
+    return { path: "/connections", oauth: lower };
+  }
+  const matchedPage = (Object.keys(PAGE_PATHS) as WorkspacePage[]).find(
+    (page) => page.toLowerCase() === lower,
+  );
+  if (matchedPage) {
+    return { path: PAGE_PATHS[matchedPage] };
+  }
+  return { path: "/" };
+}
+
 export function reminderPreset(
   preset: ReminderPreset,
   now: Date = new Date(),
@@ -100,55 +150,6 @@ export async function commitOptimisticPatch<T extends { id: string }>(options: {
     onRefreshError?.(error);
   }
   return { revertPatch };
-}
-
-export function createRefreshQueue(
-  runLoad: () => Promise<void>,
-): (options?: { fresh?: boolean }) => Promise<void> {
-  let active: Promise<void> | null = null;
-  let followUp: {
-    promise: Promise<void>;
-    resolve: () => void;
-    reject: (error: unknown) => void;
-  } | null = null;
-
-  const launch = (deferred?: {
-    resolve: () => void;
-    reject: (error: unknown) => void;
-  }): Promise<void> => {
-    const current = Promise.resolve()
-      .then(() => runLoad())
-      .finally(() => {
-        if (active !== current) return;
-        if (followUp) {
-          const next = followUp;
-          followUp = null;
-          launch(next);
-        } else {
-          active = null;
-        }
-      });
-    active = current;
-    if (deferred) {
-      current.then(deferred.resolve, deferred.reject);
-    }
-    return current;
-  };
-
-  return (options?: { fresh?: boolean }) => {
-    if (!active) return launch();
-    if (!options?.fresh) return active;
-    if (!followUp) {
-      let resolve!: () => void;
-      let reject!: (error: unknown) => void;
-      const promise = new Promise<void>((res, rej) => {
-        resolve = res;
-        reject = rej;
-      });
-      followUp = { promise, resolve, reject };
-    }
-    return followUp.promise;
-  };
 }
 
 export function initials(name: string): string {
