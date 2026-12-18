@@ -56,7 +56,9 @@ export function Mailbox({
         >
           <option value="">All sources</option>
           {sources.map((k) => (
-            <option key={k}>{k}</option>
+            <option key={k} value={k}>
+              {k}
+            </option>
           ))}
         </select>
       </div>

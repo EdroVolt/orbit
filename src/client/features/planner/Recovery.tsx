@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { orbitKeys } from "../../api/queries.ts";
+import { refreshRecoveredItems } from "../../api/queries.ts";
 import { useReducer, useState } from "react";
 import { Button } from "../../components/ui/button.tsx";
 
@@ -48,7 +48,7 @@ export function Recovery() {
                   localStorage.removeItem(k);
                   setFailure("");
                   refresh();
-                  void client.invalidateQueries({ queryKey: orbitKeys.items });
+                  void refreshRecoveredItems(client);
                 } catch {
                   setFailure(k);
                 }

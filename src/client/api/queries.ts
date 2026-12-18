@@ -46,6 +46,12 @@ export function createOrbitQueryClient(): QueryClient {
 
 let flushInFlight: Promise<string> | null = null;
 
+export async function refreshRecoveredItems(client: QueryClient) {
+  // A running flush may already have skipped this draft as rejected.
+  if (flushInFlight) await flushInFlight;
+  await client.invalidateQueries({ queryKey: orbitKeys.items });
+}
+
 export function flushOfflineCaptures(): Promise<string> {
   if (flushInFlight) return flushInFlight;
   const pending = (async () => {

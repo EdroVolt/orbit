@@ -134,11 +134,9 @@ export function Palette({
             </button>
           ))}
         </div>
-        {!actions.length && (
-          <p role="status" className="empty">
-            No matching commands.
-          </p>
-        )}
+        <p role="status" className={actions.length ? "sr-only" : "empty"}>
+          {actions.length ? "" : "No matching commands."}
+        </p>
         <div className="palette-foot">
           <small>↑↓ navigate · Enter run · Esc close</small>
           <Button type="button" variant="ghost" size="sm" onClick={dismiss}>

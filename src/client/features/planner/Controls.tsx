@@ -41,6 +41,7 @@ export function Controls({
           maxLength={200}
           name="title"
           aria-label="Recurring task"
+          title="Enter a task name with at least one non-space character."
           placeholder="Plan the day"
         />
         <select name="days" aria-label="Repeat">
