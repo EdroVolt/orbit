@@ -32,4 +32,49 @@ export default defineConfig([
     files: ["**/*.{ts,tsx}"],
     extends: [tsPlugin.configs["flat/recommended"]],
   },
+  {
+    files: ["src/client/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": "off",
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^zod(/.*)?$",
+              message:
+                "Do not import zod (or zod subpaths) in client code; use `import type` from shared/contracts.ts.",
+            },
+            {
+              regex: "(^|/)shared/contracts(\\.ts)?$",
+              allowTypeImports: true,
+              message:
+                "Client code may only use `import type` from shared/contracts.ts so Zod is never bundled.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/client/**/*.{js,jsx,mjs}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^zod(/.*)?$",
+              message: "Do not import zod (or zod subpaths) in client code.",
+            },
+            {
+              regex: "(^|/)shared/contracts(\\.ts)?$",
+              message:
+                "Do not runtime-import shared/contracts.ts in client JS.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

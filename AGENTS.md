@@ -23,7 +23,7 @@ Reserve a fresh Gemini 4 Neon High conversation for independent PR review and de
 | React, TanStack, Tailwind & shadcn | `src/client/App.tsx`, `src/client/router.tsx`, `src/client/api/`, `src/client/features/`, `public/` | Keyboard access, legible light and dark themes, phone layouts |
 | API and storage | `src/server/index.mjs`, `src/server/activity.mjs`, `src/server/db/migrations.mjs` | Zod validation, SQLite compatibility, loopback and owner checks |
 | Inbox and credentials | `src/server/providers.mjs`, `src/cli/import.mjs`, `src/server/auth.mjs`, [provider guide](PROVIDERS.md) | Read-only access, stable import keys, server-side secrets |
-| Assistants and briefing | `src/mcp/mcp.mjs`, `src/mcp/hook.mjs`, `src/shared/brief.mjs`, [MCP guide](MCP.md) | Project scoping, metadata-only hooks, inbox exclusion |
+| Assistants and briefing | `src/mcp/mcp.mjs`, `src/mcp/hook.mjs`, `src/shared/brief.ts`, [MCP guide](MCP.md) | Project scoping, metadata-only hooks, inbox exclusion |
 | Reminders | `src/server/push.mjs`, `public/sw.js`, [push guide](PUSH.md) | UTC storage, local display, deduplication and generic lock-screen text |
 
 Reuse existing patterns and dependencies. Keep behavior changes separate from unrelated cleanup. Update the relevant guide alongside changes to setup, commands or contracts. For persistent data changes, test upgrading an existing synthetic database and explain how to recover.

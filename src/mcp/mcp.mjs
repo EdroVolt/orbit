@@ -1,16 +1,17 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { briefing } from "../shared/brief.mjs";
-import { search } from "../shared/focus.mjs";
+import { briefing } from "../shared/brief.ts";
+import { PRIORITIES, WORK_KINDS } from "../shared/constants.ts";
+import { workKindSchema } from "../shared/contracts.ts";
+import { search } from "../shared/focus.ts";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
 const server = new McpServer({ name: "orbit", version: "1.0.0" });
 const baseUrl = new URL("http://127.0.0.1:4321");
 baseUrl.port = process.env.ORBIT_MCP_PORT || "4321";
-const kinds = ["project", "task", "decision", "update"];
-const visible = (item) => kinds.includes(item?.kind);
+const visible = (item) => WORK_KINDS.includes(item?.kind);
 const project = z.string().trim().min(1).max(160).optional();
-const kind = z.enum(kinds);
+const kind = workKindSchema;
 
 function respond(run) {
   return async (args) => {
@@ -191,7 +192,7 @@ server.registerTool(
       id: z.string().trim().min(1).max(160),
       title: z.string().trim().min(1).max(160).optional(),
       notes: z.string().max(2000).optional(),
-      priority: z.enum(["High", "Normal"]).optional(),
+      priority: z.enum(PRIORITIES).optional(),
       due: z
         .union([z.literal(""), z.string().datetime({ offset: true })])
         .optional(),

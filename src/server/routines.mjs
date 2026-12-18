@@ -1,14 +1,9 @@
 // Recurring tasks, quiet hours, and SQLite snapshots.
 import { z } from "zod";
+import { quietHoursSchema, routineRuleSchema } from "../shared/contracts.ts";
 import { join } from "node:path";
 import { backup } from "node:sqlite";
 import { readdirSync, unlinkSync, renameSync, rmSync } from "node:fs";
-const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-const routine = z.object({
-  title: z.string().trim().min(1).max(200),
-  time: clock,
-  days: z.enum(["Daily", "Weekdays", "Monday"]),
-});
 export function quiet({ start, end }, date) {
   const time = date.toTimeString().slice(0, 5);
   return start > end
@@ -77,7 +72,7 @@ export function routines(
       .all()
       .flatMap((r) => {
         try {
-          const rule = routine.parse(JSON.parse(r.data));
+          const rule = routineRuleSchema.parse(JSON.parse(r.data));
           return [{ ...rule, id: r.id, last: r.last }];
         } catch {
           console.warn(
@@ -107,13 +102,13 @@ export function routines(
     }),
   );
   api.post("/quiet", (req, res) => {
-    const parsed = z.object({ start: clock, end: clock }).safeParse(req.body);
+    const parsed = quietHoursSchema.safeParse(req.body);
     if (!parsed.success) return res.sendStatus(400);
     put("quiet", parsed.data);
     res.json(true);
   });
   api.post("/rules", (req, res) => {
-    const parsed = routine.safeParse(req.body);
+    const parsed = routineRuleSchema.safeParse(req.body);
     if (!parsed.success) return res.sendStatus(400);
     db.prepare("INSERT INTO routines(id,data) VALUES(?,?)").run(
       crypto.randomUUID(),

@@ -1,13 +1,5 @@
 // Assistant session activity API.
-import { z } from "zod";
-const event = z
-  .object({
-    source: z.enum(["Claude Code", "Codex", "Antigravity"]),
-    session: z.string().regex(/^[a-f0-9]{64}$/),
-    project: z.string().uuid(),
-    phase: z.enum(["SessionStart", "Stop"]),
-  })
-  .strict();
+import { activityEventSchema } from "../shared/contracts.ts";
 export function activity(api, db, get) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS activity(session TEXT PRIMARY KEY,source TEXT, project TEXT, first TEXT,last TEXT, phase TEXT)",
@@ -25,7 +17,7 @@ export function activity(api, db, get) {
       !req.headers.host.startsWith("127.0.0.1:")
     )
       return res.sendStatus(403);
-    const parsed = event.safeParse(req.body);
+    const parsed = activityEventSchema.safeParse(req.body);
     if (!parsed.success || get(parsed.data.project)?.kind !== "project")
       return res.sendStatus(400);
     const { source, session, project, phase } = parsed.data,

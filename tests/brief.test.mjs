@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { briefing, category } from "../src/shared/brief.mjs";
+import { briefing, category } from "../src/shared/brief.ts";
 import { activityUrl, metadata } from "../src/mcp/hook.mjs";
 test("Briefing uses local midnight and ranks overdue, today and priority", () => {
   const now = new Date(2026, 11, 16, 12);

@@ -1,58 +1,28 @@
-import type { OrbitRecord } from "../lib/ui.ts";
+import type {
+  AccountMap,
+  AccountState,
+  DraftRecord,
+  FeaturesState,
+  FeedEntry,
+  FeedMap,
+  FeedRow,
+  ItemKind,
+  PlanState,
+  SessionRecord,
+} from "../../shared/contracts.ts";
 
-export type ItemKind = OrbitRecord["kind"];
-
-export interface DraftRecord extends Omit<OrbitRecord, "id"> {
-  id?: string;
-}
-
-export interface FeaturesState {
-  ai?: boolean;
-  meetings: OrbitRecord[];
-  calendar?: boolean;
-  calendarDisabled?: boolean;
-  calendarError?: boolean;
-}
-
-export interface PlanState {
-  hours: { start: string; end: string };
-  rules: Array<{ id: string; title: string; days: string; time: string }>;
-  health: Record<string, { checked?: string; success?: string }>;
-  backup: string;
-  retentionError?: boolean;
-}
-
-export interface AccountState {
-  ready: boolean;
-  connected: boolean;
-}
-
-export type AccountMap = Record<string, AccountState>;
-
-export interface SessionRecord {
-  session: string;
-  source: string;
-  project: string;
-  first: string;
-  last: string;
-  phase: string;
-}
-
-export interface FeedRow {
-  title: string;
-  url?: string;
-  detail?: string;
-}
-
-export interface FeedEntry {
-  rows?: FeedRow[];
-  updated?: string;
-  error?: boolean;
-  limited?: boolean;
-  partial?: boolean;
-}
-
-export type FeedMap = Record<string, FeedEntry>;
+export type {
+  AccountMap,
+  AccountState,
+  DraftRecord,
+  FeaturesState,
+  FeedEntry,
+  FeedMap,
+  FeedRow,
+  ItemKind,
+  PlanState,
+  SessionRecord,
+};
 
 export const KIND_LABELS: Record<ItemKind, string> = {
   task: "Tasks",
