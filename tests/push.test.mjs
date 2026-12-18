@@ -140,17 +140,17 @@ test("Service worker notificationclick focuses hash-routed Orbit windows", async
   assert.equal(opened, "/");
 });
 
-test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and reloads it", async () => {
+test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and preserves access across restores", async () => {
   const db = new DatabaseSync(":memory:");
   db.exec("CREATE TABLE vapid (id INTEGER PRIMARY KEY, keys TEXT)");
   db.prepare("INSERT INTO vapid VALUES(1, ?)").run(
     JSON.stringify({ publicKey: "PUB-LEGACY", privateKey: "PRIV-LEGACY" }),
   );
-  let savedSecret = null;
+  const keyring = new Map();
   const secretStore = {
-    get: () => savedSecret,
-    set: (value) => {
-      savedSecret = value;
+    get: (pub) => keyring.get(pub) ?? null,
+    set: (pub, value) => {
+      keyring.set(pub, value);
     },
   };
   let publishedKey;
@@ -167,11 +167,11 @@ test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and relo
     db,
     async () => {},
     () => false,
-    undefined,
+    "C:\\orbit-data-old",
     secretStore,
   );
   first.stop();
-  assert.equal(savedSecret, "PRIV-LEGACY");
+  assert.equal(keyring.get("PUB-LEGACY"), "PRIV-LEGACY");
   assert.equal(publishedKey, "PUB-LEGACY");
   const row = JSON.parse(
     db.prepare("SELECT keys FROM vapid WHERE id=1").get().keys,
@@ -179,13 +179,13 @@ test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and relo
   assert.equal(row.publicKey, "PUB-LEGACY");
   assert.equal(row.privateKey, undefined);
 
-  // Restart loads the same keypair from publicKey + keyring without regenerating.
+  // Restoring the migrated DB to a different directory on the same machine still resolves the same keyring secret.
   const second = setupPush(
     app,
     db,
     async () => {},
     () => false,
-    undefined,
+    "C:\\orbit-data-restored",
     secretStore,
   );
   second.stop();
@@ -195,13 +195,13 @@ test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and relo
   let setCalls = 0;
   let locked = true;
   const flakyStore = {
-    get: () => {
+    get: (pub) => {
       if (locked) throw new Error("keyring locked");
-      return savedSecret;
+      return keyring.get(pub) ?? null;
     },
-    set: (value) => {
+    set: (pub, value) => {
       setCalls++;
-      savedSecret = value;
+      keyring.set(pub, value);
     },
   };
   let deliveredWith = null;
@@ -225,7 +225,7 @@ test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and relo
       deliveredWith = options.vapidDetails;
     },
     () => false,
-    undefined,
+    "C:\\orbit-data-restored",
     flakyStore,
   );
   assert.equal(publishedKey, "PUB-LEGACY");

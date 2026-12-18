@@ -22,6 +22,7 @@ export function verifySnapshot(file) {
     )
       throw Error("Damaged snapshot");
     const items = source.prepare("SELECT COUNT(*) AS count FROM items").get();
+    source.prepare("SELECT id,data FROM items LIMIT 1").get();
     source.prepare("SELECT id FROM imports LIMIT 1").get();
     return { ok: true, itemsCount: items?.count ?? 0 };
   } finally {
@@ -56,7 +57,7 @@ export function restore(file, target, options = {}) {
       if (options.clearReminders) {
         const staged = new DatabaseSync(stagePath);
         try {
-          for (const table of ["devices", "reminders"]) {
+          for (const table of ["devices", "reminders", "vapid"]) {
             const exists = staged
               .prepare(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
@@ -135,12 +136,13 @@ export function runRestoreCli(argv = process.argv) {
   }
   const [file, target] = positional;
   if (verify) {
-    if (!file) throw Error("node restore.mjs --verify SNAPSHOT");
+    if (clearReminders || positional.length !== 1)
+      throw Error("node restore.mjs --verify SNAPSHOT");
     const info = verifySnapshot(file);
     console.log(JSON.stringify(info));
     return;
   }
-  if (!file || !target)
+  if (positional.length !== 2)
     throw Error("node restore.mjs [--clear-reminders] SNAPSHOT NEW_DIRECTORY");
   restore(file, target, { clearReminders });
 }

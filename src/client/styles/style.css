@@ -730,7 +730,7 @@ form :is(input, textarea, select) {
   font-size: 12px;
   font-weight: 520;
 }
-.mail-bulk button:hover:not(:disabled) {
+.mail-bulk button:not(.danger):hover:not(:disabled) {
   color: var(--ink);
   border-color: var(--accent);
 }
@@ -742,6 +742,7 @@ form :is(input, textarea, select) {
   margin: 10px 0 16px;
   color: var(--ink);
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 .markdown h3,
 .markdown h4,

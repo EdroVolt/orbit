@@ -15,7 +15,13 @@ const port = Number(process.env.PORT || 4321),
   dir = process.env.ORBIT_DATA || "data",
   backupDir = process.env.ORBIT_BACKUP_DIR || dir;
 mkdirSync(dir, { recursive: true });
-mkdirSync(backupDir, { recursive: true });
+if (backupDir !== dir) {
+  try {
+    mkdirSync(backupDir, { recursive: true });
+  } catch {
+    console.warn("Backup directory unavailable at startup");
+  }
+}
 const db = new DatabaseSync(dir + "/orbit.db");
 let warned = false;
 const walDeadline = Date.now() + 2000;

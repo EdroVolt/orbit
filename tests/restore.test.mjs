@@ -159,10 +159,12 @@ test("verifySnapshot inspects integrity without writing files and clearReminders
       CREATE TABLE imports (id TEXT PRIMARY KEY);
       CREATE TABLE devices (endpoint TEXT PRIMARY KEY, sub TEXT);
       CREATE TABLE reminders (endpoint TEXT, tag TEXT, PRIMARY KEY(endpoint, tag));
+      CREATE TABLE vapid (id INTEGER PRIMARY KEY, keys TEXT);
       INSERT INTO items VALUES ('t1', '{"id":"t1"}');
       INSERT INTO imports VALUES ('imp1');
       INSERT INTO devices VALUES ('https://fcm.googleapis.com/x', '{}');
       INSERT INTO reminders VALUES ('https://fcm.googleapis.com/x', 'tag1');
+      INSERT INTO vapid VALUES (1, '{"publicKey":"PUB"}');
     `);
   } finally {
     db.close();
@@ -186,6 +188,10 @@ test("verifySnapshot inspects integrity without writing files and clearReminders
     );
     assert.equal(
       restored.prepare("SELECT COUNT(*) AS n FROM reminders").get().n,
+      0,
+    );
+    assert.equal(
+      restored.prepare("SELECT COUNT(*) AS n FROM vapid").get().n,
       0,
     );
   } finally {
