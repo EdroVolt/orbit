@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { board, github } from "../src/server/watch.mjs";
-import { search, week } from "../src/shared/focus.mjs";
+import { search, week } from "../src/shared/focus.ts";
 test("Trello watches only the configured board and hides completed cards", async () => {
   const rows = await board(
     async (url) => {

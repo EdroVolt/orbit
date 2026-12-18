@@ -13,8 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog.tsx";
-import { category, type BriefingSummary } from "../../../shared/brief.mjs";
-import { week, blocked } from "../../../shared/focus.mjs";
+import { category, type BriefingSummary } from "../../../shared/brief.ts";
+import { week, blocked } from "../../../shared/focus.ts";
 import { paletteActions, type OrbitRecord } from "../../lib/ui.ts";
 import type {
   DraftRecord,

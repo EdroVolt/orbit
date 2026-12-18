@@ -10,7 +10,7 @@ import {
   reminderPreset,
   resolveLegacyHash,
 } from "../src/client/lib/ui.ts";
-import { briefing } from "../src/shared/brief.mjs";
+import { briefing } from "../src/shared/brief.ts";
 
 test("reminderPreset computes valid future timestamps and clears cleanly", () => {
   const morning = new Date(2026, 5, 10, 10, 15, 0, 0); // Wed Jun 10 2026 10:15

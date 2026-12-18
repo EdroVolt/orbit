@@ -1,22 +1,8 @@
-export type ReminderPreset = "hour" | "today" | "tomorrow" | "monday" | "clear";
+import type { OrbitRecord } from "../../shared/contracts.ts";
 
-export interface OrbitRecord {
-  id: string;
-  kind: "task" | "decision" | "project" | "update" | "message";
-  title: string;
-  notes?: string;
-  project?: string;
-  source?: string;
-  due?: string;
-  done?: boolean;
-  priority?: "High" | "Normal";
-  archived?: boolean;
-  triage?: "Automatic" | "Action" | "Waiting" | "FYI";
-  url?: string;
-  created?: string;
-  updated?: string;
-  completedAt?: string;
-}
+export type { OrbitRecord };
+
+export type ReminderPreset = "hour" | "today" | "tomorrow" | "monday" | "clear";
 
 export interface PaletteCommand {
   id: string;

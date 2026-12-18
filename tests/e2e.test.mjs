@@ -9,8 +9,8 @@ import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { briefing } from "../src/shared/brief.mjs";
-import { search } from "../src/shared/focus.mjs";
+import { briefing } from "../src/shared/brief.ts";
+import { search } from "../src/shared/focus.ts";
 
 async function freePort() {
   const probe = createServer().listen(0, "127.0.0.1");

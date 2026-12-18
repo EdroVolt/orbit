@@ -32,8 +32,8 @@ import {
   Sun,
   type LucideIcon,
 } from "lucide-react";
-import { briefing, type BriefingSummary } from "../shared/brief.mjs";
-import { search } from "../shared/focus.mjs";
+import { briefing, type BriefingSummary } from "../shared/brief.ts";
+import { search } from "../shared/focus.ts";
 import {
   apiFetch,
   formatDate,

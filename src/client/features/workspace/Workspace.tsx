@@ -17,7 +17,7 @@ import {
   lane,
   categories,
   type BriefingSummary,
-} from "../../../shared/brief.mjs";
+} from "../../../shared/brief.ts";
 import type { OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord, SessionRecord } from "../../api/client.ts";
 

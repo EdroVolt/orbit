@@ -2,12 +2,18 @@ import { routines, quiet } from "./routines.mjs";
 import { watch } from "./watch.mjs";
 import { semantic } from "./semantic.mjs";
 import { migrate, SCHEMA_VERSION } from "./db/migrations.mjs";
-import { category } from "../shared/brief.mjs";
+import { category } from "../shared/brief.ts";
+import { WORK_KINDS } from "../shared/constants.ts";
+import {
+  captureSchema,
+  inboxPurgeSchema,
+  itemInputSchema,
+  workPatchSchema,
+} from "../shared/contracts.ts";
 import express from "express";
 import { activity } from "./activity.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
-import { z } from "zod";
 import { clearTokenCache, sync } from "./providers.mjs";
 import { setupAuth, calendarDisabled, calendarEnabled } from "./auth.mjs";
 import { setupPush } from "./push.mjs";
@@ -88,26 +94,7 @@ api.use((req, res, next) => {
     return res.sendStatus(415);
   next();
 }, express.json());
-const schema = z.object({
-  kind: z.enum(["task", "decision", "project", "update", "message"]),
-  title: z.string().trim().min(1).max(500),
-  notes: z.string().max(20000).default(""),
-  project: z.string().default(""),
-  source: z.string().max(100).default("You"),
-  due: z
-    .union([z.literal(""), z.string().datetime({ offset: true })])
-    .default(""),
-  done: z.boolean().default(false),
-  priority: z.enum(["High", "Normal"]).default("Normal"),
-  archived: z.boolean().default(false),
-  triage: z
-    .enum(["Automatic", "Action", "Waiting", "FYI"])
-    .default("Automatic"),
-  url: z
-    .literal("")
-    .or(z.string().regex(/^https:\/\//i))
-    .optional(),
-});
+const schema = itemInputSchema;
 const get = (id) =>
   JSON.parse(
     db.prepare("SELECT data FROM items WHERE id=?").get(id)?.data || "null",
@@ -163,9 +150,7 @@ api.get("/features", (req, res) =>
 );
 const plan = routines(api, db, backupDir, save);
 api.post("/capture", (req, res) => {
-  const parsed = z
-    .object({ id: z.string().uuid(), title: z.string().trim().min(1).max(500) })
-    .safeParse(req.body);
+  const parsed = captureSchema.safeParse(req.body);
   if (!parsed.success) return res.sendStatus(400);
   const { id, title } = parsed.data;
   const key = "capture:" + id;
@@ -231,22 +216,10 @@ function write(req, res) {
 }
 api.post("/items", write);
 api.patch("/items/:id", write);
-const workPatchSchema = z
-  .object({
-    title: z.string().trim().min(1).max(500).optional(),
-    notes: z.string().max(20000).optional(),
-    project: z.string().max(160).optional(),
-    due: z
-      .union([z.literal(""), z.string().datetime({ offset: true })])
-      .optional(),
-    done: z.boolean().optional(),
-    priority: z.enum(["High", "Normal"]).optional(),
-  })
-  .strict();
-const WORK_KINDS = new Set(["project", "task", "decision", "update"]);
+const workKindSet = new Set(WORK_KINDS);
 api.patch("/work/:id", (req, res) => {
   const old = get(req.params.id);
-  if (!old || !WORK_KINDS.has(old.kind)) return res.sendStatus(404);
+  if (!old || !workKindSet.has(old.kind)) return res.sendStatus(404);
   const parsed = workPatchSchema.safeParse(req.body);
   if (!parsed.success || !Object.keys(parsed.data).length)
     return res.status(400).send("Check the title, date and notes.");
@@ -284,12 +257,8 @@ api.patch("/work/:id", (req, res) => {
     }),
   );
 });
-const purgeSchema = z.object({
-  mode: z.enum(["archive-fyi", "purge-archived"]),
-  olderThanDays: z.number().int().min(1).max(365).default(30),
-});
 api.post("/inbox/purge", (req, res) => {
-  const parsed = purgeSchema.safeParse(req.body);
+  const parsed = inboxPurgeSchema.safeParse(req.body);
   if (!parsed.success) return res.sendStatus(400);
   const { mode, olderThanDays } = parsed.data;
   const now = new Date();
