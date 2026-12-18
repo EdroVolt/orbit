@@ -105,6 +105,55 @@ test("Node version guard and package engines enforce Node >= 24", () => {
 
   const pkg = JSON.parse(readFileSync("package.json", "utf8"));
   assert.equal(pkg.engines?.node, ">=24");
+
+  for (const shim of [
+    "server.mjs",
+    "mcp.mjs",
+    "hook.mjs",
+    "install-hooks.mjs",
+    "import.mjs",
+    "restore.mjs",
+    "semantic.mjs",
+  ]) {
+    const firstImport = readFileSync(shim, "utf8")
+      .split(/\r?\n/)
+      .find((line) => /^\s*import\b/.test(line));
+    assert.equal(
+      firstImport?.trim(),
+      'import "./src/shared/require-node.mjs";',
+      `${shim} must evaluate the Node version guard first`,
+    );
+  }
+});
+
+test("client ESLint rules reject zod subpaths and runtime contract imports", async () => {
+  const { ESLint } = await import("eslint");
+  const eslint = new ESLint();
+  const lint = async (code) =>
+    (
+      await eslint.lintText(code, { filePath: "src/client/lib/probe.ts" })
+    )[0].messages.filter((m) => m.ruleId?.endsWith("no-restricted-imports"));
+  assert.equal(
+    (await lint('import { z } from "zod/v4";\nexport const s = z.string();\n'))
+      .length,
+    1,
+  );
+  assert.equal(
+    (
+      await lint(
+        'import { itemInputSchema } from "../../shared/contracts.ts";\nexport const s = itemInputSchema;\n',
+      )
+    ).length,
+    1,
+  );
+  assert.equal(
+    (
+      await lint(
+        'import type { OrbitRecord } from "../../shared/contracts.ts";\nexport type R = OrbitRecord;\n',
+      )
+    ).length,
+    0,
+  );
 });
 
 test("shared modules do not depend on client code and CSS styles are layered", () => {
@@ -123,4 +172,13 @@ test("shared modules do not depend on client code and CSS styles are layered", (
   assert.match(styleCss, /@layer base\s*\{/);
   assert.match(styleCss, /@layer components\s*\{/);
   assert.match(plannerCss, /@layer components\s*\{/);
+  // Brand Button overrides must stay unlayered (after all layers) to keep beating utilities.
+  const lastLayerClose = styleCss.lastIndexOf("@layer components");
+  const override = styleCss.indexOf('button[data-slot="button"] {');
+  assert.ok(override > lastLayerClose, "Button overrides must be unlayered");
+  assert.equal(
+    styleCss.split('button[data-slot="button"] {').length - 1,
+    1,
+    "Button override must be defined exactly once",
+  );
 });

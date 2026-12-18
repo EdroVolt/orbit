@@ -1,4 +1,3 @@
-import { ensureNodeVersion } from "./src/shared/node-version.mjs";
+import "./src/shared/require-node.mjs";
 
-ensureNodeVersion();
 await import("./src/mcp/mcp.mjs");

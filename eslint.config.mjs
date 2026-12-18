@@ -39,14 +39,12 @@ export default defineConfig([
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
-          paths: [
-            {
-              name: "zod",
-              message:
-                "Do not import zod in client code; use `import type` from shared/contracts.ts.",
-            },
-          ],
           patterns: [
+            {
+              regex: "^zod(/.*)?$",
+              message:
+                "Do not import zod (or zod subpaths) in client code; use `import type` from shared/contracts.ts.",
+            },
             {
               regex: "(^|/)shared/contracts(\\.ts)?$",
               allowTypeImports: true,
@@ -64,13 +62,11 @@ export default defineConfig([
       "no-restricted-imports": [
         "error",
         {
-          paths: [
-            {
-              name: "zod",
-              message: "Do not import zod in client code.",
-            },
-          ],
           patterns: [
+            {
+              regex: "^zod(/.*)?$",
+              message: "Do not import zod (or zod subpaths) in client code.",
+            },
             {
               regex: "(^|/)shared/contracts(\\.ts)?$",
               message:

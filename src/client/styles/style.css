@@ -204,18 +204,6 @@
   nav label:focus-within {
     color: var(--accent);
   }
-  button[data-slot="button"] {
-    border-radius: 9px;
-    height: 38px;
-  }
-  button[data-slot="button"][data-variant="default"] {
-    color: white;
-    box-shadow: 0 2px 4px #4220ac22;
-  }
-  button[data-slot="button"][data-variant="default"]:hover {
-    background: #5940c9;
-    color: white;
-  }
   article {
     max-width: 1240px;
     margin: auto;
@@ -873,6 +861,24 @@
       padding-bottom: calc(96px + env(safe-area-inset-bottom));
     }
   }
+}
+/* Intentional brand overrides of shadcn Button utilities. These stay unlayered
+   so they keep winning over Tailwind's utilities layer, as they did before
+   legacy rules moved into cascade layers. */
+button[data-slot="button"] {
+  border-radius: 9px;
+  height: 38px;
+}
+button[data-slot="button"][data-variant="default"] {
+  color: white;
+  box-shadow: 0 2px 4px #4220ac22;
+}
+button[data-slot="button"][data-variant="default"]:hover {
+  background: #5940c9;
+  color: white;
+}
+button[data-slot="button"]:focus-visible {
+  outline: 2px solid var(--accent);
 }
 @keyframes pulse {
   0%,
