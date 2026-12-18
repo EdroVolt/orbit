@@ -14,6 +14,7 @@ function readDraft(key: string): string {
 export function Recovery() {
   const client = useQueryClient();
   const [, refresh] = useReducer((n: number) => n + 1, 0);
+  const [syncFailed, setSyncFailed] = useState(false);
   const [failure, setFailure] = useState("");
   let keys: string[];
   try {
@@ -29,6 +30,11 @@ export function Recovery() {
   }
   return (
     <>
+      {syncFailed && (
+        <p role="alert">
+          Could not refresh tasks. Orbit will retry automatically.
+        </p>
+      )}
       {keys.map((k) => {
         const id = k.slice("orbit.rejected.".length);
         const source = "orbit.capture." + id;
@@ -48,7 +54,10 @@ export function Recovery() {
                   localStorage.removeItem(k);
                   setFailure("");
                   refresh();
-                  void refreshRecoveredItems(client);
+                  setSyncFailed(false);
+                  void refreshRecoveredItems(client, refresh).catch(() =>
+                    setSyncFailed(true),
+                  );
                 } catch {
                   setFailure(k);
                 }

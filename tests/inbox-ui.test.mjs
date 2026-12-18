@@ -67,16 +67,20 @@ test("recovery waits for a flush that already skipped the draft", async (t) => {
   store["orbit.capture.a"] = "corrected";
   delete store["orbit.rejected.a"];
   let issue;
-  const next = refreshRecoveredItems({
-    async invalidateQueries({ queryKey }) {
-      assert.deepEqual(queryKey, orbitKeys.items);
-      issue = await flushOfflineCaptures();
+  const seen = [];
+  const next = refreshRecoveredItems(
+    {
+      async invalidateQueries({ queryKey }) {
+        assert.deepEqual(queryKey, orbitKeys.items);
+        issue = await flushOfflineCaptures();
+      },
     },
-  });
+    () => seen.push(issue),
+  );
   gate.resolve();
   assert.match(await old, /recovery/);
   await next;
-  assert.equal(issue, "");
+  assert.deepEqual(seen, [""]);
   assert.deepEqual(sent, [
     { id: "b", title: "second" },
     { id: "a", title: "corrected" },
@@ -84,9 +88,40 @@ test("recovery waits for a flush that already skipped the draft", async (t) => {
   assert.equal(store["orbit.capture.a"], undefined);
   const recovery = client("features/planner/Recovery");
   assert.doesNotMatch(recovery, /location\.reload/);
-  assert.match(recovery, /refreshRecoveredItems\(client\)/);
+  assert.match(recovery, /refreshRecoveredItems\(client, refresh\)/);
 });
 
+test("a second rejection restores recovery even when cached data is unchanged", async () => {
+  const drafts = new Set();
+  const rendered = [];
+  const refresh = () => rendered.push([...drafts]);
+  const pending = Promise.withResolvers();
+  const retry = refreshRecoveredItems(
+    {
+      async invalidateQueries() {
+        await pending.promise;
+        drafts.add("corrected");
+      },
+    },
+    refresh,
+  );
+  assert.deepEqual(rendered, []);
+  pending.resolve();
+  await retry;
+  assert.deepEqual(rendered, [["corrected"]]);
+  await assert.rejects(
+    refreshRecoveredItems(
+      {
+        async invalidateQueries() {
+          throw Error("offline");
+        },
+      },
+      refresh,
+    ),
+    /offline/,
+  );
+  assert.deepEqual(rendered, [["corrected"], ["corrected"]]);
+});
 test("palette guards composition before navigation and keeps status outside the listbox", () => {
   const palette = client("app/Palette");
   assert.match(

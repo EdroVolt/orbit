@@ -46,10 +46,18 @@ export function createOrbitQueryClient(): QueryClient {
 
 let flushInFlight: Promise<string> | null = null;
 
-export async function refreshRecoveredItems(client: QueryClient) {
-  // A running flush may already have skipped this draft as rejected.
-  if (flushInFlight) await flushInFlight;
-  await client.invalidateQueries({ queryKey: orbitKeys.items });
+export async function refreshRecoveredItems(
+  client: QueryClient,
+  refresh: () => void,
+) {
+  try {
+    // A running flush may already have skipped this draft as rejected.
+    if (flushInFlight) await flushInFlight;
+    await client.invalidateQueries({ queryKey: orbitKeys.items });
+  } finally {
+    // A second rejection can leave cached items and the warning unchanged.
+    refresh();
+  }
 }
 
 export function flushOfflineCaptures(): Promise<string> {
