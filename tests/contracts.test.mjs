@@ -9,6 +9,7 @@ import {
   activityEventSchema,
   captureSchema,
   inboxPurgeSchema,
+  isWorkRecord,
   itemInputSchema,
   quietHoursSchema,
   routineRuleSchema,
@@ -248,4 +249,33 @@ test("client modules stay focused and use direct imports", () => {
     const lines = source.trimEnd().split(/\r?\n/).length;
     assert.ok(lines <= 350, file + " exceeds 350 lines");
   }
+});
+
+test("isWorkRecord validates optional field types while isolating inbox messages", () => {
+  assert.equal(
+    isWorkRecord({
+      id: "p1",
+      kind: "project",
+      title: "Orbit",
+      extra: "allowed-legacy-field",
+    }),
+    true,
+  );
+  assert.equal(
+    isWorkRecord({
+      id: "m1",
+      kind: "message",
+      title: "Private inbox email",
+    }),
+    false,
+  );
+  assert.equal(
+    isWorkRecord({
+      id: "t1",
+      kind: "task",
+      title: "Corrupt notes type",
+      notes: 12345,
+    }),
+    false,
+  );
 });

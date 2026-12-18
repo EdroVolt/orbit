@@ -7,3 +7,7 @@ I’d like to use Orbit Personal, a single-user desktop app, for read-only Outlo
 - Restrict sign-in to my account if supported. I only need the application client ID and tenant ID, with no elevated directory role.
 
 Orbit stores subject lines, sender details, timestamps, short chat excerpts and links in local SQLite. The OS credential store holds the refresh token. The app is available from the PC and via owner-restricted Tailscale HTTPS. Coding assistants cannot list inbox messages through the Orbit MCP integration. Content converted into a task becomes accessible to connected assistants. No automatic replies, forwarding or source modifications are enabled.
+
+---
+
+_Maintainer note: after approval, configure the returned IDs locally using [PROVIDERS.md](PROVIDERS.md)._

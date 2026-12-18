@@ -8,7 +8,7 @@ export default defineConfig([
   { ignores: ["dist/**", "data/**", "coverage/**", "**/.*/**"] },
   js.configs.recommended,
   {
-    files: ["**/*.{js,mjs,cjs}"],
+    files: ["**/*.{js,mjs,cjs}", "src/{server,mcp,cli}/**/*.ts"],
     ignores: ["public/sw.js"],
     languageOptions: { globals: globals.node },
   },

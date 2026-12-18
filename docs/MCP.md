@@ -1,6 +1,6 @@
 # Orbit assistant bridge
 
-Start Orbit on the same machine as the assistant. The bridge uses Node 24 and the loopback API on port 4321. If using another port, set ORBIT_MCP_PORT in the client environment. Run the following from this folder in PowerShell for each installed client you want to use.
+Start Orbit on the same machine as the assistant. The bridge uses Node 24 and the loopback API on port 4321. If using another port, set ORBIT_MCP_PORT in the client environment. Run the following from the Orbit repository root in PowerShell for each installed client you want to use.
 
 ## [Codex](https://developers.openai.com/codex/mcp/)
 
@@ -45,7 +45,7 @@ The tools provide explicit reads and scoped work updates only. They read from `/
 
 Use orbit_brief with a project ID to retrieve the five next tasks and five latest updates or decisions. Omit the ID for a workspace briefing. Inbox messages are excluded even when flagged for action.
 
-Run the following from Orbit for any additional workspace you want to track. Use orbit_list with kind project to find the ID.
+Run the following from the Orbit repository root for any additional workspace you want to track. Use orbit_list with kind project to find the ID.
 
 ~~~powershell
 node install-hooks.mjs "C:\path\to\project" PROJECT_UUID

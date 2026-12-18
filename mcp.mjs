@@ -1,3 +1,3 @@
 import "./src/shared/require-node.mjs";
 
-await import("./src/mcp/mcp.mjs");
+await import("./src/mcp/mcp.ts");

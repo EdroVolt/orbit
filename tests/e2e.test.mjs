@@ -29,7 +29,7 @@ test("Full-stack workflow: API, routines, quiet hours, triage conversion, securi
     [
       "--input-type=module",
       "-e",
-      "process.stdin.resume();process.stdin.on('end',()=>process.emit('SIGTERM'));await import('./src/server/index.mjs')",
+      "process.stdin.resume();process.stdin.on('end',()=>process.emit('SIGTERM'));await import('./src/server/index.ts')",
     ],
     {
       env: {
@@ -150,7 +150,7 @@ test("Full-stack workflow: API, routines, quiet hours, triage conversion, securi
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: [fileURLToPath(new URL("../src/mcp/mcp.mjs", import.meta.url))],
+      args: [fileURLToPath(new URL("../src/mcp/mcp.ts", import.meta.url))],
       env: {
         ORBIT_MCP_PORT: port,
         SystemRoot: process.env.SystemRoot || "",

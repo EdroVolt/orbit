@@ -27,7 +27,7 @@ test("CRUD, project links, origin protection and restart", async () => {
       [
         "--input-type=module",
         "-e",
-        "process.stdin.resume();process.stdin.on('end',()=>process.emit('SIGTERM'));await import('./src/server/index.mjs')",
+        "process.stdin.resume();process.stdin.on('end',()=>process.emit('SIGTERM'));await import('./server.mjs')",
       ],
       {
         env: {

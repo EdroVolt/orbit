@@ -18,6 +18,51 @@ export type { ItemKind, WorkKind };
 
 export const workKindSchema = z.enum(WORK_KINDS);
 
+export const mcpProjectIdSchema = z.string().trim().min(1).max(160).optional();
+export const mcpRecordIdSchema = z.string().trim().min(1).max(160);
+
+export const mcpRecordInputShape = {
+  kind: workKindSchema,
+  project: mcpProjectIdSchema,
+  title: z.string().trim().min(1).max(160),
+  notes: z.string().max(2000).optional(),
+  source: z.string().trim().min(1).max(48),
+  due: z.string().datetime({ offset: true }).optional(),
+};
+
+export const mcpUpdateInputShape = {
+  id: mcpRecordIdSchema,
+  title: z.string().trim().min(1).max(160).optional(),
+  notes: z.string().max(2000).optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  due: z
+    .union([z.literal(""), z.string().datetime({ offset: true })])
+    .optional(),
+  project: z.string().trim().max(160).optional(),
+};
+
+export type WorkRecord = Omit<OrbitRecord, "kind"> & { kind: WorkKind };
+
+export interface WorkSummary {
+  id: string;
+  kind: WorkKind;
+  title: string;
+  project?: string;
+  notes?: string;
+  done?: boolean;
+  due?: string;
+  priority?: (typeof PRIORITIES)[number];
+  source?: string;
+}
+
+export function isWorkRecord(item: unknown): item is WorkRecord {
+  const parsed = orbitRecordSchema.safeParse(item);
+  return (
+    parsed.success &&
+    (WORK_KINDS as readonly string[]).includes(parsed.data.kind)
+  );
+}
+
 export const itemInputSchema = z.object({
   kind: z.enum(ITEM_KINDS),
   title: z.string().trim().min(1).max(500),
