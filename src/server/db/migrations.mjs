@@ -40,7 +40,8 @@ export function migrate(db) {
     if (current < 3) {
       db.exec(`CREATE TABLE gmail_sync(
  account TEXT PRIMARY KEY, scope TEXT NOT NULL, legacy INTEGER NOT NULL,
- history TEXT, page TEXT, scanned INTEGER NOT NULL DEFAULT 0
+ history TEXT, resume TEXT, page TEXT, trail TEXT NOT NULL DEFAULT '[]',
+ scanned INTEGER NOT NULL DEFAULT 0
  ); PRAGMA user_version=3;`);
     }
     db.exec("COMMIT");

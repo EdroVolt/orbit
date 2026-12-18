@@ -28,10 +28,10 @@ function accountState(db, label, address) {
     .get(account);
   return {
     ...row,
-    save(history, page, scanned) {
+    save(history, page, scanned, resume = "", trail = row.trail) {
       db.prepare(
-        "UPDATE gmail_sync SET history=?, page=?, scanned=? WHERE account=?",
-      ).run(history, page, scanned, account);
+        "UPDATE gmail_sync SET history=?, page=?, scanned=?,resume=?,trail=? WHERE account=?",
+      ).run(history, page, scanned, resume, trail, account);
     },
   };
 }
@@ -46,17 +46,26 @@ async function metadata(get, id) {
         "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&fields=id,labelIds,internalDate,payload(headers)",
     );
   } catch (error) {
-    if (error.status === 404) return null;
+    if (error.status === 404) return null; // Missing message.
     throw error;
   }
   requireValid(row.id === id);
   requireValid(Array.isArray(row.labelIds ?? []));
   if (!row.labelIds?.includes("INBOX")) return null;
-  requireValid(Array.isArray(row.payload?.headers));
-  const received = new Date(Number(row.internalDate));
+  const headers = row.payload?.headers ?? [];
+  requireValid(Array.isArray(headers));
+  const received = new Date(
+    typeof row.internalDate === "string" && /^\d+$/.test(row.internalDate)
+      ? Number(row.internalDate)
+      : NaN,
+  );
   return {
     headers: Object.fromEntries(
-      row.payload.headers.map((h) => [h.name.toLowerCase(), h.value]),
+      headers
+        .filter(
+          (h) => typeof h?.name === "string" && typeof h.value === "string",
+        )
+        .map((h) => [h.name.toLowerCase(), h.value]),
     ),
     received: Number.isFinite(received.getTime())
       ? received.toISOString()
@@ -64,14 +73,17 @@ async function metadata(get, id) {
   };
 }
 
-async function history(get, start, consume) {
+async function history(get, state, consume) {
+  const start = state.history;
+  let committed = start;
   const visited = new Set();
-  let token = "";
-  do {
+  let token = state.resume || "";
+  while (true) {
     requireValid(!visited.has(token));
     visited.add(token);
     const params = new URLSearchParams({
       startHistoryId: start,
+      maxResults: "50",
       labelId: "INBOX",
     });
     params.append("historyTypes", "messageAdded");
@@ -81,25 +93,50 @@ async function history(get, start, consume) {
     try {
       page = await get(root + "history?" + params);
     } catch (error) {
+      if (error.status === 400 && token && token === state.resume) {
+        state.save(start, state.page, state.scanned);
+        token = "";
+        continue;
+      }
       if (error.status === 404) return null;
       throw error;
     }
     const end = cursor(page.historyId);
-    requireValid(BigInt(end) >= BigInt(start));
+    requireValid(BigInt(end) >= BigInt(committed));
     const ids = [];
     requireValid(Array.isArray(page.history ?? []));
     for (const event of page.history ?? []) {
+      requireValid(
+        event &&
+          Array.isArray(event.messagesAdded ?? []) &&
+          Array.isArray(event?.labelsAdded ?? []),
+      );
       for (const change of event.messagesAdded ?? [])
-        ids.push(change.message.id);
+        ids.push(change?.message?.id);
       for (const change of event.labelsAdded ?? []) {
-        requireValid(Array.isArray(change.labelIds));
-        if (change.labelIds.includes("INBOX")) ids.push(change.message.id);
+        requireValid(Array.isArray(change?.labelIds));
+        if (change.labelIds.includes("INBOX")) ids.push(change?.message?.id);
       }
     }
     await consume(ids);
     token = next(page);
     if (!token) return end;
-  } while (token);
+    requireValid(!visited.has(token));
+    // A page historyId describes the whole mailbox. Only the last applied
+    // event is a safe restart point before the terminal page.
+    const last = page.history?.at(-1)?.id;
+    if (last !== undefined && BigInt(cursor(last)) > BigInt(committed)) {
+      requireValid(BigInt(last) <= BigInt(end));
+      committed = last;
+      state.save(committed, state.page, state.scanned);
+    }
+    if (visited.size >= 3) {
+      // Empty filtered pages have no event id. Resume their exact request.
+      if (committed === start)
+        state.save(start, state.page, state.scanned, token);
+      return "pending";
+    }
+  }
 }
 
 export async function gmailInbox(get, emit, options) {
@@ -145,7 +182,8 @@ export async function gmailInbox(get, emit, options) {
   let pageToken = state?.page || "",
     scanned = state?.scanned || 0;
   if (state?.history) {
-    const end = await history(get, state.history, consume);
+    const end = await history(get, state, consume);
+    if (end === "pending") return "Catching up · " + seen.size + " checked";
     if (end) {
       if (!pageToken) {
         state.save(end, pageToken, scanned);
@@ -169,10 +207,21 @@ export async function gmailInbox(get, emit, options) {
     page = await get(root + "messages?" + params);
   }
   const token = next(page);
-  requireValid(!token || token !== pageToken);
+  const trail =
+    pageToken && params.has("pageToken") ? JSON.parse(state.trail) : [];
+  if (token) {
+    const fingerprint = digest(token);
+    if (trail.includes(fingerprint)) {
+      // Discard the broken listing. Rebuild from the first page next poll.
+      state.save(null, "", 0, "", "[]");
+      throw new Error("Repeated Gmail inbox page");
+    }
+    trail.push(fingerprint);
+  }
+  requireValid(Array.isArray(page.messages ?? []));
   const ids = (page.messages ?? []).map((m) => m.id);
   await consume(ids);
   scanned += ids.length;
-  state?.save(anchor, token, scanned);
+  state?.save(anchor, token, scanned, "", token ? JSON.stringify(trail) : "[]");
   if (token) return "Catching up · " + scanned + " checked";
 }

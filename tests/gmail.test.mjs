@@ -78,8 +78,12 @@ function fixture(t) {
       const res = f.history(p);
       return res instanceof Response ? res : Response.json(res);
     }
-    if (u.pathname.endsWith("/messages")) return Response.json(f.list(p));
+    if (u.pathname.endsWith("/messages")) {
+      const page = f.list(p);
+      return page instanceof Response ? page : Response.json(page);
+    }
     const id = u.pathname.split("/").pop();
+    if (f.metadata) return Response.json(f.metadata(id));
     if (id === "gone") return new Response(null, { status: 404 });
     return Response.json({
       id,
@@ -213,4 +217,122 @@ test("expired history restarts the inbox, resumes pages across restarts and isol
   const states = f.db.prepare("SELECT * FROM gmail_sync").all();
   assert.equal(states.length, 2);
   assert.ok(!JSON.stringify(states).includes("@"));
+});
+
+test("missing selected headers and timestamps do not block catch-up or create epoch dates", async (t) => {
+  const f = fixture(t);
+  f.list = () => ({ messages: [{ id: "blank" }, { id: "missing" }] });
+  f.metadata = (id) => ({
+    id,
+    labelIds: ["INBOX"],
+    internalDate: id === "blank" ? "" : null,
+    payload: id === "blank" ? { headers: [null, {}] } : {},
+  });
+  assert.equal(await f.pull(), "Synced · 2");
+  for (const item of f.rows().slice(1)) {
+    assert.equal(item.title, "(No subject)");
+    assert.equal(item.created, undefined);
+  }
+});
+test("bounded history resumes after empty pages and preserves inbox paging across restarts", async (t) => {
+  const f = fixture(t);
+  f.list = () => ({ nextPageToken: "backfill" });
+  await f.pull();
+  f.head = "90071992547409999";
+  f.history = (p) => ({
+    historyId: f.head,
+    nextPageToken: String(Number(p.get("pageToken")) + 1),
+  });
+  assert.match(await f.pull(), /Catching up/);
+  f.restart();
+  const mid = "90071992547409944";
+  f.history = (p) => {
+    const n = Number(p.get("pageToken"));
+    return {
+      historyId: f.head,
+      history: [{ id: mid, ...changes("recent") }],
+      nextPageToken: String(n + 1),
+    };
+  };
+  assert.match(await f.pull(), /Catching up/);
+  const calls = f.calls.filter((u) => u.pathname.endsWith("/history"));
+  assert.equal(calls.length, 6);
+  assert.equal(calls[3].searchParams.get("pageToken"), "3");
+  assert.ok(calls.every((u) => u.searchParams.get("maxResults") === "50"));
+  f.restart();
+  f.history = (p) => ({
+    historyId: p.get("startHistoryId") === mid ? f.head : "0",
+  });
+  f.list = (p) => ({
+    messages: [{ id: p.get("pageToken") === "backfill" ? "older" : "wrong" }],
+  });
+  assert.equal(await f.pull(), "Synced · 1");
+  assert.deepEqual(
+    f
+      .rows()
+      .slice(1)
+      .map((r) => r.title),
+    ["recent", "older"],
+  );
+});
+for (const status of [400, 404])
+  test("stale inbox page " + status + " restarts safely", async (t) => {
+    const f = fixture(t);
+    f.list = () => ({ messages: [{ id: "old" }], nextPageToken: "expired" });
+    await f.pull();
+    f.list = (p) =>
+      p.has("pageToken")
+        ? new Response(null, { status })
+        : { messages: [{ id: "old" }, { id: "fresh" }] };
+    assert.equal(await f.pull(), "Synced · 2");
+    assert.equal(f.rows().length, 2);
+    assert.equal(f.db.prepare("SELECT page FROM gmail_sync").get().page, "");
+  });
+
+test("a failed later history page resumes at the last applied change, not the mailbox head", async (t) => {
+  const f = fixture(t);
+  await f.pull();
+  const mid = "90071992547409932";
+  f.head = "90071992547409935";
+  f.history = (p) =>
+    p.has("pageToken")
+      ? new Response(null, { status: 429 })
+      : {
+          historyId: f.head,
+          history: [{ id: mid, ...changes("first") }],
+          nextPageToken: "after",
+        };
+  assert.equal(await f.pull(), "Rate limited");
+  f.restart();
+  assert.equal(
+    f.db.prepare("SELECT history FROM gmail_sync").get().history,
+    mid,
+  );
+  f.history = (p) => ({
+    historyId: f.head,
+    history: [changes(p.get("startHistoryId") === mid ? "second" : "wrong")],
+  });
+  assert.equal(await f.pull(), "Synced · 1");
+  assert.deepEqual(
+    f
+      .rows()
+      .slice(1)
+      .map((r) => r.title),
+    ["first", "second"],
+  );
+});
+
+test("inbox pagination detects a cycle across restarts and can rebuild", async (t) => {
+  const f = fixture(t);
+  f.list = (p) => ({ nextPageToken: p.get("pageToken") === "a" ? "b" : "a" });
+  assert.match(await f.pull(), /Catching up/);
+  f.restart();
+  assert.match(await f.pull(), /Catching up/);
+  f.restart();
+  assert.equal(await f.pull(), "Sync failed");
+  f.list = (p) => ({
+    messages: [{ id: p.has("pageToken") ? "wrong" : "restart" }],
+  });
+  assert.equal(await f.pull(), "Synced · 1");
+  assert.equal(f.rows()[1].title, "restart");
 });
