@@ -1,5 +1,5 @@
 // SQLite schema migrations for Orbit.
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export function migrate(db) {
   db.exec(
@@ -36,6 +36,12 @@ export function migrate(db) {
           ON embeddings(accessed);
         PRAGMA user_version = 2;
       `);
+    }
+    if (current < 3) {
+      db.exec(`CREATE TABLE gmail_sync(
+ account TEXT PRIMARY KEY, scope TEXT NOT NULL, legacy INTEGER NOT NULL,
+ history TEXT, page TEXT, scanned INTEGER NOT NULL DEFAULT 0
+ ); PRAGMA user_version=3;`);
     }
     db.exec("COMMIT");
   } catch (error) {
