@@ -1,9 +1,10 @@
 // Read-only inbox and calendar provider sync.
+import { gmailInbox } from "./gmail.mjs";
 import { calendarEnabled } from "./auth.mjs";
 import { createHash } from "node:crypto";
 
 const graph = "https://graph.microsoft.com/v1.0/me";
-const gmail = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
+
 const encode = encodeURIComponent;
 const problem = (status) =>
   Object.assign(new Error("Provider error"), { status });
@@ -144,31 +145,6 @@ const text = (value) =>
 const ids = (input) =>
   [...new Set((input || "").split(",").map(text).filter(Boolean))].slice(0, 5);
 
-async function inbox(get, emit) {
-  const page = await get(gmail + "?labelIds=INBOX&maxResults=10");
-  const rows = await Promise.all(
-    (page.messages || []).map(({ id }) =>
-      get(
-        gmail +
-          "/" +
-          encode(id) +
-          "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date",
-      ),
-    ),
-  );
-  for (const row of rows) {
-    const headers = Object.fromEntries(
-      (row.payload?.headers || []).map((h) => [h.name.toLowerCase(), h.value]),
-    );
-    emit(
-      row.id,
-      headers.subject,
-      [headers.from, headers.date],
-      "https://mail.google.com/mail/#all/" + encode(row.id),
-    );
-  }
-}
-
 async function calendar(get, emit) {
   const now = Date.now();
   const params = new URLSearchParams({
@@ -261,7 +237,8 @@ async function slack(get, emit, channels) {
   }
 }
 
-export async function sync(add, env = process.env, persist) {
+export async function sync(add, env = process.env, persist, gmail = {}) {
+  const label = env.ORBIT_ACCOUNT || "";
   const google = token(
     env,
     "GOOGLE",
@@ -277,7 +254,11 @@ export async function sync(add, env = process.env, persist) {
     persist,
   );
   const jobs = [
-    ["Gmail", google, inbox],
+    [
+      "Gmail",
+      google,
+      (get, emit) => gmailInbox(get, emit, { ...gmail, label }),
+    ],
     ["Outlook", microsoft, outlook],
     ["Teams", microsoft, teams, ids(env.TEAMS_CHAT_IDS)],
     ["Slack", env.SLACK_TOKEN, slack, ids(env.SLACK_CHANNEL_IDS)],
@@ -298,15 +279,16 @@ export async function sync(add, env = process.env, persist) {
             return [source, "Not configured"];
           const get = (url) =>
             request(url, { headers: { Authorization: "Bearer " + access } });
-          await load(
+          const summary = await load(
             get,
-            (key, title, details, link) => {
+            (key, title, details, link, received) => {
               const id = createHash("sha256")
-                .update(JSON.stringify([env.ORBIT_ACCOUNT || "", source, key]))
+                .update(JSON.stringify([label, source, key]))
                 .digest("hex");
-              add({
+              const result = add({
                 id,
                 kind: "message",
+                ...(received ? { created: received } : {}),
                 source,
                 title: text(title).slice(0, 150) || "(No subject)",
                 notes: details
@@ -317,10 +299,11 @@ export async function sync(add, env = process.env, persist) {
                 url: /^https:\/\//i.test(link) ? link : undefined,
               });
               count++;
+              return result;
             },
             selected,
           );
-          return [source, "Synced · " + count];
+          return [source, summary || "Synced · " + count];
         } catch (error) {
           if (error?.status === 401) {
             const prefix =

@@ -29,7 +29,17 @@ Use one account per provider. Register your own clients under the account or org
 
 ## Behavior
 
-Each pull samples ten Gmail inbox headers, fifteen Outlook inbox headers, ten messages per selected chat or channel and fifteen primary calendar events in the upcoming week. Counts include repeats. The same source ID yields the same local key. This is a snapshot inbox, so edits, cancellations, read state and source deletions are not reconciled. Fast channels may skip older items. Sender, date, subject, truncated chat text and source links can be sensitive. Do not enable work accounts unless local storage is permitted. Revoke grants at the provider and remove the corresponding variables to disconnect. Purge local copies separately.
+### Gmail catch-up
+
+Orbit reads Gmail metadata only. Each sync checks the mailbox profile, then pages through [Gmail history](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.history/list) for arrivals and messages moved into the inbox. Only messages still in INBOX are imported. Orbit requests From, Subject, Date and delivery time, never bodies. New entries sort by delivery time. No new permission is needed.
+
+On first connection or expired history (404), Orbit [rebuilds from the inbox](https://developers.google.com/workspace/gmail/api/guides/sync) in pages of 50. This can eventually store metadata for the whole inbox. Connections shows progress. Last success reflects the last completed sync, so it stays unchanged while catch-up is underway. Each ten-minute poll or manual sync checks up to three history pages of 50 changes before continuing older pages. Large backlogs pause the older scan until recent changes are caught up. Completed pages checkpoint the last applied change. Empty filtered pages resume by token. A failed batch retries from the last committed checkpoint. Replays preserve local edits, archives, triage and deletion markers.
+
+Schema 3 adds gmail_sync with hashed account identifiers, history IDs and paging progress. The first Gmail address seen after upgrade for each ORBIT_ACCOUNT inherits that label's old import keys. Keep the same mailbox connected for the first run. Later mailboxes have separate cursors and keys. Existing messages stay in this single-user workspace when switching accounts. To recover, stop Orbit and restore a pre-upgrade backup using the README procedure. Restarting with the current version reapplies the migration. Treat the database and backups as private.
+
+### Other feeds
+
+Each pull samples fifteen Outlook inbox headers, ten messages per selected chat or channel and fifteen primary calendar events in the upcoming week. Counts include repeats. The same source ID yields the same local key. This is a snapshot inbox, so edits, cancellations, read state and source deletions are not reconciled. Fast channels may skip older items. Sender, date, subject, truncated chat text and source links can be sensitive. Do not enable work accounts unless local storage is permitted. Revoke grants at the provider and remove the corresponding variables to disconnect. Purge local copies separately.
 
 ## Offline smoke test
 
@@ -52,7 +62,7 @@ globalThis.fetch = async (url, options) => {
   if (url.includes('slack.com')) return denied ? new Response('',{status:401}) :
     Response.json({ok:true,messages:[{ts:'12.34',text:'test'}]})
   if (url.includes('gmail.googleapis.com')) return Response.json(url.includes('format=metadata')
-    ? {id:'1',payload:{headers:[{name:'Subject',value:'Hello'}]}} : {messages:[{id:'1'}]})
+    ? {id:'1',labelIds:['INBOX'],payload:{headers:[{name:'Subject',value:'Hello'}]}} : {messages:[{id:'1'}]})
   if (url.includes('calendar')) return Response.json({items:[{id:'1',summary:'Review'}]})
   return Response.json({value:[{id:'1',messageType:'message',subject:'Update',body:{content:'Hi'}}]})
 }

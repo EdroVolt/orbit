@@ -38,6 +38,7 @@ test("sync reports Not configured when empty, deduplicates across providers, cac
         url.includes("format=metadata")
           ? {
               id: "1",
+              labelIds: ["INBOX"],
               payload: { headers: [{ name: "Subject", value: "Hello" }] },
             }
           : { messages: [{ id: "1" }] },

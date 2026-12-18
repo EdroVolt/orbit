@@ -329,7 +329,7 @@ function refresh() {
           save({
             ...item,
             id: crypto.randomUUID(),
-            created: now,
+            created: item.created ?? now,
             updated: now,
             done: false,
             project: "",
@@ -344,6 +344,12 @@ function refresh() {
     },
     process.env,
     persist,
+    {
+      db,
+      progress(message) {
+        status = { ...status, Gmail: message };
+      },
+    },
   )
     .then((s) => {
       meetings = s.Calendar?.startsWith("Synced") ? events : [];
