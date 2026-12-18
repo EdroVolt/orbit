@@ -1,4 +1,5 @@
 import test from "node:test";
+import ts from "typescript";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -172,6 +173,23 @@ test("shared modules do not depend on client code and CSS styles are layered", (
   }
 
   const styleCss = read("src/client/styles/style.css");
+  const entry = read("src/client/main.tsx");
+  assert.match(
+    entry,
+    /import "\.\/styles\/style\.css";\s*import "\.\/styles\/planner\.css";/,
+  );
+  const layers = ["base", "layout", "content"];
+  assert.deepEqual(
+    [...styleCss.matchAll(/^@import "\.\/(\w+)\.css";/gm)].map(
+      (match) => match[1],
+    ),
+    layers,
+  );
+  for (const name of layers.slice(1))
+    assert.match(
+      read("src/client/styles/" + name + ".css"),
+      /@layer components\s*\{/,
+    );
   const plannerCss = read("src/client/styles/planner.css");
   assert.match(read("src/client/styles/base.css"), /@layer base\s*\{/);
   assert.match(styleCss, /@layer components\s*\{/);
@@ -204,9 +222,30 @@ test("client modules stay focused and use direct imports", () => {
   assert.ok(files.includes("routes/TodayPage.tsx"));
   for (const file of files) {
     assert.doesNotMatch(file, /(^|\/)index\.tsx?$/);
-    const lines = read("src/client/" + file)
-      .trimEnd()
-      .split(/\r?\n/).length;
+    const source = read("src/client/" + file);
+    if (!file.endsWith(".css")) {
+      const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+      for (const statement of tree.statements) {
+        if (
+          !ts.isImportDeclaration(statement) &&
+          !ts.isExportDeclaration(statement)
+        )
+          continue;
+        const spec = statement.moduleSpecifier;
+        if (!spec || !ts.isStringLiteral(spec) || !spec.text.startsWith("."))
+          continue;
+        assert.match(
+          spec.text,
+          /\.(tsx?|css)$/,
+          file + " must import an explicit file",
+        );
+        assert.ok(
+          !ts.isExportDeclaration(statement) || statement.isTypeOnly,
+          file + " must not forward runtime exports",
+        );
+      }
+    }
+    const lines = source.trimEnd().split(/\r?\n/).length;
     assert.ok(lines <= 350, file + " exceeds 350 lines");
   }
 });

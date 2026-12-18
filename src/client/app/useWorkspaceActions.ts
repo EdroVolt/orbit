@@ -57,7 +57,7 @@ export function useWorkspaceActions({
     } catch {
       setErr("Theme will only apply until reload");
     }
-  }, [dark]);
+  }, [dark, setDark, setErr]);
 
   const syncNow = useCallback(() => {
     if (syncInFlight.current || syncMutation.isPending) return;
@@ -69,7 +69,7 @@ export function useWorkspaceActions({
         syncInFlight.current = false;
       }
     });
-  }, [run, syncMutation]);
+  }, [run, syncMutation, syncInFlight]);
 
   const optimisticPatch = useCallback(
     (item: OrbitRecord, patch: Partial<OrbitRecord>, undoLabel?: string) =>
@@ -88,7 +88,7 @@ export function useWorkspaceActions({
           });
         }
       }),
-    [patchMutation, run, showToast],
+    [patchMutation, run, showToast, setToast],
   );
 
   const quickCapture = (e: FormEvent) => {
@@ -146,7 +146,7 @@ export function useWorkspaceActions({
           setPushEnabled(true);
         }
       }),
-    [pushEnabled, run],
+    [pushEnabled, run, setPushEnabled, setTestTime],
   );
 
   const onSaveProfile = useCallback(
@@ -162,7 +162,7 @@ export function useWorkspaceActions({
       setProfileName(name);
       if (stored) showToast("Display name updated");
     },
-    [showToast],
+    [showToast, setProfileName, setErr],
   );
 
   const onScheduleTest = useCallback(
@@ -177,7 +177,7 @@ export function useWorkspaceActions({
         });
         setTestTime(due.toLocaleTimeString());
       }),
-    [run, saveMutation],
+    [run, saveMutation, setTestTime],
   );
 
   const onControlsMutate = useCallback(
@@ -196,7 +196,7 @@ export function useWorkspaceActions({
         return false;
       }
     },
-    [workspace],
+    [workspace, setErr],
   );
 
   const onToggleCalendar = useCallback(
