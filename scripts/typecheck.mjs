@@ -16,6 +16,8 @@ const program = ts.createProgram(roots, {
   strict: true,
   skipLibCheck: true,
   allowImportingTsExtensions: true,
+  verbatimModuleSyntax: true,
+  target: ts.ScriptTarget.ES2023,
   jsx: ts.JsxEmit.ReactJSX,
   module: ts.ModuleKind.NodeNext,
 });
