@@ -14,7 +14,6 @@ for (const file of tracked) {
 const program = ts.createProgram(roots, {
   noEmit: true,
   strict: true,
-  allowJs: true,
   skipLibCheck: true,
   allowImportingTsExtensions: true,
   verbatimModuleSyntax: true,

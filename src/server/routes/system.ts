@@ -1,3 +1,4 @@
+import process from "node:process";
 import type { Router } from "express";
 import type { DatabaseSync } from "node:sqlite";
 import type { FeaturesState, HealthResponse } from "../../shared/contracts.ts";

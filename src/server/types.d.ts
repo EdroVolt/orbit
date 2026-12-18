@@ -1,13 +1,18 @@
-// Minimal Node 24 and Express 5 ambient declarations for Orbit server & MCP TypeScript roots.
-declare const process: {
-  env: Record<string, string | undefined>;
-  uptime(): number;
-  exit(code?: number): never;
-  on(event: "SIGINT" | "SIGTERM", listener: () => void): void;
-  versions: { node: string };
-  argv: string[];
-  exitCode?: number;
-};
+// Explicit Node 24, Express 5, and legacy .mjs module declarations for Orbit server & MCP TypeScript roots.
+// Uses module-scoped declarations (no global `process`) so browser client files never inherit Node globals.
+declare module "node:process" {
+  export interface NodeProcess {
+    env: Record<string, string | undefined>;
+    uptime(): number;
+    exit(code?: number): never;
+    on(event: "SIGINT" | "SIGTERM", listener: () => void): void;
+    versions: { node: string };
+    argv: string[];
+    exitCode?: number;
+  }
+  const process: NodeProcess;
+  export default process;
+}
 
 declare module "node:fs" {
   export function mkdirSync(
@@ -63,7 +68,7 @@ declare module "express" {
     next: NextFunction,
   ) => unknown;
   export type ErrorRequestHandler = (
-    err: { status?: number },
+    err: unknown,
     req: Request,
     res: Response,
     next: NextFunction,
@@ -101,4 +106,108 @@ declare module "express" {
 
   const express: ExpressFactory;
   export default express;
+}
+
+declare module "*activity.mjs" {
+  import type { Router } from "express";
+  import type { DatabaseSync } from "node:sqlite";
+  import type { OrbitRecord } from "../shared/contracts.ts";
+  export function activity(
+    api: Router,
+    db: DatabaseSync,
+    get: (id: string) => OrbitRecord | null,
+  ): void;
+}
+
+declare module "*auth.mjs" {
+  import type { Express, Router } from "express";
+  export type PersistTokenFn = (
+    prefix: string,
+    token: string,
+    calendarAllowed?: boolean,
+  ) => void;
+  export function calendarDisabled(
+    env: Record<string, string | undefined>,
+  ): boolean;
+  export function calendarEnabled(
+    env: Record<string, string | undefined>,
+  ): boolean;
+  export function setupAuth(
+    app: Express,
+    api: Router,
+    port: number,
+    dir: string,
+    refresh: () => Promise<Record<string, string>>,
+    env?: Record<string, string | undefined>,
+  ): PersistTokenFn;
+}
+
+declare module "*db/migrations.mjs" {
+  import type { DatabaseSync } from "node:sqlite";
+  export const SCHEMA_VERSION: number;
+  export function migrate(db: DatabaseSync): void;
+}
+
+declare module "*providers.mjs" {
+  import type { DatabaseSync } from "node:sqlite";
+  import type { OrbitRecord } from "../shared/contracts.ts";
+  import type { PersistTokenFn } from "./auth.mjs";
+  export function clearTokenCache(): void;
+  export function sync(
+    add: (item: OrbitRecord) => void,
+    env?: Record<string, string | undefined>,
+    persist?: PersistTokenFn,
+    options?: {
+      db?: DatabaseSync;
+      progress?: (message: string) => void;
+    },
+  ): Promise<Record<string, string>>;
+}
+
+declare module "*push.mjs" {
+  import type { Router } from "express";
+  import type { DatabaseSync } from "node:sqlite";
+  export interface PushController {
+    tick(): Promise<void>;
+    stop(): Promise<void> | null;
+  }
+  export function setupPush(
+    api: Router,
+    db: DatabaseSync,
+    sender?: unknown,
+    isQuiet?: () => boolean,
+    dir?: string,
+  ): PushController;
+}
+
+declare module "*routines.mjs" {
+  import type { Router } from "express";
+  import type { DatabaseSync } from "node:sqlite";
+  import type { OrbitRecord, QuietHours } from "../shared/contracts.ts";
+  export interface RoutinesController {
+    tick(now?: Date): Promise<void>;
+    hours(): QuietHours;
+    record(status: Record<string, string>): Record<string, string>;
+  }
+  export function quiet(hours: QuietHours, date: Date): boolean;
+  export function routines(
+    api: Router,
+    db: DatabaseSync,
+    dir: string,
+    save: (item: OrbitRecord) => OrbitRecord,
+  ): RoutinesController;
+}
+
+declare module "*semantic.mjs" {
+  import type { Router } from "express";
+  import type { DatabaseSync } from "node:sqlite";
+  export function semantic(api: Router, db: DatabaseSync, home?: string): void;
+}
+
+declare module "*watch.mjs" {
+  import type { Router } from "express";
+  export function watch(
+    api: Router,
+    env: Record<string, string | undefined>,
+  ): void;
 }

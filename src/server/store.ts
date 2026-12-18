@@ -47,9 +47,7 @@ export function openDatabase(dir: string, backupDir: string): DatabaseSync {
 export function createItemStore(db: DatabaseSync): ItemStore {
   const get = (id: string): OrbitRecord | null => {
     const raw = db.prepare("SELECT data FROM items WHERE id=?").get(id)?.data;
-    return JSON.parse(
-      typeof raw === "string" ? raw : "null",
-    ) as OrbitRecord | null;
+    return JSON.parse(String(raw || "null")) as OrbitRecord | null;
   };
   const save = (item: OrbitRecord): OrbitRecord => {
     db.prepare("INSERT OR REPLACE INTO items VALUES(?,?)").run(

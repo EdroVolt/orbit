@@ -72,11 +72,13 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     const id = req.params.id;
     const old = id ? get(id) : null;
     if (id && !old) return res.sendStatus(404);
-    const body =
-      req.body && typeof req.body === "object"
-        ? (req.body as Record<string, unknown>)
-        : {};
-    const parsed = itemInputSchema.safeParse({ ...old, ...body });
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+      return res.status(400).send("Check the title, date and notes.");
+    }
+    const parsed = itemInputSchema.safeParse({
+      ...old,
+      ...(req.body as Record<string, unknown>),
+    });
     if (!parsed.success) {
       return res.status(400).send("Check the title, date and notes.");
     }

@@ -56,13 +56,10 @@ export interface WorkSummary {
 }
 
 export function isWorkRecord(item: unknown): item is WorkRecord {
-  if (!item || typeof item !== "object") return false;
-  const candidate = item as { id?: unknown; kind?: unknown; title?: unknown };
+  const parsed = orbitRecordSchema.safeParse(item);
   return (
-    typeof candidate.id === "string" &&
-    typeof candidate.title === "string" &&
-    typeof candidate.kind === "string" &&
-    (WORK_KINDS as readonly string[]).includes(candidate.kind)
+    parsed.success &&
+    (WORK_KINDS as readonly string[]).includes(parsed.data.kind)
   );
 }
 

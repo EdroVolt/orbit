@@ -1,9 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { OrbitRecord } from "../shared/contracts.ts";
+import type { PersistTokenFn } from "./auth.mjs";
 import { clearTokenCache, sync } from "./providers.mjs";
 
 export interface SyncController {
-  setPersist(persistFn: unknown): void;
+  setPersist(persistFn: PersistTokenFn): void;
   refresh(): Promise<Record<string, string>>;
   resetAndRefresh(): Promise<Record<string, string>>;
   getMeetings(): OrbitRecord[];
@@ -21,22 +22,12 @@ export function createSyncController(options: {
   let meetings: OrbitRecord[] = [];
   let status: Record<string, string> = {};
   let running: Promise<Record<string, string>> | null = null;
-  let persist: unknown;
+  let persist: PersistTokenFn | undefined;
 
   function refresh(): Promise<Record<string, string>> {
     if (running) return running;
     const events: OrbitRecord[] = [];
-    const job = (
-      sync as (
-        add: (item: OrbitRecord) => void,
-        runtimeEnv: Record<string, string | undefined>,
-        persistStore: unknown,
-        syncOptions: {
-          db: DatabaseSync;
-          progress: (message: string) => void;
-        },
-      ) => Promise<Record<string, string>>
-    )(
+    const job = sync(
       (item) => {
         if (item.source === "Calendar") {
           events.push(item);
@@ -92,7 +83,7 @@ export function createSyncController(options: {
   }
 
   return {
-    setPersist(persistFn: unknown) {
+    setPersist(persistFn: PersistTokenFn) {
       persist = persistFn;
     },
     refresh,

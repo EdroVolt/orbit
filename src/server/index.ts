@@ -1,4 +1,5 @@
-import express from "express";
+import process from "node:process";
+import express, { type ErrorRequestHandler } from "express";
 import { activity } from "./activity.mjs";
 import { setupAuth } from "./auth.mjs";
 import { setupPush } from "./push.mjs";
@@ -75,10 +76,15 @@ const routineTimer = setInterval(scan, 30000);
 unrefTimer(routineTimer);
 
 app.use(express.static("dist"));
-app.use((err, _req, res, next) => {
+const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) return next(err);
-  res.status(err.status || 500).send("Request failed");
-});
+  const status =
+    typeof (err as { status?: unknown })?.status === "number"
+      ? (err as { status: number }).status
+      : 500;
+  res.status(status).send("Request failed");
+};
+app.use(errorHandler);
 
 let syncTimer: ReturnType<typeof setInterval> | undefined;
 const server = app.listen(port, "127.0.0.1", () => {
