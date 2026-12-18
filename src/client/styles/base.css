@@ -1,0 +1,63 @@
+@layer base {
+  :root {
+    --bg: #f7f8fc;
+    --panel: white;
+    --ink: #202236;
+    --sub: #676f85;
+    --line: #e6e8f0;
+    --accent: #674ad5;
+    --tint: #f0edff;
+    --danger: #d23d4c;
+  }
+  :root.dark,
+  .dark {
+    color-scheme: dark;
+    --panel: #1c1d29;
+    --ink: #f2f1fc;
+    --bg: #13141d;
+    --line: #303142;
+    --sub: #a6a9bf;
+    --accent: #b2a1ff;
+    --tint: #30294e;
+    --danger: #f57c85;
+    --color-background: #1c1d29;
+    --color-input: #303142;
+    --color-secondary: #282a3b;
+    --color-secondary-foreground: #f2f1fc;
+    --color-accent: #30294e;
+    --color-accent-foreground: #d7cbff;
+  }
+  body {
+    font:
+      14px/1.55 "Inter Variable",
+      sans-serif;
+  }
+  .app {
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100dvh;
+  }
+  button,
+  a {
+    cursor: pointer;
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  button:not([data-slot="button"]):hover,
+  a,
+  header button:not([data-slot="button"]):hover {
+    color: var(--accent);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  svg:not(.art) {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    stroke-width: 1.8;
+  }
+}

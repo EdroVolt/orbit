@@ -20,7 +20,7 @@ Reserve a fresh Gemini 4 Neon High conversation for independent PR review and de
 
 | Area | Start here | Preserve |
 | --- | --- | --- |
-| React, TanStack, Tailwind & shadcn | `src/client/App.tsx`, `src/client/router.tsx`, `src/client/api/`, `src/client/features/`, `public/` | Keyboard access, legible light and dark themes, phone layouts |
+| React, TanStack, Tailwind & shadcn | `src/client/app/RootLayout.tsx`, `src/client/routes/`, `src/client/router.tsx`, `src/client/api/`, `src/client/features/`, `public/` | Keyboard access, legible light and dark themes, phone layouts |
 | API and storage | `src/server/index.mjs`, `src/server/activity.mjs`, `src/server/db/migrations.mjs` | Zod validation, SQLite compatibility, loopback and owner checks |
 | Inbox and credentials | `src/server/providers.mjs`, `src/cli/import.mjs`, `src/server/auth.mjs`, [provider guide](PROVIDERS.md) | Read-only access, stable import keys, server-side secrets |
 | Assistants and briefing | `src/mcp/mcp.mjs`, `src/mcp/hook.mjs`, `src/shared/brief.ts`, [MCP guide](MCP.md) | Project scoping, metadata-only hooks, inbox exclusion |
