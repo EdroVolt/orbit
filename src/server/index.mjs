@@ -1,7 +1,8 @@
 import { routines, quiet } from "./routines.mjs";
 import { watch } from "./watch.mjs";
 import { semantic } from "./semantic.mjs";
-import { migrate } from "./db/migrations.mjs";
+import { migrate, SCHEMA_VERSION } from "./db/migrations.mjs";
+import { category } from "../shared/brief.mjs";
 import express from "express";
 import { activity } from "./activity.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -11,8 +12,16 @@ import { clearTokenCache, sync } from "./providers.mjs";
 import { setupAuth, calendarDisabled, calendarEnabled } from "./auth.mjs";
 import { setupPush } from "./push.mjs";
 const port = Number(process.env.PORT || 4321),
-  dir = process.env.ORBIT_DATA || "data";
+  dir = process.env.ORBIT_DATA || "data",
+  backupDir = process.env.ORBIT_BACKUP_DIR || dir;
 mkdirSync(dir, { recursive: true });
+if (backupDir !== dir) {
+  try {
+    mkdirSync(backupDir, { recursive: true });
+  } catch {
+    console.warn("Backup directory unavailable at startup");
+  }
+}
 const db = new DatabaseSync(dir + "/orbit.db");
 let warned = false;
 const walDeadline = Date.now() + 2000;
@@ -110,10 +119,29 @@ const save = (item) => {
   );
   return item;
 };
+api.get("/health", (req, res) => {
+  const row = db.prepare("SELECT COUNT(*) AS count FROM items").get();
+  res.json({
+    ok: true,
+    uptimeSeconds: Math.floor(process.uptime()),
+    schemaVersion: SCHEMA_VERSION,
+    itemsCount: row?.count ?? 0,
+  });
+});
 api.get("/items", (req, res) =>
   res.json(
     db
       .prepare("SELECT data FROM items ORDER BY rowid DESC")
+      .all()
+      .map((r) => JSON.parse(r.data)),
+  ),
+);
+api.get("/work", (req, res) =>
+  res.json(
+    db
+      .prepare(
+        "SELECT data FROM items WHERE json_extract(data,'$.kind') IN ('project','task','decision','update') ORDER BY rowid DESC",
+      )
       .all()
       .map((r) => JSON.parse(r.data)),
   ),
@@ -133,7 +161,7 @@ api.get("/features", (req, res) =>
       !status.Calendar.startsWith("Synced"),
   }),
 );
-const plan = routines(api, db, dir, save);
+const plan = routines(api, db, backupDir, save);
 api.post("/capture", (req, res) => {
   const parsed = z
     .object({ id: z.string().uuid(), title: z.string().trim().min(1).max(500) })
@@ -203,6 +231,100 @@ function write(req, res) {
 }
 api.post("/items", write);
 api.patch("/items/:id", write);
+const workPatchSchema = z
+  .object({
+    title: z.string().trim().min(1).max(500).optional(),
+    notes: z.string().max(20000).optional(),
+    project: z.string().max(160).optional(),
+    due: z
+      .union([z.literal(""), z.string().datetime({ offset: true })])
+      .optional(),
+    done: z.boolean().optional(),
+    priority: z.enum(["High", "Normal"]).optional(),
+  })
+  .strict();
+const WORK_KINDS = new Set(["project", "task", "decision", "update"]);
+api.patch("/work/:id", (req, res) => {
+  const old = get(req.params.id);
+  if (!old || !WORK_KINDS.has(old.kind)) return res.sendStatus(404);
+  const parsed = workPatchSchema.safeParse(req.body);
+  if (!parsed.success || !Object.keys(parsed.data).length)
+    return res.status(400).send("Check the title, date and notes.");
+  const patch = parsed.data;
+  if (
+    old.kind !== "task" &&
+    (patch.done !== undefined ||
+      patch.due !== undefined ||
+      patch.priority !== undefined)
+  )
+    return res
+      .status(400)
+      .send("Only tasks support completion, due dates or priority.");
+  if (old.kind === "project" && patch.project)
+    return res.status(400).send("Invalid project");
+  if (patch.project && get(patch.project)?.kind !== "project")
+    return res.status(400).send("Invalid project");
+  const merged = schema.safeParse({ ...old, ...patch, kind: old.kind });
+  if (!merged.success)
+    return res.status(400).send("Check the title, date and notes.");
+  const v = merged.data;
+  if (v.kind === "project") v.project = "";
+  res.json(
+    save({
+      ...v,
+      completedAt:
+        v.kind === "task" && v.done
+          ? old.done
+            ? old.completedAt
+            : new Date().toISOString()
+          : undefined,
+      id: old.id,
+      created: old.created || new Date().toISOString(),
+      updated: new Date().toISOString(),
+    }),
+  );
+});
+const purgeSchema = z.object({
+  mode: z.enum(["archive-fyi", "purge-archived"]),
+  olderThanDays: z.number().int().min(1).max(365).default(30),
+});
+api.post("/inbox/purge", (req, res) => {
+  const parsed = purgeSchema.safeParse(req.body);
+  if (!parsed.success) return res.sendStatus(400);
+  const { mode, olderThanDays } = parsed.data;
+  const now = new Date();
+  const cutoff = now.getTime() - olderThanDays * 86400000;
+  let updated = 0;
+  let deleted = 0;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const rows = db
+      .prepare(
+        "SELECT data FROM items WHERE json_extract(data,'$.kind')='message'",
+      )
+      .all();
+    for (const row of rows) {
+      const item = JSON.parse(row.data);
+      if (mode === "archive-fyi") {
+        if (!item.archived && category(item) === "FYI") {
+          save({ ...item, archived: true, updated: now.toISOString() });
+          updated++;
+        }
+      } else if (item.archived) {
+        const stamp = Date.parse(item.updated || item.created || "");
+        if (Number.isFinite(stamp) && stamp < cutoff) {
+          db.prepare("DELETE FROM items WHERE id=?").run(item.id);
+          deleted++;
+        }
+      }
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    if (db.isTransaction) db.exec("ROLLBACK");
+    throw e;
+  }
+  res.json(mode === "archive-fyi" ? { updated } : { deleted });
+});
 api.delete("/items/:id", (req, res) => {
   if (
     db
@@ -270,8 +392,12 @@ const persist = setupAuth(app, api, port, dir, async () => {
 });
 api.get("/status", (req, res) => res.json(status));
 api.post("/sync", async (req, res) => res.json(await refresh()));
-const push = setupPush(api, db, undefined, () =>
-  quiet(plan.hours(), new Date()),
+const push = setupPush(
+  api,
+  db,
+  undefined,
+  () => quiet(plan.hours(), new Date()),
+  dir,
 );
 let scanning;
 function scan() {

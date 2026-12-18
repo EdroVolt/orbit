@@ -139,3 +139,106 @@ test("Service worker notificationclick focuses hash-routed Orbit windows", async
   assert.equal(focused, 1);
   assert.equal(opened, "/");
 });
+
+test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and preserves access across restores", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE vapid (id INTEGER PRIMARY KEY, keys TEXT)");
+  db.prepare("INSERT INTO vapid VALUES(1, ?)").run(
+    JSON.stringify({ publicKey: "PUB-LEGACY", privateKey: "PRIV-LEGACY" }),
+  );
+  const keyring = new Map();
+  const secretStore = {
+    get: (pub) => keyring.get(pub) ?? null,
+    set: (pub, value) => {
+      keyring.set(pub, value);
+    },
+  };
+  let publishedKey;
+  const app = {
+    get(_path, handler) {
+      handler({}, { json: (v) => (publishedKey = v.key) });
+    },
+    post() {},
+    delete() {},
+  };
+
+  const first = setupPush(
+    app,
+    db,
+    async () => {},
+    () => false,
+    "C:\\orbit-data-old",
+    secretStore,
+  );
+  first.stop();
+  assert.equal(keyring.get("PUB-LEGACY"), "PRIV-LEGACY");
+  assert.equal(publishedKey, "PUB-LEGACY");
+  const row = JSON.parse(
+    db.prepare("SELECT keys FROM vapid WHERE id=1").get().keys,
+  );
+  assert.equal(row.publicKey, "PUB-LEGACY");
+  assert.equal(row.privateKey, undefined);
+
+  // Restoring the migrated DB to a different directory on the same machine still resolves the same keyring secret.
+  const second = setupPush(
+    app,
+    db,
+    async () => {},
+    () => false,
+    "C:\\orbit-data-restored",
+    secretStore,
+  );
+  second.stop();
+  assert.equal(publishedKey, "PUB-LEGACY");
+
+  // If the OS keyring is locked/throws on restart, preserve existing VAPID identity instead of overwriting it.
+  let setCalls = 0;
+  let locked = true;
+  const flakyStore = {
+    get: (pub) => {
+      if (locked) throw new Error("keyring locked");
+      return keyring.get(pub) ?? null;
+    },
+    set: (pub, value) => {
+      setCalls++;
+      keyring.set(pub, value);
+    },
+  };
+  let deliveredWith = null;
+  db.exec("CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,data TEXT)");
+  db.prepare("INSERT INTO items VALUES(?,?)").run(
+    "t1",
+    JSON.stringify({
+      kind: "task",
+      done: false,
+      due: new Date(Date.now() - 1000).toISOString(),
+    }),
+  );
+  db.prepare("INSERT OR REPLACE INTO devices VALUES(?,?)").run(
+    "https://fcm.googleapis.com/k",
+    JSON.stringify({ endpoint: "https://fcm.googleapis.com/k", keys: {} }),
+  );
+  const lockedRun = setupPush(
+    app,
+    db,
+    async (_sub, _tag, options) => {
+      deliveredWith = options.vapidDetails;
+    },
+    () => false,
+    "C:\\orbit-data-restored",
+    flakyStore,
+  );
+  assert.equal(publishedKey, "PUB-LEGACY");
+  assert.equal(setCalls, 0);
+  await lockedRun.tick();
+  assert.equal(deliveredWith, null);
+
+  // Once the keyring unlocks, delivery resumes automatically with the original keypair.
+  locked = false;
+  await lockedRun.tick();
+  lockedRun.stop();
+  assert.equal(deliveredWith?.publicKey, "PUB-LEGACY");
+  assert.equal(deliveredWith?.privateKey, "PRIV-LEGACY");
+  assert.equal(setCalls, 0);
+  db.close();
+});

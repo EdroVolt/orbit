@@ -148,16 +148,23 @@ export function Mailbox({
   save,
   filter: controlled,
   onFilter,
+  onPurge,
 }: {
   items: OrbitRecord[];
   edit: (item: DraftRecord) => void;
   save: (next: OrbitRecord) => void;
   filter?: string;
   onFilter?: (next: string) => void;
+  onPurge?: (
+    mode: "archive-fyi" | "purge-archived",
+    olderThanDays?: number,
+  ) => Promise<boolean | void> | void;
 }) {
   const [localFilter, setLocalFilter] = useState(controlled || "Inbox");
   const [source, setSource] = useState("All sources");
   const [term, setTerm] = useState("");
+  const [confirmPurge, setConfirmPurge] = useState(false);
+  const [purging, setPurging] = useState(false);
   const filter = onFilter ? controlled || "Inbox" : localFilter;
   const setFilter = onFilter ?? setLocalFilter;
   const all = items.filter((x) => x.kind === "message");
@@ -203,12 +210,70 @@ export function Mailbox({
             type="button"
             key={k}
             aria-pressed={filter === k}
-            onClick={() => setFilter(k)}
+            onClick={() => {
+              setConfirmPurge(false);
+              setFilter(k);
+            }}
           >
             {k} <b>{rows.filter((x) => matches(x, k)).length}</b>
           </button>
         ))}
       </div>
+      {onPurge && (
+        <div className="mail-bulk">
+          <button
+            type="button"
+            disabled={purging}
+            onClick={async () => {
+              if (purging) return;
+              setPurging(true);
+              try {
+                await onPurge("archive-fyi");
+              } finally {
+                setPurging(false);
+              }
+            }}
+          >
+            Archive all FYI
+          </button>
+          {confirmPurge ? (
+            <>
+              <button
+                type="button"
+                className="danger"
+                disabled={purging}
+                onClick={async () => {
+                  if (purging) return;
+                  setPurging(true);
+                  try {
+                    await onPurge("purge-archived", 30);
+                  } finally {
+                    setConfirmPurge(false);
+                    setPurging(false);
+                  }
+                }}
+              >
+                {purging ? "Purging…" : "Confirm purge (>30d)"}
+              </button>
+              <button
+                type="button"
+                disabled={purging}
+                onClick={() => setConfirmPurge(false)}
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={purging}
+              onClick={() => setConfirmPurge(true)}
+            >
+              Purge archived (&gt;30d)
+            </button>
+          )}
+        </div>
+      )}
       {visible.map((m) => (
         <div className="row" key={m.id}>
           <button type="button" className="label" onClick={() => edit(m)}>

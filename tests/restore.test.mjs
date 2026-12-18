@@ -5,7 +5,7 @@ import os from "node:os";
 import { dirname, resolve } from "node:path";
 
 import { DatabaseSync } from "node:sqlite";
-import { restore } from "../src/cli/restore.mjs";
+import { restore, runRestoreCli, verifySnapshot } from "../src/cli/restore.mjs";
 
 function makeWorkspace(t) {
   const dir = fs.mkdtempSync(resolve(os.tmpdir(), "orbit-restore-test-"));
@@ -146,4 +146,68 @@ test("collision before linkSync never overwrites or deletes competing orbit.db a
     "competing-before-link",
   );
   assert.deepEqual(fs.readdirSync(target), ["orbit.db"]);
+});
+
+test("verifySnapshot inspects integrity without writing files and clearReminders wipes push tables", (t) => {
+  const dir = makeWorkspace(t);
+  const snapshot = resolve(dir, "snapshot.db");
+  const target = resolve(dir, "restored-clean");
+  const db = new DatabaseSync(snapshot);
+  try {
+    db.exec(`
+      CREATE TABLE items (id TEXT PRIMARY KEY, data TEXT);
+      CREATE TABLE imports (id TEXT PRIMARY KEY);
+      CREATE TABLE devices (endpoint TEXT PRIMARY KEY, sub TEXT);
+      CREATE TABLE reminders (endpoint TEXT, tag TEXT, PRIMARY KEY(endpoint, tag));
+      CREATE TABLE vapid (id INTEGER PRIMARY KEY, keys TEXT);
+      INSERT INTO items VALUES ('t1', '{"id":"t1"}');
+      INSERT INTO imports VALUES ('imp1');
+      INSERT INTO devices VALUES ('https://fcm.googleapis.com/x', '{}');
+      INSERT INTO reminders VALUES ('https://fcm.googleapis.com/x', 'tag1');
+      INSERT INTO vapid VALUES (1, '{"publicKey":"PUB"}');
+    `);
+  } finally {
+    db.close();
+  }
+
+  assert.deepEqual(verifySnapshot(snapshot), { ok: true, itemsCount: 1 });
+  assert.equal(fs.existsSync(target), false);
+
+  restore(snapshot, target, { clearReminders: true });
+  const restored = new DatabaseSync(resolve(target, "orbit.db"), {
+    readOnly: true,
+  });
+  try {
+    assert.equal(
+      restored.prepare("SELECT COUNT(*) AS n FROM items").get().n,
+      1,
+    );
+    assert.equal(
+      restored.prepare("SELECT COUNT(*) AS n FROM devices").get().n,
+      0,
+    );
+    assert.equal(
+      restored.prepare("SELECT COUNT(*) AS n FROM reminders").get().n,
+      0,
+    );
+    assert.equal(
+      restored.prepare("SELECT COUNT(*) AS n FROM vapid").get().n,
+      0,
+    );
+  } finally {
+    restored.close();
+  }
+
+  // Misspelled CLI options fail loudly instead of being silently ignored.
+  assert.throws(
+    () =>
+      runRestoreCli([
+        "node",
+        "restore.mjs",
+        "--clear-reminder",
+        snapshot,
+        target,
+      ]),
+    /Unknown option: --clear-reminder/,
+  );
 });
