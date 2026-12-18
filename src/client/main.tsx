@@ -5,7 +5,8 @@ import { RouterProvider } from "@tanstack/react-router";
 import "@fontsource-variable/inter";
 import "./styles/style.css";
 import { createOrbitQueryClient } from "./api/queries.ts";
-import { createOrbitRouter, normalizeLegacyHash } from "./router.tsx";
+import { resolveLegacyHash } from "./lib/ui.ts";
+import { createOrbitRouter } from "./router.tsx";
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {
@@ -17,11 +18,13 @@ const queryClient = createOrbitQueryClient();
 const router = createOrbitRouter();
 
 window.addEventListener("hashchange", () => {
-  const before = window.location.hash;
-  normalizeLegacyHash();
-  if (window.location.hash !== before) {
-    void router.invalidate();
-  }
+  const mapped = resolveLegacyHash(window.location.hash);
+  if (!mapped) return;
+  void router.navigate({
+    to: mapped.path as never,
+    search: (mapped.oauth ? { oauth: mapped.oauth } : {}) as never,
+    replace: true,
+  });
 });
 
 const container = document.getElementById("root");

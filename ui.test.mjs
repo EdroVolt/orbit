@@ -1,13 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  activePageForPath,
   applyOptimisticItem,
+  buildRevertPatch,
   commitOptimisticPatch,
   initials,
   paletteActions,
   reminderPreset,
   resolveLegacyHash,
 } from "./src/client/lib/ui.ts";
+import { briefing } from "./brief.mjs";
 
 test("reminderPreset computes valid future timestamps and clears cleanly", () => {
   const morning = new Date(2026, 5, 10, 10, 15, 0, 0); // Wed Jun 10 2026 10:15
@@ -139,4 +142,33 @@ test("resolveLegacyHash bridges pre-router page and OAuth hashes while leaving r
     oauth: "credential-error",
   });
   assert.deepEqual(resolveLegacyHash("#unknown"), { path: "/" });
+});
+
+test("activePageForPath decodes project IDs safely without throwing on malformed percent encodings", () => {
+  assert.equal(activePageForPath("/"), "Today");
+  assert.equal(activePageForPath("/tasks/"), "Tasks");
+  assert.equal(activePageForPath("/projects/p%201/"), "p 1");
+  assert.equal(activePageForPath("/projects/%E0%A4%A"), "%E0%A4%A");
+  assert.equal(activePageForPath("/projects/"), "Projects");
+});
+
+test("buildRevertPatch scopes rollback to mutated fields and briefing advances overdue state with clock tick", () => {
+  const original = {
+    id: "t1",
+    kind: "task",
+    title: "Deploy release",
+    done: false,
+    due: "2026-06-10T15:00:00.000Z",
+    updated: "2026-06-10T09:00:00.000Z",
+  };
+  assert.deepEqual(buildRevertPatch(original, { done: true }), { done: false });
+
+  // Unchanged items array moves from dueToday to late when the clock advances past due.
+  const items = [original];
+  const beforeDue = briefing(items, [], new Date("2026-06-10T14:00:00.000Z"));
+  const afterDue = briefing(items, [], new Date("2026-06-10T16:00:00.000Z"));
+  assert.equal(beforeDue.late.length, 0);
+  assert.equal(beforeDue.dueToday.length, 1);
+  assert.equal(afterDue.late.length, 1);
+  assert.equal(afterDue.dueToday.length, 0);
 });

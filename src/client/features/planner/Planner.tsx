@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "../../components/ui/button.tsx";
 import {
   Dialog,
@@ -86,7 +92,9 @@ export function Recovery() {
                   const titleInput = e.currentTarget.elements.namedItem(
                     "title",
                   ) as HTMLInputElement | null;
-                  localStorage.setItem(source, titleInput?.value.trim() ?? "");
+                  const trimmed = titleInput?.value.trim() ?? "";
+                  if (!trimmed) return;
+                  localStorage.setItem(source, trimmed);
                   localStorage.removeItem(k);
                   location.reload();
                 } catch {
@@ -129,19 +137,18 @@ export function Controls({
 }) {
   const [posting, setPosting] = useState(false);
   if (!plan) return null;
-  const submit =
-    (path: string) => async (e: React.FormEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      const form = e.currentTarget;
-      if (posting) return;
-      setPosting(true);
-      try {
-        if (await mutate(path, "POST", Object.fromEntries(new FormData(form))))
-          form.reset();
-      } finally {
-        setPosting(false);
-      }
-    };
+  const submit = (path: string) => async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (posting) return;
+    setPosting(true);
+    try {
+      if (await mutate(path, "POST", Object.fromEntries(new FormData(form))))
+        form.reset();
+    } finally {
+      setPosting(false);
+    }
+  };
   return (
     <section className="planner">
       <h2>Recurring tasks</h2>
@@ -435,7 +442,7 @@ export function Related({
         controller.signal,
       );
       if (pending.current !== controller) return;
-      set(next);
+      set(Array.isArray(next) ? next : []);
       status("");
     } catch (e) {
       if (

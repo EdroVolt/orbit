@@ -24,7 +24,10 @@ export function SettingsView({
   controls,
 }: SettingsViewProps) {
   const [nameInput, setNameInput] = useState(profileName);
-  const [reminderBusy, setReminderBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<"toggle" | "schedule" | null>(
+    null,
+  );
+  const reminderBusy = busyAction !== null;
 
   useEffect(() => {
     setNameInput(profileName);
@@ -67,15 +70,19 @@ export function SettingsView({
             disabled={reminderBusy}
             onClick={async () => {
               if (reminderBusy) return;
-              setReminderBusy(true);
+              setBusyAction("toggle");
               try {
                 await onToggleReminder();
               } finally {
-                setReminderBusy(false);
+                setBusyAction(null);
               }
             }}
           >
-            {reminderBusy ? "Updating…" : pushEnabled ? "Disable" : "Enable"}
+            {busyAction === "toggle"
+              ? "Updating…"
+              : pushEnabled
+                ? "Disable"
+                : "Enable"}
           </button>
         </header>
         <p>
@@ -95,15 +102,17 @@ export function SettingsView({
                 disabled={reminderBusy}
                 onClick={async () => {
                   if (reminderBusy) return;
-                  setReminderBusy(true);
+                  setBusyAction("schedule");
                   try {
                     await onScheduleTest();
                   } finally {
-                    setReminderBusy(false);
+                    setBusyAction(null);
                   }
                 }}
               >
-                {reminderBusy ? "Scheduling…" : "Test in 2 minutes"}
+                {busyAction === "schedule"
+                  ? "Scheduling…"
+                  : "Test in 2 minutes"}
               </Button>
             )}
           </p>

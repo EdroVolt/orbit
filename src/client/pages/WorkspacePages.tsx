@@ -1,4 +1,4 @@
-import { useParams, useSearch } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { ChevronRight, Plug } from "lucide-react";
 import { apiFetch, formatDate, KIND_LABELS } from "../api/client.ts";
 import { Button } from "../components/ui/button.tsx";
@@ -83,6 +83,7 @@ function Landscape() {
 
 export function TodayPage() {
   const {
+    nowTick,
     brief,
     features,
     items,
@@ -93,14 +94,14 @@ export function TodayPage() {
     openDraft,
     card,
   } = useWorkspace();
-  const hour = new Date().getHours();
+  const hour = new Date(nowTick).getHours();
   return (
     <>
       <div className="hero">
         <Landscape />
         <div>
           <time>
-            {formatDate(Date.now(), {
+            {formatDate(nowTick, {
               weekday: "long",
               month: "long",
               day: "numeric",
@@ -263,7 +264,8 @@ export function ProjectDetailPage() {
 }
 
 export function InboxPage() {
-  const { items, openDraft, saveItem, optimisticPatch, go } = useWorkspace();
+  const { items, openDraft, saveItem, optimisticPatch } = useWorkspace();
+  const navigate = useNavigate();
   const searchParams = useSearch({ strict: false }) as { filter?: string };
   const filter = searchParams.filter || "Inbox";
   return (
@@ -293,7 +295,11 @@ export function InboxPage() {
         edit={openDraft}
         filter={filter}
         onFilter={(next) =>
-          go("Inbox", next === "Inbox" ? undefined : { filter: next })
+          void navigate({
+            to: "/inbox",
+            search: next === "Inbox" ? { filter: undefined } : { filter: next },
+            replace: true,
+          })
         }
       />
     </>

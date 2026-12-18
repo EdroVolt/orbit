@@ -58,6 +58,8 @@ import { Button } from "./components/ui/button.tsx";
 import { EditorModal } from "./features/editor/EditorModal.tsx";
 import { Palette, Related } from "./features/planner/Planner.tsx";
 import {
+  activePageForPath,
+  buildRevertPatch,
   initials,
   PAGE_PATHS,
   type OrbitRecord,
@@ -92,17 +94,8 @@ function isWorkspacePage(value: string): value is WorkspacePage {
   return Object.hasOwn(ICONS, value);
 }
 
-function activePageForPath(pathname: string): WorkspacePage | string {
-  if (pathname.startsWith("/projects/")) {
-    return decodeURIComponent(pathname.slice("/projects/".length));
-  }
-  const match = (
-    Object.entries(PAGE_PATHS) as Array<[WorkspacePage, string]>
-  ).find(([, path]) => path === pathname);
-  return match ? match[0] : "Today";
-}
-
 interface WorkspaceContextValue {
+  nowTick: number;
   items: OrbitRecord[];
   projects: OrbitRecord[];
   tasks: OrbitRecord[];
@@ -194,9 +187,29 @@ export function AppShell() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [testTime, setTestTime] = useState("");
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncInFlight = useRef(false);
   const page = activePageForPath(location.pathname);
+
+  useEffect(() => {
+    setQuery("");
+    setDraft(null);
+    setMobileMenu(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const tick = () => {
+      if (!document.hidden) setNowTick(Date.now());
+    };
+    const timer = window.setInterval(tick, 30000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
 
   const openDraft = useCallback((item: DraftRecord) => {
     setErr("");
@@ -290,7 +303,11 @@ export function AppShell() {
       (Date.parse(a.due || "") || Infinity) -
       (Date.parse(b.due || "") || Infinity),
   );
-  const brief = briefing(workspace.items, workspace.sessions);
+  const brief = briefing(
+    workspace.items,
+    workspace.sessions,
+    new Date(nowTick),
+  );
   const activeKind = (Object.keys(KIND_LABELS) as ItemKind[]).find(
     (k) => KIND_LABELS[k] === page,
   );
@@ -302,6 +319,7 @@ export function AppShell() {
         : "/projects/" + encodeURIComponent(target);
       window.scrollTo(0, 0);
       setQuery("");
+      setDraft(null);
       setMobileMenu(false);
       setErr("");
       void navigate({
@@ -344,24 +362,21 @@ export function AppShell() {
   }, [dark]);
 
   const syncNow = useCallback(() => {
-    if (syncMutation.isPending) return;
+    if (syncInFlight.current || syncMutation.isPending) return;
+    syncInFlight.current = true;
     void run(async () => {
-      await syncMutation.mutateAsync();
+      try {
+        await syncMutation.mutateAsync();
+      } finally {
+        syncInFlight.current = false;
+      }
     });
   }, [run, syncMutation]);
 
   const optimisticPatch = useCallback(
     (item: OrbitRecord, patch: Partial<OrbitRecord>, undoLabel?: string) =>
       run(async () => {
-        const revertPatch = Object.fromEntries(
-          Object.keys(patch).map((key) => {
-            const val = (item as unknown as Record<string, unknown>)[key];
-            return [
-              key,
-              val !== undefined ? val : key === "triage" ? "Automatic" : false,
-            ];
-          }),
-        ) as Partial<OrbitRecord>;
+        const revertPatch = buildRevertPatch(item, patch);
         await patchMutation.mutateAsync({ id: item.id, patch });
         if (undoLabel) {
           showToast(undoLabel, () => {
@@ -518,7 +533,7 @@ export function AppShell() {
 
   const row = useCallback(
     (i: OrbitRecord) => {
-      const Icon = ICONS[KIND_LABELS[i.kind] as WorkspacePage];
+      const Icon = ICONS[KIND_LABELS[i.kind] as WorkspacePage] || Orbit;
       const p = projects.find((x) => x.id === i.project);
       return (
         <div className="row" key={i.id}>
@@ -567,7 +582,7 @@ export function AppShell() {
             </small>
           </button>
           {i.due && !i.done && (
-            <Clock3 className={Date.parse(i.due) < Date.now() ? "late" : ""} />
+            <Clock3 className={Date.parse(i.due) < nowTick ? "late" : ""} />
           )}
           <button type="button" aria-label="Edit" onClick={() => openDraft(i)}>
             {i.kind === "project" ? "Edit" : <ChevronRight />}
@@ -575,7 +590,7 @@ export function AppShell() {
         </div>
       );
     },
-    [go, openDraft, optimisticPatch, projects],
+    [go, nowTick, openDraft, optimisticPatch, projects],
   );
 
   const card = useCallback(
@@ -666,6 +681,7 @@ export function AppShell() {
   const alertMessage = [err, workspace.syncIssue].filter(Boolean).join(" · ");
 
   const contextValue: WorkspaceContextValue = {
+    nowTick,
     items: workspace.items,
     projects,
     tasks,

@@ -75,6 +75,38 @@ export function resolveLegacyHash(
   return { path: "/" };
 }
 
+export function activePageForPath(pathname: string): WorkspacePage | string {
+  if (pathname.startsWith("/projects/")) {
+    const raw = pathname.slice("/projects/".length).replace(/\/+$/, "");
+    if (!raw) return "Projects";
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  }
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  const match = (
+    Object.entries(PAGE_PATHS) as Array<[WorkspacePage, string]>
+  ).find(([, path]) => path === normalized);
+  return match ? match[0] : "Today";
+}
+
+export function buildRevertPatch<T extends { id: string }>(
+  item: T,
+  patch: Partial<T>,
+): Partial<T> {
+  return Object.fromEntries(
+    Object.keys(patch).map((key) => {
+      const val = (item as Record<string, unknown>)[key];
+      return [
+        key,
+        val !== undefined ? val : key === "triage" ? "Automatic" : false,
+      ];
+    }),
+  ) as Partial<T>;
+}
+
 export function reminderPreset(
   preset: ReminderPreset,
   now: Date = new Date(),

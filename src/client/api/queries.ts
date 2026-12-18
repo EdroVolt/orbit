@@ -4,7 +4,11 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { applyOptimisticItem, type OrbitRecord } from "../lib/ui.ts";
+import {
+  applyOptimisticItem,
+  buildRevertPatch,
+  type OrbitRecord,
+} from "../lib/ui.ts";
 import {
   apiFetch,
   type AccountMap,
@@ -40,40 +44,49 @@ export function createOrbitQueryClient(): QueryClient {
   });
 }
 
-export async function flushOfflineCaptures(): Promise<string> {
-  let issue = "";
-  try {
-    for (const key of Object.keys(localStorage).filter((k) =>
-      k.startsWith("orbit.capture."),
-    )) {
-      const id = key.slice("orbit.capture.".length);
-      const title = localStorage.getItem(key);
-      if (localStorage.getItem("orbit.rejected." + id)) {
-        issue = "A draft needs recovery in Settings.";
-        continue;
-      }
-      if (title) {
-        try {
-          const saved = await apiFetch<{ id?: string }>("capture", "POST", {
-            id,
-            title,
-          });
-          if (saved?.id === id) localStorage.removeItem(key);
-        } catch (error) {
-          const status = (error as { status?: number })?.status;
-          if (status !== undefined && [400, 413, 422].includes(status)) {
-            localStorage.setItem("orbit.rejected." + id, "yes");
-            issue = "A draft needs recovery in Settings.";
-          } else if (!issue) {
-            issue = "Offline task pending. Will retry.";
+let flushInFlight: Promise<string> | null = null;
+
+export function flushOfflineCaptures(): Promise<string> {
+  if (flushInFlight) return flushInFlight;
+  const pending = (async () => {
+    let issue = "";
+    try {
+      for (const key of Object.keys(localStorage).filter((k) =>
+        k.startsWith("orbit.capture."),
+      )) {
+        const id = key.slice("orbit.capture.".length);
+        const title = localStorage.getItem(key);
+        if (localStorage.getItem("orbit.rejected." + id)) {
+          issue = "A draft needs recovery in Settings.";
+          continue;
+        }
+        if (title) {
+          try {
+            const saved = await apiFetch<{ id?: string }>("capture", "POST", {
+              id,
+              title,
+            });
+            if (saved?.id === id) localStorage.removeItem(key);
+          } catch (error) {
+            const status = (error as { status?: number })?.status;
+            if (status !== undefined && [400, 413, 422].includes(status)) {
+              localStorage.setItem("orbit.rejected." + id, "yes");
+              issue = "A draft needs recovery in Settings.";
+            } else if (!issue) {
+              issue = "Offline task pending. Will retry.";
+            }
           }
         }
       }
+    } catch {
+      issue = "Device storage unavailable";
     }
-  } catch {
-    issue = "Device storage unavailable";
-  }
-  return issue;
+    return issue;
+  })().finally(() => {
+    if (flushInFlight === pending) flushInFlight = null;
+  });
+  flushInFlight = pending;
+  return pending;
 }
 
 const EMPTY_FEATURES: FeaturesState = { meetings: [] };
@@ -169,7 +182,8 @@ export function useSaveItemMutation() {
         item,
       ),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: orbitKeys.all });
+      await queryClient.invalidateQueries({ queryKey: orbitKeys.items });
+      void queryClient.invalidateQueries({ queryKey: orbitKeys.all });
     },
   });
 }
@@ -180,7 +194,8 @@ export function useDeleteItemMutation() {
     mutationFn: (id: string) =>
       apiFetch<unknown>("items/" + encodeURIComponent(id), "DELETE", {}),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: orbitKeys.all });
+      await queryClient.invalidateQueries({ queryKey: orbitKeys.items });
+      void queryClient.invalidateQueries({ queryKey: orbitKeys.all });
     },
   });
 }
@@ -192,25 +207,47 @@ export function useOptimisticPatchMutation() {
       apiFetch<OrbitRecord>("items/" + encodeURIComponent(id), "PATCH", patch),
     onMutate: async ({ id, patch }) => {
       await queryClient.cancelQueries({ queryKey: orbitKeys.items });
-      const previous = queryClient.getQueryData<{
+      const current = queryClient.getQueryData<{
         items: OrbitRecord[];
         captureIssue: string;
       }>(orbitKeys.items);
-      if (previous) {
-        queryClient.setQueryData(orbitKeys.items, {
-          ...previous,
-          items: applyOptimisticItem(previous.items, id, patch).next,
-        });
+      let revertPatch: Partial<OrbitRecord> | null = null;
+      if (current) {
+        const { next, previous } = applyOptimisticItem(
+          current.items,
+          id,
+          patch,
+        );
+        if (previous) {
+          revertPatch = buildRevertPatch(previous, patch);
+          queryClient.setQueryData(orbitKeys.items, {
+            ...current,
+            items: next,
+          });
+        }
       }
-      return { previous };
+      return { id, revertPatch };
     },
     onError: (_err, _vars, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(orbitKeys.items, context.previous);
-      }
+      if (!context?.revertPatch) return;
+      queryClient.setQueryData<{
+        items: OrbitRecord[];
+        captureIssue: string;
+      }>(orbitKeys.items, (curr) =>
+        curr
+          ? {
+              ...curr,
+              items: applyOptimisticItem(
+                curr.items,
+                context.id,
+                context.revertPatch!,
+              ).next,
+            }
+          : curr,
+      );
     },
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: orbitKeys.all });
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: orbitKeys.all });
     },
   });
 }
@@ -219,9 +256,9 @@ export function useSyncNowMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => apiFetch<Record<string, string>>("sync", "POST", {}),
-    onSuccess: async (nextStatus) => {
+    onSuccess: (nextStatus) => {
       queryClient.setQueryData(orbitKeys.status, nextStatus);
-      await queryClient.invalidateQueries({ queryKey: orbitKeys.all });
+      void queryClient.invalidateQueries({ queryKey: orbitKeys.all });
     },
   });
 }
