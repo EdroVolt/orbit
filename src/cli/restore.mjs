@@ -116,9 +116,23 @@ export function restore(file, target, options = {}) {
 
 export function runRestoreCli(argv = process.argv) {
   const args = argv.slice(2);
-  const verify = args.includes("--verify");
-  const clearReminders = args.includes("--clear-reminders");
-  const positional = args.filter((a) => !a.startsWith("--"));
+  let verify = false;
+  let clearReminders = false;
+  let stopFlags = false;
+  const positional = [];
+  for (const arg of args) {
+    if (!stopFlags && arg === "--") {
+      stopFlags = true;
+      continue;
+    }
+    if (!stopFlags && arg.startsWith("--")) {
+      if (arg === "--verify") verify = true;
+      else if (arg === "--clear-reminders") clearReminders = true;
+      else throw Error("Unknown option: " + arg);
+      continue;
+    }
+    positional.push(arg);
+  }
   const [file, target] = positional;
   if (verify) {
     if (!file) throw Error("node restore.mjs --verify SNAPSHOT");

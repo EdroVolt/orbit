@@ -216,16 +216,27 @@ test("Full-stack workflow: API, routines, quiet hours, triage conversion, securi
     (await call("work/" + fyiMsg.id, "PATCH", { title: "Blocked" })).status,
     404,
   );
+  assert.equal(
+    (await call("work/" + project.id, "PATCH", { done: true })).status,
+    400,
+  );
   const patchedTask = await (
     await call("work/" + task.id, "PATCH", { done: true })
   ).json();
   assert.equal(patchedTask.done, true);
 
-  // Bulk inbox purge archives FYI messages cleanly
+  // Bulk inbox purge archives FYI messages and preserves recently archived items on purge-archived
   const archived = await (
     await call("inbox/purge", "POST", { mode: "archive-fyi" })
   ).json();
   assert.equal(archived.updated, 1);
   const afterPurge = await (await call("items")).json();
   assert.equal(afterPurge.find((x) => x.id === fyiMsg.id)?.archived, true);
+  const purgedRecent = await (
+    await call("inbox/purge", "POST", {
+      mode: "purge-archived",
+      olderThanDays: 30,
+    })
+  ).json();
+  assert.equal(purgedRecent.deleted, 0);
 });

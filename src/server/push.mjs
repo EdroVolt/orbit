@@ -56,16 +56,16 @@ function loadVapidKeys(db, secretStore) {
       }
       return stored;
     }
+    // Preserve existing public identity; never overwrite or regenerate on keyring errors.
+    let privateKey = null;
     if (secretStore) {
       try {
-        const privateKey = secretStore.get();
-        if (privateKey) {
-          return { publicKey: stored.publicKey, privateKey };
-        }
+        privateKey = secretStore.get() || null;
       } catch {
-        /* Fall through to regenerate if keyring secret cannot be read. */
+        console.warn("VAPID keyring unavailable. Push delivery deferred.");
       }
     }
+    return { publicKey: stored.publicKey, privateKey };
   }
 
   const fresh = webpush.generateVAPIDKeys();
@@ -77,7 +77,7 @@ function loadVapidKeys(db, secretStore) {
       );
       return fresh;
     } catch {
-      /* Fall back to SQLite storage when OS keyring is unavailable. */
+      /* Fall back to SQLite storage when OS keyring is unavailable on first run. */
     }
   }
   db.prepare("INSERT OR REPLACE INTO vapid VALUES(1,?)").run(
@@ -100,6 +100,20 @@ export function setupPush(
     CREATE TABLE IF NOT EXISTS reminders (endpoint TEXT, tag TEXT, PRIMARY KEY(endpoint,tag));
   `);
   const keys = loadVapidKeys(db, secretStore);
+  const resolvePrivateKey = () => {
+    if (keys.privateKey) return keys.privateKey;
+    if (!secretStore) return null;
+    try {
+      const secret = secretStore.get();
+      if (secret) {
+        keys.privateKey = secret;
+        return secret;
+      }
+    } catch {
+      /* Retry on the next reminder scan once keyring is accessible. */
+    }
+    return null;
+  };
   const remove = (endpoint) => {
     db.prepare("DELETE FROM devices WHERE endpoint=?").run(endpoint);
     db.prepare("DELETE FROM reminders WHERE endpoint=?").run(endpoint);
@@ -130,6 +144,8 @@ export function setupPush(
     if (busy || muted()) return;
     busy = true;
     try {
+      const privateKey = resolvePrivateKey();
+      if (!privateKey) return;
       const now = Date.now();
       const devices = db.prepare("SELECT sub FROM devices").all();
       if (!devices.length) return;
@@ -159,7 +175,8 @@ export function setupPush(
               TTL: 900,
               timeout: 10000,
               vapidDetails: {
-                ...keys,
+                publicKey: keys.publicKey,
+                privateKey,
                 subject:
                   process.env.VAPID_SUBJECT || "mailto:orbit@example.com",
               },

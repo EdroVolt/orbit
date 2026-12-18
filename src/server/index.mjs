@@ -237,9 +237,10 @@ const workPatchSchema = z
     priority: z.enum(["High", "Normal"]).optional(),
   })
   .strict();
+const WORK_KINDS = new Set(["project", "task", "decision", "update"]);
 api.patch("/work/:id", (req, res) => {
   const old = get(req.params.id);
-  if (!old || old.kind === "message") return res.sendStatus(404);
+  if (!old || !WORK_KINDS.has(old.kind)) return res.sendStatus(404);
   const parsed = workPatchSchema.safeParse(req.body);
   if (!parsed.success || !Object.keys(parsed.data).length)
     return res.status(400).send("Check the title, date and notes.");

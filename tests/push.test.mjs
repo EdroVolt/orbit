@@ -140,7 +140,7 @@ test("Service worker notificationclick focuses hash-routed Orbit windows", async
   assert.equal(opened, "/");
 });
 
-test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and reloads it", () => {
+test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and reloads it", async () => {
   const db = new DatabaseSync(":memory:");
   db.exec("CREATE TABLE vapid (id INTEGER PRIMARY KEY, keys TEXT)");
   db.prepare("INSERT INTO vapid VALUES(1, ?)").run(
@@ -190,5 +190,55 @@ test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and relo
   );
   second.stop();
   assert.equal(publishedKey, "PUB-LEGACY");
+
+  // If the OS keyring is locked/throws on restart, preserve existing VAPID identity instead of overwriting it.
+  let setCalls = 0;
+  let locked = true;
+  const flakyStore = {
+    get: () => {
+      if (locked) throw new Error("keyring locked");
+      return savedSecret;
+    },
+    set: (value) => {
+      setCalls++;
+      savedSecret = value;
+    },
+  };
+  let deliveredWith = null;
+  db.exec("CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,data TEXT)");
+  db.prepare("INSERT INTO items VALUES(?,?)").run(
+    "t1",
+    JSON.stringify({
+      kind: "task",
+      done: false,
+      due: new Date(Date.now() - 1000).toISOString(),
+    }),
+  );
+  db.prepare("INSERT OR REPLACE INTO devices VALUES(?,?)").run(
+    "https://fcm.googleapis.com/k",
+    JSON.stringify({ endpoint: "https://fcm.googleapis.com/k", keys: {} }),
+  );
+  const lockedRun = setupPush(
+    app,
+    db,
+    async (_sub, _tag, options) => {
+      deliveredWith = options.vapidDetails;
+    },
+    () => false,
+    undefined,
+    flakyStore,
+  );
+  assert.equal(publishedKey, "PUB-LEGACY");
+  assert.equal(setCalls, 0);
+  await lockedRun.tick();
+  assert.equal(deliveredWith, null);
+
+  // Once the keyring unlocks, delivery resumes automatically with the original keypair.
+  locked = false;
+  await lockedRun.tick();
+  lockedRun.stop();
+  assert.equal(deliveredWith?.publicKey, "PUB-LEGACY");
+  assert.equal(deliveredWith?.privateKey, "PRIV-LEGACY");
+  assert.equal(setCalls, 0);
   db.close();
 });

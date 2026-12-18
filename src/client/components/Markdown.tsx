@@ -11,7 +11,12 @@ function Inline({ text }: { text: string }) {
         if (token.type === "em") return <em key={idx}>{token.value}</em>;
         if (token.type === "link") {
           return (
-            <a key={idx} href={token.href} target="_blank" rel="noreferrer">
+            <a
+              key={idx}
+              href={token.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               {token.label}
             </a>
           );

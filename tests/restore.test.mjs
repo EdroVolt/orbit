@@ -5,7 +5,7 @@ import os from "node:os";
 import { dirname, resolve } from "node:path";
 
 import { DatabaseSync } from "node:sqlite";
-import { restore, verifySnapshot } from "../src/cli/restore.mjs";
+import { restore, runRestoreCli, verifySnapshot } from "../src/cli/restore.mjs";
 
 function makeWorkspace(t) {
   const dir = fs.mkdtempSync(resolve(os.tmpdir(), "orbit-restore-test-"));
@@ -191,4 +191,17 @@ test("verifySnapshot inspects integrity without writing files and clearReminders
   } finally {
     restored.close();
   }
+
+  // Misspelled CLI options fail loudly instead of being silently ignored.
+  assert.throws(
+    () =>
+      runRestoreCli([
+        "node",
+        "restore.mjs",
+        "--clear-reminder",
+        snapshot,
+        target,
+      ]),
+    /Unknown option: --clear-reminder/,
+  );
 });

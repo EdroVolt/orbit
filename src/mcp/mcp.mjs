@@ -163,6 +163,7 @@ server.registerTool(
     },
   },
   respond(async ({ id, done }) => {
+    if (id === "." || id === "..") throw Error();
     const work = (await request("/api/work")).filter(visible);
     const target = work.find((item) => item.id === id);
     if (!target || target.kind !== "task") throw Error();
@@ -198,6 +199,7 @@ server.registerTool(
     },
   },
   respond(async ({ id, title, notes, priority, due, project }) => {
+    if (id === "." || id === "..") throw Error();
     const patch = Object.fromEntries(
       Object.entries({ title, notes, priority, due, project }).filter(
         ([, value]) => value !== undefined,
