@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Trash2, X } from "lucide-react";
-import { Button } from "../button.tsx";
+import { Button } from "../../components/ui/button.tsx";
 import {
   Dialog,
   DialogClose,
@@ -8,17 +8,20 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "../dialog.tsx";
+} from "../../components/ui/dialog.tsx";
 import {
   reminderPreset,
   type OrbitRecord,
   type ReminderPreset,
-} from "../ui.ts";
-import { KIND_NAMES, fromDateTimeLocal, toDateTimeLocal } from "./api.ts";
+} from "../../lib/ui.ts";
+import {
+  KIND_NAMES,
+  fromDateTimeLocal,
+  toDateTimeLocal,
+  type DraftRecord,
+} from "../../api/client.ts";
 
-export interface DraftRecord extends Omit<OrbitRecord, "id"> {
-  id?: string;
-}
+export type { DraftRecord };
 
 interface EditorModalProps {
   draft: DraftRecord | null;
@@ -52,9 +55,11 @@ export function EditorModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [localError, setLocalError] = useState("");
 
   useEffect(() => {
     setConfirmDelete(false);
+    setLocalError("");
   }, [draft?.id, draft?.kind]);
 
   const busy = deleting || saving;
@@ -62,13 +67,17 @@ export function EditorModal({
     key: K,
     value: DraftRecord[K],
   ) => {
+    if (localError) setLocalError("");
     if (draft) onChange({ ...draft, [key]: value });
   };
   const close = () => {
     if (busy) return;
     setConfirmDelete(false);
+    setLocalError("");
     onClose();
   };
+
+  const displayAlert = [localError, alertMessage].filter(Boolean).join(" · ");
 
   return (
     <Dialog
@@ -82,7 +91,11 @@ export function EditorModal({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              if (busy || !draft.title.trim()) return;
+              if (busy) return;
+              if (!draft.title.trim()) {
+                setLocalError("Title cannot be empty.");
+                return;
+              }
               setSaving(true);
               try {
                 const ok = await onSave(draft);
@@ -107,7 +120,7 @@ export function EditorModal({
                 </button>
               </DialogClose>
             </DialogHeader>
-            {alertMessage && <p role="alert">{alertMessage}</p>}
+            {displayAlert && <p role="alert">{displayAlert}</p>}
             <label>
               Title
               <input

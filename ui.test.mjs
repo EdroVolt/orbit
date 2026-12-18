@@ -1,13 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  activePageForPath,
   applyOptimisticItem,
+  buildRevertPatch,
   commitOptimisticPatch,
-  createRefreshQueue,
   initials,
   paletteActions,
   reminderPreset,
-} from "./ui.ts";
+  resolveLegacyHash,
+} from "./src/client/lib/ui.ts";
+import { briefing } from "./brief.mjs";
 
 test("reminderPreset computes valid future timestamps and clears cleanly", () => {
   const morning = new Date(2026, 5, 10, 10, 15, 0, 0); // Wed Jun 10 2026 10:15
@@ -125,42 +128,47 @@ test("paletteActions indexes pages, projects, quick actions and matching active 
   assert.deepEqual(hits, ["go:p1", "edit:t1"]);
 });
 
-test("createRefreshQueue deduplicates background polls but queues a fresh load after mutations", async () => {
-  let serverItems = ["old"];
-  let displayedItems = [];
-  let itemFetches = 0;
-  let releasePlan;
-  const holdPlan = new Promise((resolve) => {
-    releasePlan = resolve;
+test("resolveLegacyHash bridges pre-router page and OAuth hashes while leaving router paths untouched", () => {
+  assert.equal(resolveLegacyHash(""), null);
+  assert.equal(resolveLegacyHash("#/tasks"), null);
+  assert.deepEqual(resolveLegacyHash("#tasks"), { path: "/tasks" });
+  assert.deepEqual(resolveLegacyHash("#Connections"), { path: "/connections" });
+  assert.deepEqual(resolveLegacyHash("#cancelled"), {
+    path: "/connections",
+    oauth: "cancelled",
   });
-  let firstItemsDone;
-  const itemsFetchedOnce = new Promise((resolve) => {
-    firstItemsDone = resolve;
+  assert.deepEqual(resolveLegacyHash("#credential-error"), {
+    path: "/connections",
+    oauth: "credential-error",
   });
+  assert.deepEqual(resolveLegacyHash("#unknown"), { path: "/" });
+});
 
-  const load = createRefreshQueue(async () => {
-    const fetchNumber = ++itemFetches;
-    const snapshot = [...serverItems];
-    displayedItems = snapshot;
-    if (fetchNumber === 1) {
-      firstItemsDone();
-      await holdPlan;
-    }
-  });
+test("activePageForPath decodes project IDs safely without throwing on malformed percent encodings", () => {
+  assert.equal(activePageForPath("/"), "Today");
+  assert.equal(activePageForPath("/tasks/"), "Tasks");
+  assert.equal(activePageForPath("/projects/p%201/"), "p 1");
+  assert.equal(activePageForPath("/projects/%E0%A4%A"), "%E0%A4%A");
+  assert.equal(activePageForPath("/projects/"), "Projects");
+});
 
-  // Start a background poll whose auxiliary plan call is held open.
-  const poll1 = load();
-  await itemsFetchedOnce;
-  // A second background poll shares the in-flight poll.
-  const poll2 = load();
-  assert.equal(poll1, poll2);
+test("buildRevertPatch scopes rollback to mutated fields and briefing advances overdue state with clock tick", () => {
+  const original = {
+    id: "t1",
+    kind: "task",
+    title: "Deploy release",
+    done: false,
+    due: "2026-06-10T15:00:00.000Z",
+    updated: "2026-06-10T09:00:00.000Z",
+  };
+  assert.deepEqual(buildRevertPatch(original, { done: true }), { done: false });
 
-  // A mutation lands on the server while poll1 is still finishing auxiliary calls.
-  serverItems = ["updated"];
-  const freshAfterMutation = load({ fresh: true });
-  releasePlan();
-  await Promise.all([poll1, freshAfterMutation]);
-
-  assert.equal(itemFetches, 2);
-  assert.deepEqual(displayedItems, ["updated"]);
+  // Unchanged items array moves from dueToday to late when the clock advances past due.
+  const items = [original];
+  const beforeDue = briefing(items, [], new Date("2026-06-10T14:00:00.000Z"));
+  const afterDue = briefing(items, [], new Date("2026-06-10T16:00:00.000Z"));
+  assert.equal(beforeDue.late.length, 0);
+  assert.equal(beforeDue.dueToday.length, 1);
+  assert.equal(afterDue.late.length, 1);
+  assert.equal(afterDue.dueToday.length, 0);
 });

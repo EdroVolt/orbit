@@ -6,14 +6,14 @@ import {
   RefreshCw,
   SlidersHorizontal,
 } from "lucide-react";
-import { Button } from "../button.tsx";
-import type { OrbitRecord } from "../ui.ts";
+import { Button } from "../../components/ui/button.tsx";
+import type { OrbitRecord } from "../../lib/ui.ts";
 import {
   formatDate,
   type AccountMap,
   type FeaturesState,
   type PlanState,
-} from "./api.ts";
+} from "../../api/client.ts";
 
 interface ConnectionsViewProps {
   accounts: AccountMap;
@@ -22,7 +22,7 @@ interface ConnectionsViewProps {
   items: OrbitRecord[];
   plan: PlanState | null;
   busy: boolean;
-  hash: string;
+  oauthNotice?: string;
   onSyncNow: () => void;
   onToggleCalendar: () => Promise<boolean | void> | boolean | void;
   onConnectProvider: (
@@ -38,7 +38,7 @@ export function ConnectionsView({
   items,
   plan,
   busy,
-  hash,
+  oauthNotice,
   onSyncNow,
   onToggleCalendar,
   onConnectProvider,
@@ -104,16 +104,16 @@ export function ConnectionsView({
             {busy ? "Syncing" : "Sync now"}
           </button>
         </header>
-        {hash === "#cancelled" && (
+        {oauthNotice === "cancelled" && (
           <p>Sign-in cancelled. You can try again below.</p>
         )}
-        {hash === "#credential-error" && (
+        {oauthNotice === "credential-error" && (
           <p>
             Orbit could not save your sign-in. Check access to the system
             credential store and reconnect.
           </p>
         )}
-        {hash === "#failed" && (
+        {oauthNotice === "failed" && (
           <p>
             Authorization failed. Check your provider settings and try again.
           </p>

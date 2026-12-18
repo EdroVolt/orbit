@@ -1,6 +1,10 @@
-import type { OrbitRecord } from "../ui.ts";
+import type { OrbitRecord } from "../lib/ui.ts";
 
 export type ItemKind = OrbitRecord["kind"];
+
+export interface DraftRecord extends Omit<OrbitRecord, "id"> {
+  id?: string;
+}
 
 export interface FeaturesState {
   ai?: boolean;
@@ -34,6 +38,22 @@ export interface SessionRecord {
   phase: string;
 }
 
+export interface FeedRow {
+  title: string;
+  url?: string;
+  detail?: string;
+}
+
+export interface FeedEntry {
+  rows?: FeedRow[];
+  updated?: string;
+  error?: boolean;
+  limited?: boolean;
+  partial?: boolean;
+}
+
+export type FeedMap = Record<string, FeedEntry>;
+
 export const KIND_LABELS: Record<ItemKind, string> = {
   task: "Tasks",
   project: "Projects",
@@ -51,9 +71,10 @@ export const KIND_NAMES: Record<ItemKind, string> = {
 };
 
 export function formatDate(
-  value: string | number | Date,
+  value: string | number | Date | undefined,
   options?: Intl.DateTimeFormatOptions,
 ): string {
+  if (value === undefined || value === "") return "";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return "";
   return parsed.toLocaleString(

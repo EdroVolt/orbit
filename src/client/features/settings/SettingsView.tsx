@@ -1,14 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Bell } from "lucide-react";
-import { Button } from "../button.tsx";
+import { Button } from "../../components/ui/button.tsx";
 
 interface SettingsViewProps {
   profileName: string;
   pushEnabled: boolean;
   testTime: string;
   onSaveProfile: (name: string) => void;
-  onToggleReminder: () => Promise<void> | void;
-  onScheduleTest: () => Promise<void> | void;
+  onToggleReminder: () => Promise<boolean | void> | boolean | void;
+  onScheduleTest: () => Promise<boolean | void> | boolean | void;
   recovery: ReactNode;
   controls: ReactNode;
 }
@@ -24,8 +24,10 @@ export function SettingsView({
   controls,
 }: SettingsViewProps) {
   const [nameInput, setNameInput] = useState(profileName);
-  const [toggling, setToggling] = useState(false);
-  const [scheduling, setScheduling] = useState(false);
+  const [busyAction, setBusyAction] = useState<"toggle" | "schedule" | null>(
+    null,
+  );
+  const reminderBusy = busyAction !== null;
 
   useEffect(() => {
     setNameInput(profileName);
@@ -65,18 +67,22 @@ export function SettingsView({
           <h2>Task reminders</h2>
           <button
             type="button"
-            disabled={toggling}
+            disabled={reminderBusy}
             onClick={async () => {
-              if (toggling) return;
-              setToggling(true);
+              if (reminderBusy) return;
+              setBusyAction("toggle");
               try {
                 await onToggleReminder();
               } finally {
-                setToggling(false);
+                setBusyAction(null);
               }
             }}
           >
-            {toggling ? "Updating…" : pushEnabled ? "Disable" : "Enable"}
+            {busyAction === "toggle"
+              ? "Updating…"
+              : pushEnabled
+                ? "Disable"
+                : "Enable"}
           </button>
         </header>
         <p>
@@ -93,18 +99,20 @@ export function SettingsView({
             ) : (
               <Button
                 type="button"
-                disabled={scheduling}
+                disabled={reminderBusy}
                 onClick={async () => {
-                  if (scheduling) return;
-                  setScheduling(true);
+                  if (reminderBusy) return;
+                  setBusyAction("schedule");
                   try {
                     await onScheduleTest();
                   } finally {
-                    setScheduling(false);
+                    setBusyAction(null);
                   }
                 }}
               >
-                {scheduling ? "Scheduling…" : "Test in 2 minutes"}
+                {busyAction === "schedule"
+                  ? "Scheduling…"
+                  : "Test in 2 minutes"}
               </Button>
             )}
           </p>
