@@ -5,20 +5,18 @@ import {
   createRouter,
   Navigate,
 } from "@tanstack/react-router";
-import { AppShell } from "./App.tsx";
-import {
-  AssistantsPage,
-  ConnectionsPage,
-  DecisionsPage,
-  InboxPage,
-  InsightsPage,
-  ProjectDetailPage,
-  ProjectsPage,
-  SettingsPage,
-  TasksPage,
-  TodayPage,
-  UpdatesPage,
-} from "./pages/WorkspacePages.tsx";
+import { RootLayout } from "./app/RootLayout.tsx";
+import { AssistantsPage } from "./routes/AssistantsPage.tsx";
+import { ConnectionsPage } from "./routes/ConnectionsPage.tsx";
+import { DecisionsPage } from "./routes/DecisionsPage.tsx";
+import { InboxPage } from "./routes/InboxPage.tsx";
+import { InsightsPage } from "./routes/InsightsPage.tsx";
+import { ProjectDetailPage } from "./routes/ProjectDetailPage.tsx";
+import { ProjectsPage } from "./routes/ProjectsPage.tsx";
+import { SettingsPage } from "./routes/SettingsPage.tsx";
+import { TasksPage } from "./routes/TasksPage.tsx";
+import { TodayPage } from "./routes/TodayPage.tsx";
+import { UpdatesPage } from "./routes/UpdatesPage.tsx";
 import { resolveLegacyHash } from "./lib/ui.ts";
 
 export function normalizeLegacyHash(): void {
@@ -31,7 +29,7 @@ export function normalizeLegacyHash(): void {
 }
 
 const rootRoute = createRootRoute({
-  component: AppShell,
+  component: RootLayout,
   notFoundComponent: () => <Navigate to="/" replace />,
 });
 

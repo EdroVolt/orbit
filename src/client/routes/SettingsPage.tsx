@@ -1,0 +1,32 @@
+import { SettingsView } from "../features/settings/SettingsView.tsx";
+import { Controls } from "../features/planner/Controls.tsx";
+import { Recovery } from "../features/planner/Recovery.tsx";
+import { useWorkspace } from "../app/WorkspaceContext.ts";
+
+export function SettingsPage() {
+  const {
+    profileName,
+    pushEnabled,
+    testTime,
+    plan,
+    onSaveProfile,
+    onToggleReminder,
+    onScheduleTest,
+    onControlsMutate,
+  } = useWorkspace();
+  return (
+    <>
+      <h1>Settings</h1>
+      <SettingsView
+        profileName={profileName}
+        pushEnabled={pushEnabled}
+        testTime={testTime}
+        onSaveProfile={onSaveProfile}
+        onToggleReminder={onToggleReminder}
+        onScheduleTest={onScheduleTest}
+        recovery={<Recovery />}
+        controls={<Controls plan={plan} mutate={onControlsMutate} />}
+      />
+    </>
+  );
+}

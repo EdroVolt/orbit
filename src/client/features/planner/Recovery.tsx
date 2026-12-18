@@ -1,0 +1,71 @@
+import { useState } from "react";
+import { Button } from "../../components/ui/button.tsx";
+
+function readDraft(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function Recovery() {
+  const [failure, setFailure] = useState("");
+  let keys: string[];
+  try {
+    keys = Object.keys(localStorage).filter((k) =>
+      k.startsWith("orbit.rejected."),
+    );
+  } catch {
+    return (
+      <p role="status">
+        Storage unavailable. Allow site storage to recover offline drafts.
+      </p>
+    );
+  }
+  return (
+    <>
+      {keys.map((k) => {
+        const id = k.slice("orbit.rejected.".length);
+        const source = "orbit.capture." + id;
+        return (
+          <section className="planner" key={k}>
+            <h2>Recover offline task</h2>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                try {
+                  const titleInput = e.currentTarget.elements.namedItem(
+                    "title",
+                  ) as HTMLInputElement | null;
+                  const trimmed = titleInput?.value.trim() ?? "";
+                  if (!trimmed) return;
+                  localStorage.setItem(source, trimmed);
+                  localStorage.removeItem(k);
+                  location.reload();
+                } catch {
+                  setFailure(k);
+                }
+              }}
+            >
+              <input
+                aria-label="Recover task"
+                required
+                pattern=".*\S.*"
+                name="title"
+                maxLength={500}
+                defaultValue={readDraft(source)}
+              />
+              <Button type="submit">Retry</Button>
+              {failure === k && (
+                <p role="alert">
+                  Storage unavailable. Copy the title before leaving.
+                </p>
+              )}
+            </form>
+          </section>
+        );
+      })}
+    </>
+  );
+}

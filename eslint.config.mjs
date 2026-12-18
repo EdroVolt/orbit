@@ -17,7 +17,7 @@ export default defineConfig([
     languageOptions: { globals: globals.serviceworker },
   },
   {
-    files: ["**/*.{jsx,tsx}"],
+    files: ["**/*.{jsx,tsx}", "src/client/**/*.ts"],
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
