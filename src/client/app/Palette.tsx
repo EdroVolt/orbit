@@ -83,7 +83,7 @@ export function Palette({
         <input
           autoFocus
           role="combobox"
-          aria-expanded={open}
+          aria-expanded={open && actions.length > 0}
           aria-controls="palette-listbox"
           placeholder="Type a page, project, task, or action…"
           aria-label="Command"
@@ -96,6 +96,8 @@ export function Palette({
             setSelected(0);
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)
+              return;
             if (e.key === "ArrowDown" && actions.length) {
               e.preventDefault();
               setSelected((active + 1) % actions.length);
@@ -109,6 +111,7 @@ export function Palette({
           }}
         />
         <div
+          hidden={!actions.length}
           id="palette-listbox"
           ref={listRef}
           className="palette-list"
@@ -130,8 +133,12 @@ export function Palette({
               <span className="palette-group">{cmd.group}</span>
             </button>
           ))}
-          {!actions.length && <p className="empty">No matching commands.</p>}
         </div>
+        {!actions.length && (
+          <p role="status" className="empty">
+            No matching commands.
+          </p>
+        )}
         <div className="palette-foot">
           <small>↑↓ navigate · Enter run · Esc close</small>
           <Button type="button" variant="ghost" size="sm" onClick={dismiss}>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Radio, Clock3, ArrowUpRight, ChevronRight } from "lucide-react";
 import type { OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord, SessionRecord } from "../../api/client.ts";
-import { when } from "./when.ts";
+import { formatDate } from "../../api/client.ts";
 
 export function Sessions({
   sessions,
@@ -64,7 +64,7 @@ export function Sessions({
                         ? "Last reply"
                         : "Session started") +
                       " · " +
-                      when(last.last)
+                      formatDate(last.last)
                     : "No session events yet"}
                 </small>
               </div>
@@ -95,11 +95,11 @@ export function Sessions({
               <strong>
                 {s.source} · {projects.find((p) => p.id === s.project)?.title}
               </strong>
-              <small>First seen {when(s.first)}</small>
+              <small>First seen {formatDate(s.first)}</small>
             </div>
             <span>
               {s.phase === "Stop" ? "Reply finished" : "Started"} ·{" "}
-              {when(s.last)}
+              {formatDate(s.last)}
             </span>
           </div>
         ))}
@@ -125,7 +125,7 @@ export function Sessions({
             <span className="label">
               <strong>{i.title}</strong>
               <small>
-                {i.source} · {when(i.updated)}
+                {i.source} · {formatDate(i.updated)}
               </small>
             </span>
             <ChevronRight />

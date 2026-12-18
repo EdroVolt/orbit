@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { orbitKeys } from "../../api/queries.ts";
+import { useReducer, useState } from "react";
 import { Button } from "../../components/ui/button.tsx";
 
 function readDraft(key: string): string {
@@ -10,6 +12,8 @@ function readDraft(key: string): string {
 }
 
 export function Recovery() {
+  const client = useQueryClient();
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
   const [failure, setFailure] = useState("");
   let keys: string[];
   try {
@@ -42,7 +46,9 @@ export function Recovery() {
                   if (!trimmed) return;
                   localStorage.setItem(source, trimmed);
                   localStorage.removeItem(k);
-                  location.reload();
+                  setFailure("");
+                  refresh();
+                  void client.invalidateQueries({ queryKey: orbitKeys.items });
                 } catch {
                   setFailure(k);
                 }

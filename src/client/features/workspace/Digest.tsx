@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   Sunrise,
   CheckCheck,
@@ -36,6 +36,7 @@ export function Digest({
     [CheckCheck, "Done today", completed, "green"],
   ];
   const [view, choose] = useState("");
+  const panelId = useId();
   const selected = stats.find((x) => x[1] === view);
   return (
     <section className="digest">
@@ -53,6 +54,7 @@ export function Digest({
             type="button"
             key={label}
             className={color}
+            aria-controls={view === label ? panelId : undefined}
             aria-expanded={view === label}
             onClick={() => choose(view === label ? "" : label)}
           >
@@ -63,7 +65,7 @@ export function Digest({
         ))}
       </div>
       {selected ? (
-        <div className="peek">
+        <div className="peek" id={panelId}>
           {selected[2].length ? (
             selected[2].map((i) => (
               <button type="button" key={i.id} onClick={() => edit(i)}>

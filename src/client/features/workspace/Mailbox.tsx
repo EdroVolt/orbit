@@ -2,9 +2,9 @@ import { INBOX_LANES } from "../../../shared/constants.ts";
 import { useState } from "react";
 import { Archive, Inbox, Undo2 } from "lucide-react";
 import { category, lane, categories } from "../../../shared/brief.ts";
-import type { OrbitRecord } from "../../lib/ui.ts";
+import { mailboxRows, type OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord } from "../../api/client.ts";
-import { when } from "./when.ts";
+import { formatDate } from "../../api/client.ts";
 
 export function Mailbox({
   items,
@@ -25,29 +25,20 @@ export function Mailbox({
   ) => Promise<boolean | void> | void;
 }) {
   const [localFilter, setLocalFilter] = useState(controlled || "Inbox");
-  const [source, setSource] = useState("All sources");
+  const [selected, setSource] = useState("");
   const [term, setTerm] = useState("");
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [purging, setPurging] = useState(false);
   const filter = onFilter ? controlled || "Inbox" : localFilter;
   const setFilter = onFilter ?? setLocalFilter;
-  const all = items.filter((x) => x.kind === "message");
-  const rows = all.filter(
-    (x) =>
-      (source === "All sources" || x.source === source) &&
-      (x.title + " " + (x.notes || ""))
-        .toLowerCase()
-        .includes(term.trim().toLowerCase()),
-  );
+  const { rows, sources, source } = mailboxRows(items, selected, term);
+  if (source !== selected) setSource(source);
   const matches = (x: OrbitRecord, k: string) =>
     k === "Inbox" ? !x.archived : lane(x) === k;
   const visible = rows
     .filter((x) => matches(x, filter))
     .sort((a, b) => Date.parse(b.created || "") - Date.parse(a.created || ""));
-  const sources = [
-    "All sources",
-    ...new Set(all.map((x) => x.source).filter((s): s is string => !!s)),
-  ];
+
   return (
     <section className="mail">
       <div className="filters">
@@ -63,6 +54,7 @@ export function Mailbox({
           value={source}
           onChange={(e) => setSource(e.target.value)}
         >
+          <option value="">All sources</option>
           {sources.map((k) => (
             <option key={k}>{k}</option>
           ))}
@@ -142,7 +134,7 @@ export function Mailbox({
         <div className="row" key={m.id}>
           <button type="button" className="label" onClick={() => edit(m)}>
             <small>
-              {m.source} · {when(m.created)} · imported
+              {m.source} · {formatDate(m.created)} · imported
             </small>
             <strong>{m.title}</strong>
             <small>{m.notes}</small>

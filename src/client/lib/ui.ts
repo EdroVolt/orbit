@@ -263,3 +263,22 @@ export function paletteActions(options: {
 
   return [...matchedBase, ...matchedRecords];
 }
+
+export function mailboxRows(
+  items: OrbitRecord[],
+  selected: string,
+  term: string,
+) {
+  const messages = items.filter((x) => x.kind === "message");
+  const sources = [
+    ...new Set(messages.map((x) => x.source).filter((s): s is string => !!s)),
+  ];
+  const source = sources.includes(selected) ? selected : "";
+  const query = term.trim().toLowerCase();
+  const rows = messages.filter(
+    (x) =>
+      (!source || x.source === source) &&
+      [x.title, x.notes, x.source].join(" ").toLowerCase().includes(query),
+  );
+  return { rows, sources, source };
+}
