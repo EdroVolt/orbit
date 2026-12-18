@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   applyOptimisticItem,
   commitOptimisticPatch,
+  createRefreshQueue,
   initials,
   paletteActions,
   reminderPreset,
@@ -122,4 +123,44 @@ test("paletteActions indexes pages, projects, quick actions and matching active 
   commands[0].run();
   commands[1].run();
   assert.deepEqual(hits, ["go:p1", "edit:t1"]);
+});
+
+test("createRefreshQueue deduplicates background polls but queues a fresh load after mutations", async () => {
+  let serverItems = ["old"];
+  let displayedItems = [];
+  let itemFetches = 0;
+  let releasePlan;
+  const holdPlan = new Promise((resolve) => {
+    releasePlan = resolve;
+  });
+  let firstItemsDone;
+  const itemsFetchedOnce = new Promise((resolve) => {
+    firstItemsDone = resolve;
+  });
+
+  const load = createRefreshQueue(async () => {
+    const fetchNumber = ++itemFetches;
+    const snapshot = [...serverItems];
+    displayedItems = snapshot;
+    if (fetchNumber === 1) {
+      firstItemsDone();
+      await holdPlan;
+    }
+  });
+
+  // Start a background poll whose auxiliary plan call is held open.
+  const poll1 = load();
+  await itemsFetchedOnce;
+  // A second background poll shares the in-flight poll.
+  const poll2 = load();
+  assert.equal(poll1, poll2);
+
+  // A mutation lands on the server while poll1 is still finishing auxiliary calls.
+  serverItems = ["updated"];
+  const freshAfterMutation = load({ fresh: true });
+  releasePlan();
+  await Promise.all([poll1, freshAfterMutation]);
+
+  assert.equal(itemFetches, 2);
+  assert.deepEqual(displayedItems, ["updated"]);
 });

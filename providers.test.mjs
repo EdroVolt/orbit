@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sync, request } from "./providers.mjs";
+import { clearTokenCache, sync, request } from "./providers.mjs";
 
 const env = {
   GOOGLE_CLIENT_ID: "a",
@@ -12,7 +12,9 @@ const env = {
   SLACK_CHANNEL_IDS: "C1",
 };
 
-test("sync reports Not configured when empty, deduplicates across providers, and isolates auth failures", async (t) => {
+test("sync reports Not configured when empty, deduplicates across providers, caches OAuth bearer tokens, and isolates auth failures", async (t) => {
+  clearTokenCache();
+  t.after(clearTokenCache);
   const records = new Map();
   const add = (item) => records.set(item.id, item);
   let denied = false;
@@ -64,7 +66,7 @@ test("sync reports Not configured when empty, deduplicates across providers, and
   const retry = await sync(add, env);
   assert.equal(retry.Slack, "Reconnect");
   assert.equal(retry.Gmail, "Synced · 1");
-  assert.equal(refresh, 2);
+  assert.equal(refresh, 1);
   assert.equal(records.size, 5);
 });
 
@@ -91,6 +93,8 @@ test("request retries transient GET failures but never replays POST or 401", asy
 });
 
 test("sync accepts empty provider pages and flags malformed Outlook, Teams and Slack envelopes", async (t) => {
+  clearTokenCache();
+  t.after(clearTokenCache);
   const records = new Map();
   const add = (item) => records.set(item.id, item);
 
@@ -119,4 +123,51 @@ test("sync accepts empty provider pages and flags malformed Outlook, Teams and S
   assert.equal(malformed.Slack, "Sync failed");
   assert.equal(malformed.Gmail, "Synced · 0");
   assert.equal(records.size, 0);
+});
+
+test("sync evicts cached OAuth token on 401 and deduplicates concurrent refresh calls", async (t) => {
+  clearTokenCache();
+  t.after(clearTokenCache);
+  const googleOnly = {
+    GOOGLE_CLIENT_ID: "cid",
+    GOOGLE_CLIENT_SECRET: "sec",
+    GOOGLE_REFRESH_TOKEN: "rt-1",
+    ORBIT_DISABLE: "Calendar",
+  };
+  let refreshes = 0;
+  let failOnce = false;
+  let releaseRefresh;
+  const gate = new Promise((resolve) => {
+    releaseRefresh = resolve;
+  });
+
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.includes("oauth2.googleapis.com")) {
+      const n = ++refreshes;
+      if (n === 1) await gate;
+      return Response.json({ access_token: "tok-" + n, expires_in: 3600 });
+    }
+    if (failOnce) {
+      failOnce = false;
+      return new Response("", { status: 401 });
+    }
+    return Response.json({ messages: [] });
+  });
+
+  // Two concurrent sync calls share a single OAuth refresh POST.
+  const p1 = sync(() => {}, googleOnly);
+  const p2 = sync(() => {}, googleOnly);
+  releaseRefresh();
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(r1.Gmail, "Synced · 0");
+  assert.equal(r2.Gmail, "Synced · 0");
+  assert.equal(refreshes, 1);
+
+  // A 401 evicts the cached token so the next sync refreshes cleanly.
+  failOnce = true;
+  const failed = await sync(() => {}, googleOnly);
+  assert.equal(failed.Gmail, "Reconnect");
+  const recovered = await sync(() => {}, googleOnly);
+  assert.equal(recovered.Gmail, "Synced · 0");
+  assert.equal(refreshes, 2);
 });

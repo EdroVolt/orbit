@@ -15,6 +15,7 @@ const program = ts.createProgram(roots, {
   noEmit: true,
   strict: true,
   skipLibCheck: true,
+  allowImportingTsExtensions: true,
   jsx: ts.JsxEmit.ReactJSX,
   module: ts.ModuleKind.NodeNext,
 });

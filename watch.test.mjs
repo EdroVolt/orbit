@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { github, watch } from "./watch.mjs";
+import { createReader, github, watch } from "./watch.mjs";
 
 function makeApi() {
   const routes = new Map();
@@ -132,4 +132,57 @@ test("watch flags error and limited on top-level 429 rate limit", async (t) => {
   assert.equal(feed.partial, undefined);
   assert.equal(feed.rows, undefined);
   assert.equal(errLog.mock.callCount(), 0);
+});
+
+test("createReader sends If-None-Match and reuses cached JSON on HTTP 304", async (t) => {
+  const seen = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    seen.push(options.headers["If-None-Match"] || null);
+    if (options.headers["If-None-Match"] === '"v1"') {
+      return jsonResponse(null, 304);
+    }
+    return jsonResponse(
+      [{ number: 9, title: "Cached PR", head: { sha: "s" } }],
+      200,
+      {
+        etag: '"v1"',
+      },
+    );
+  });
+
+  const reader = createReader();
+  const first = await reader("https://api.github.com/repos/acme/orbit/pulls");
+  const second = await reader("https://api.github.com/repos/acme/orbit/pulls");
+  assert.deepEqual(seen, [null, '"v1"']);
+  assert.deepEqual(second, first);
+
+  // 200 without ETag clears the cached ETag; lowercase authorization skips cache.
+  const noTagSeen = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    noTagSeen.push(options.headers["If-None-Match"] || null);
+    return jsonResponse([{ ok: true }], 200, {});
+  });
+  await reader("https://api.github.com/repos/acme/orbit/pulls");
+  await reader("https://api.github.com/repos/acme/orbit/pulls");
+  assert.deepEqual(noTagSeen, ['"v1"', null]);
+
+  const authSeen = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    authSeen.push(options.headers["If-None-Match"] || null);
+    if (!options.headers.authorization && !options.headers.Authorization) {
+      return jsonResponse({ public: true }, 200, { etag: '"pub"' });
+    }
+    return jsonResponse({ private: true }, 200, { etag: '"secret"' });
+  });
+  // Prime the exact URL anonymously, then verify an authorized call sends no ETag and never reuses anonymous data.
+  const anon = await reader("https://api.trello.com/1/boards/demo");
+  const authed = await reader("https://api.trello.com/1/boards/demo", {
+    authorization: "OAuth demo",
+  });
+  await reader("https://api.trello.com/1/boards/demo", {
+    authorization: "OAuth demo",
+  });
+  assert.deepEqual(anon, { public: true });
+  assert.deepEqual(authed, { private: true });
+  assert.deepEqual(authSeen, [null, null, null]);
 });

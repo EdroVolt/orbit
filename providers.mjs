@@ -32,54 +32,108 @@ async function once(url, options) {
   return response.json();
 }
 
+const tokenCache = new Map();
+const tokenRefresh = new Map();
+let cacheEpoch = 0;
+export function clearTokenCache() {
+  cacheEpoch++;
+  tokenCache.clear();
+  tokenRefresh.clear();
+}
+const tokenCacheKey = (prefix, clientId, refreshToken, scopeKey = "") =>
+  prefix +
+  ":" +
+  createHash("sha256")
+    .update(
+      JSON.stringify([clientId || "", refreshToken || "", scopeKey || ""]),
+    )
+    .digest("hex");
+
 async function token(env, prefix, endpoint, persist) {
   const refresh_token = env[prefix + "_REFRESH_TOKEN"];
   if (!refresh_token) return env[prefix + "_ACCESS_TOKEN"];
   const client_id = env[prefix + "_CLIENT_ID"];
   const client_secret = env[prefix + "_CLIENT_SECRET"];
   if (!client_id || (!client_secret && prefix === "GOOGLE")) throw problem(400);
-  const body = new URLSearchParams({
-    grant_type: "refresh_token",
-    client_id,
-    refresh_token,
-  });
-  if (client_secret) body.set("client_secret", client_secret);
-  const result = await request(endpoint, { method: "POST", body });
-  if (!result.access_token || env[prefix + "_REFRESH_TOKEN"] !== refresh_token)
-    throw problem(401);
-  if (result.refresh_token !== undefined) {
-    if (typeof result.refresh_token !== "string" || !result.refresh_token)
+  const scopeKey =
+    prefix === "GOOGLE" ? (calendarEnabled(env) ? "cal" : "gmail") : "";
+  const key = tokenCacheKey(prefix, client_id, refresh_token, scopeKey);
+  const cached = tokenCache.get(key);
+  if (cached && Date.now() < cached.expiresAt) return cached.access_token;
+  if (tokenRefresh.has(key)) return tokenRefresh.get(key);
+  const epoch = cacheEpoch;
+  const pending = (async () => {
+    const body = new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id,
+      refresh_token,
+    });
+    if (client_secret) body.set("client_secret", client_secret);
+    const result = await request(endpoint, { method: "POST", body });
+    if (
+      !result.access_token ||
+      env[prefix + "_REFRESH_TOKEN"] !== refresh_token
+    )
       throw problem(401);
-    // The old token may already be invalid. Retain its replacement even if storage fails.
-    env[prefix + "_REFRESH_TOKEN"] = result.refresh_token;
-    try {
-      persist?.(prefix, result.refresh_token);
-    } catch {
-      console.warn(
-        "Rotated credential is in memory only. Reconnect before restart.",
-      );
-      throw problem(401);
+    if (result.refresh_token !== undefined) {
+      if (typeof result.refresh_token !== "string" || !result.refresh_token)
+        throw problem(401);
+      // The old token may already be invalid. Retain its replacement even if storage fails.
+      env[prefix + "_REFRESH_TOKEN"] = result.refresh_token;
+      try {
+        persist?.(prefix, result.refresh_token);
+      } catch {
+        console.warn(
+          "Rotated credential is in memory only. Reconnect before restart.",
+        );
+        throw problem(401);
+      }
     }
-  }
-  // Refresh may narrow consent. Never turn Calendar back on after a local opt-out.
-  if (
-    prefix === "GOOGLE" &&
-    typeof result.scope === "string" &&
-    !result.scope
-      .split(" ")
-      .some((scope) =>
-        [
-          "calendar",
-          "calendar.readonly",
-          "calendar.events",
-          "calendar.events.readonly",
-          "calendar.events.owned",
-          "calendar.events.owned.readonly",
-        ].some((s) => scope === "https://www.googleapis.com/auth/" + s),
-      )
-  )
-    env.ORBIT_GMAIL_ONLY = "yes";
-  return result.access_token;
+    // Refresh may narrow consent. Never turn Calendar back on after a local opt-out.
+    if (
+      prefix === "GOOGLE" &&
+      typeof result.scope === "string" &&
+      !result.scope
+        .split(" ")
+        .some((scope) =>
+          [
+            "calendar",
+            "calendar.readonly",
+            "calendar.events",
+            "calendar.events.readonly",
+            "calendar.events.owned",
+            "calendar.events.owned.readonly",
+          ].some((s) => scope === "https://www.googleapis.com/auth/" + s),
+        )
+    )
+      env.ORBIT_GMAIL_ONLY = "yes";
+    const seconds =
+      result.expires_in === undefined ? 3600 : Number(result.expires_in);
+    if (epoch === cacheEpoch && Number.isFinite(seconds) && seconds > 60) {
+      const nextScope =
+        prefix === "GOOGLE" ? (calendarEnabled(env) ? "cal" : "gmail") : "";
+      tokenCache.delete(key);
+      tokenCache.set(
+        tokenCacheKey(
+          prefix,
+          client_id,
+          env[prefix + "_REFRESH_TOKEN"],
+          nextScope,
+        ),
+        {
+          access_token: result.access_token,
+          expiresAt: Date.now() + (seconds - 60) * 1000,
+        },
+      );
+      while (tokenCache.size > 16)
+        tokenCache.delete(tokenCache.keys().next().value);
+    }
+    return result.access_token;
+  })().finally(() => {
+    if (tokenRefresh.get(key) === pending) tokenRefresh.delete(key);
+  });
+  tokenRefresh.set(key, pending);
+  return pending;
 }
 
 const text = (value) =>
@@ -267,6 +321,30 @@ export async function sync(add, env = process.env, persist) {
           );
           return [source, "Synced · " + count];
         } catch (error) {
+          if (error?.status === 401) {
+            const prefix =
+              source === "Gmail" || source === "Calendar"
+                ? "GOOGLE"
+                : source === "Outlook" || source === "Teams"
+                  ? "MS"
+                  : null;
+            if (prefix) {
+              const scopeKey =
+                prefix === "GOOGLE"
+                  ? calendarEnabled(env)
+                    ? "cal"
+                    : "gmail"
+                  : "";
+              tokenCache.delete(
+                tokenCacheKey(
+                  prefix,
+                  env[prefix + "_CLIENT_ID"],
+                  env[prefix + "_REFRESH_TOKEN"],
+                  scopeKey,
+                ),
+              );
+            }
+          }
           const status = {
             400: "Check settings",
             401: "Reconnect",

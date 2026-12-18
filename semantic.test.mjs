@@ -119,14 +119,18 @@ test("semantic returns 404 without model home, 503 on load failure and refreshes
   for (let i = 0; i < 299; i++) insert("b2-" + i, "Batch2 " + i);
   await live.call({ query: "Hot" });
 
-  // Batch 3 overflows 600 entries; FIFO would evict keep-hot (slot 0), LRU evicts Batch1 instead.
+  // Batch 3 & 4 overflow both the 600-entry RAM cache and 1000-entry SQLite table.
   db.exec("DELETE FROM items WHERE id LIKE 'b2-%'");
   for (let i = 0; i < 299; i++) insert("b3-" + i, "Batch3 " + i);
   await live.call({ query: "Hot" });
 
+  db.exec("DELETE FROM items WHERE id LIKE 'b3-%'");
+  for (let i = 0; i < 299; i++) insert("b4-" + i, "Batch4 " + i);
+  await live.call({ query: "Hot" });
+
   assert.equal(calls.filter((t) => t.includes("Hot item")).length, 1);
 
-  db.exec("DELETE FROM items WHERE id LIKE 'b3-%'");
+  db.exec("DELETE FROM items WHERE id LIKE 'b4-%'");
   insert("b1-298", "Batch1 298");
   await live.call({ query: "Batch1" });
   assert.equal(calls.filter((t) => t.includes("Batch1 298")).length, 2);
@@ -172,5 +176,41 @@ test("semantic returns 429 when busy and skips res.json when response closes mid
   const followUp = await call({ query: "Alpha" });
   assert.equal(followUp.statusCode, 200);
   assert.deepEqual(followUp.payload, ["t1"]);
+  db.close();
+});
+
+test("semantic persists embeddings in SQLite so restarts avoid re-embedding", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE items(id TEXT PRIMARY KEY,data TEXT NOT NULL)");
+  db.prepare("INSERT INTO items VALUES(?,?)").run(
+    "p1",
+    JSON.stringify({
+      id: "p1",
+      kind: "task",
+      title: "Persisted item",
+      notes: "",
+    }),
+  );
+  let batchCalls = 0;
+  const encoder = async (input) => {
+    if (Array.isArray(input)) {
+      batchCalls++;
+      return input.map(() => ({ data: Float32Array.from([1, 0]) }));
+    }
+    return { data: Float32Array.from([1, 0]) };
+  };
+
+  const first = makeApi();
+  semantic(first.api, db, "/fake", async () => encoder);
+  assert.deepEqual((await first.call({ query: "Persisted" })).payload, ["p1"]);
+  assert.equal(batchCalls, 1);
+
+  // Fresh semantic instance (empty RAM cache) reuses SQLite embeddings.
+  const restarted = makeApi();
+  semantic(restarted.api, db, "/fake", async () => encoder);
+  assert.deepEqual((await restarted.call({ query: "Persisted" })).payload, [
+    "p1",
+  ]);
+  assert.equal(batchCalls, 1);
   db.close();
 });
