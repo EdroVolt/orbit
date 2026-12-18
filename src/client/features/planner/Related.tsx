@@ -31,7 +31,9 @@ export function Related({
     },
     [],
   );
+  const term = query.trim().slice(0, 500);
   async function ask() {
+    if (!term) return;
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
@@ -40,7 +42,7 @@ export function Related({
       const next = await api<string[]>(
         "related",
         "POST",
-        { query: query.slice(0, 500), morning },
+        { query: term, morning },
         controller.signal,
       );
       if (pending.current !== controller) return;
@@ -66,7 +68,11 @@ export function Related({
     : [];
   return (
     <div>
-      <Button type="button" disabled={state === "Ranking…"} onClick={ask}>
+      <Button
+        type="button"
+        disabled={!term || state === "Ranking…"}
+        onClick={ask}
+      >
         {morning
           ? "Find follow-ups with local AI"
           : "Find related records with local AI"}
@@ -81,12 +87,12 @@ export function Related({
           className="row"
           onClick={() => edit(i)}
         >
-          <div className="label">
+          <span className="label">
             <strong>{i.title}</strong>
             <small>
               {i.source} · {i.notes?.slice(0, 140)}
             </small>
-          </div>
+          </span>
         </button>
       ))}
     </div>

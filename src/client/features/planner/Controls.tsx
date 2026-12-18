@@ -37,9 +37,11 @@ export function Controls({
       <form onSubmit={submit("rules")}>
         <input
           required
+          pattern=".*\S.*"
           maxLength={200}
           name="title"
           aria-label="Recurring task"
+          title="Enter a task name with at least one non-space character."
           placeholder="Plan the day"
         />
         <select name="days" aria-label="Repeat">
@@ -58,7 +60,7 @@ export function Controls({
           Add routine
         </Button>
       </form>
-      {plan.rules.map((r) => (
+      {plan.rules.map((r, index) => (
         <div className="row" key={r.id}>
           <div className="label">
             <strong>{r.title}</strong>
@@ -67,6 +69,13 @@ export function Controls({
             </small>
           </div>
           <button
+            aria-label={[
+              "Stop routine",
+              r.title,
+              r.days,
+              r.time,
+              index + 1,
+            ].join(", ")}
             type="button"
             onClick={() =>
               mutate("rules/" + encodeURIComponent(r.id), "DELETE", {})

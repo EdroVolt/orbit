@@ -45,6 +45,7 @@ export function Agenda({
       <header>
         <h2>Schedule</h2>
         <button
+          aria-expanded={visible}
           type="button"
           onClick={() => {
             try {
