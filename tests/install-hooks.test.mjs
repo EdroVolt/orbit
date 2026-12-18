@@ -71,3 +71,76 @@ test("install-hooks.mjs validates arguments, preserves unrelated hooks and is id
   assert.notEqual(conflict.status, 0);
   assert.match(conflict.stderr, /Existing Orbit entry/);
 });
+
+test("install-hooks upgrades legacy root hook.mjs entries without duplicates or conflicts", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "orbit-hooks-legacy-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const legacyHook = fileURLToPath(
+    new URL("../hook.mjs", import.meta.url),
+  ).replaceAll("\\", "/");
+  const rootInstaller = fileURLToPath(
+    new URL("../install-hooks.mjs", import.meta.url),
+  );
+  const newHook = fileURLToPath(
+    new URL("../src/mcp/hook.mjs", import.meta.url),
+  ).replaceAll("\\", "/");
+
+  mkdirSync(join(root, ".codex"), { recursive: true });
+  mkdirSync(join(root, ".claude"), { recursive: true });
+  mkdirSync(join(root, ".agents"), { recursive: true });
+
+  const legacyStep = (agent) => ({
+    type: "command",
+    command: 'node "' + legacyHook + '" "' + agent + '" ' + projectA,
+    timeout: 4,
+  });
+  writeFileSync(
+    join(root, ".codex", "hooks.json"),
+    JSON.stringify({
+      hooks: {
+        SessionStart: [{ hooks: [legacyStep("Codex")] }],
+        Stop: [{ hooks: [legacyStep("Codex")] }],
+      },
+    }),
+  );
+  writeFileSync(
+    join(root, ".claude", "settings.local.json"),
+    JSON.stringify({
+      hooks: {
+        SessionStart: [{ hooks: [legacyStep("Claude Code")] }],
+        Stop: [{ hooks: [legacyStep("Claude Code")] }],
+      },
+    }),
+  );
+  writeFileSync(
+    join(root, ".agents", "hooks.json"),
+    JSON.stringify({
+      "orbit-activity": {
+        SessionStart: [legacyStep("Antigravity")],
+        Stop: [legacyStep("Antigravity")],
+      },
+    }),
+  );
+
+  const upgraded = spawnSync(
+    process.execPath,
+    [rootInstaller, root, projectA],
+    {
+      encoding: "utf8",
+    },
+  );
+  assert.equal(upgraded.status, 0, upgraded.stderr);
+
+  const codex = JSON.parse(
+    readFileSync(join(root, ".codex", "hooks.json"), "utf8"),
+  );
+  assert.equal(codex.hooks.SessionStart.length, 1);
+  assert.equal(codex.hooks.Stop.length, 1);
+  assert.ok(codex.hooks.SessionStart[0].hooks[0].command.includes(newHook));
+
+  const agy = JSON.parse(
+    readFileSync(join(root, ".agents", "hooks.json"), "utf8"),
+  );
+  assert.ok(agy["orbit-activity"].SessionStart[0].command.includes(newHook));
+});

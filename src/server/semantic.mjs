@@ -16,10 +16,13 @@ async function model(root, download = false) {
     session_options: { intraOpNumThreads: 2 },
   });
 }
-if (import.meta.main) {
+export async function installModel() {
   if (!process.env.ORBIT_MODEL_HOME) throw Error("Set ORBIT_MODEL_HOME");
   await model(process.env.ORBIT_MODEL_HOME, true);
   console.log("Local model installed");
+}
+if (import.meta.main) {
+  await installModel();
 }
 export function semantic(api, db, home, loadModel = model) {
   migrate(db);

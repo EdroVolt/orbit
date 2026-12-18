@@ -9,6 +9,9 @@ const path = fileURLToPath(new URL("./hook.mjs", import.meta.url)).replaceAll(
   "\\",
   "/",
 );
+const legacyPath = fileURLToPath(
+  new URL("../../hook.mjs", import.meta.url),
+).replaceAll("\\", "/");
 if (/["$%`!]/.test(path)) throw Error("Unsupported path characters");
 const files = [
   ["Codex", ".codex/hooks.json"],
@@ -22,11 +25,14 @@ for (const [agent, file] of files) {
     ? JSON.parse(readFileSync(target, "utf8").replace(/^\uFEFF/, ""))
     : {};
   const command = 'node "' + path + '" "' + agent + '" ' + id;
+  const legacyCommand = 'node "' + legacyPath + '" "' + agent + '" ' + id;
   const step = { type: "command", command, timeout: 4 };
   if (agent === "Antigravity") {
+    const existing = config["orbit-activity"]?.SessionStart?.[0]?.command;
     if (
       config["orbit-activity"] &&
-      config["orbit-activity"].SessionStart?.[0]?.command !== command
+      existing !== command &&
+      existing !== legacyCommand
     )
       throw Error("Existing Orbit entry in " + file);
     config["orbit-activity"] = { SessionStart: [step], Stop: [step] };
@@ -34,8 +40,16 @@ for (const [agent, file] of files) {
     config.hooks ??= {};
     for (const name of ["SessionStart", "Stop"]) {
       const entries = (config.hooks[name] ??= []);
-      if (!entries.some((e) => e.hooks.some((h) => h.command === command)))
-        entries.push({ hooks: [step] });
+      let found = false;
+      for (const entry of entries) {
+        for (const hook of entry.hooks || []) {
+          if (hook.command === command || hook.command === legacyCommand) {
+            hook.command = command;
+            found = true;
+          }
+        }
+      }
+      if (!found) entries.push({ hooks: [step] });
     }
   }
   pending.push([target, config]);

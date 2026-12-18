@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 import { semantic } from "../src/server/semantic.mjs";
 
 function makeApi() {
@@ -213,4 +215,13 @@ test("semantic persists embeddings in SQLite so restarts avoid re-embedding", as
   ]);
   assert.equal(batchCalls, 1);
   db.close();
+});
+
+test("root semantic.mjs shim preserves the documented model installation CLI", () => {
+  const shim = fileURLToPath(new URL("../semantic.mjs", import.meta.url));
+  const env = { ...process.env };
+  delete env.ORBIT_MODEL_HOME;
+  const result = spawnSync(process.execPath, [shim], { env, encoding: "utf8" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Set ORBIT_MODEL_HOME/);
 });
