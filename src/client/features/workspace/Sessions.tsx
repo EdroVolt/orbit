@@ -81,7 +81,7 @@ export function Sessions({
         })}
         <p>
           Project hooks record session timing only. Use orbit_record for a
-          decision or handoff. See MCP.md to enable another folder.
+          decision or handoff. See docs/MCP.md to enable another folder.
         </p>
       </section>
       <section>

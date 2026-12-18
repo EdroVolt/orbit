@@ -15,4 +15,4 @@ Set VAPID_SUBJECT to a contact URI such as mailto:you@yourdomain.com before prod
 
 The server scans every 30 seconds, catches up for one hour, retries transient failures during that window and requests a 15-minute delivery lifetime. Delivery is best effort. Successful submissions are tracked per device and due time. A crash during submission may cause a duplicate. The notification omits task text. Offline launches show a retry screen. The service worker does not cache personal data.
 
-Run node --test push.test.mjs to verify request encryption and scheduler logic without contacting a push service.
+Run `node --test tests/push.test.mjs` from the repository root to verify request encryption and scheduler logic without contacting a push service.

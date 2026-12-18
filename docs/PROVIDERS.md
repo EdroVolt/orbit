@@ -35,7 +35,7 @@ Orbit reads Gmail metadata only. Each sync checks the mailbox profile, then page
 
 On first connection or expired history (404), Orbit [rebuilds from the inbox](https://developers.google.com/workspace/gmail/api/guides/sync) in pages of 50. This can eventually store metadata for the whole inbox. Connections shows progress. Last success reflects the last completed sync, so it stays unchanged while catch-up is underway. Each ten-minute poll or manual sync checks up to three history pages of 50 changes before continuing older pages. Large backlogs pause the older scan until recent changes are caught up. Completed pages checkpoint the last applied change. Empty filtered pages resume by token. A failed batch retries from the last committed checkpoint. Replays preserve local edits, archives, triage and deletion markers.
 
-Schema 3 adds gmail_sync with hashed account identifiers, history IDs and paging progress. The first Gmail address seen after upgrade for each ORBIT_ACCOUNT inherits that label's old import keys. Keep the same mailbox connected for the first run. Later mailboxes have separate cursors and keys. Existing messages stay in this single-user workspace when switching accounts. To recover, stop Orbit and restore a pre-upgrade backup using the README procedure. Restarting with the current version reapplies the migration. Treat the database and backups as private.
+Schema 3 adds gmail_sync with hashed account identifiers, history IDs and paging progress. The first Gmail address seen after upgrade for each ORBIT_ACCOUNT inherits that label's old import keys. Keep the same mailbox connected for the first run. Later mailboxes have separate cursors and keys. Existing messages stay in this single-user workspace when switching accounts. To recover, stop Orbit and restore a pre-upgrade backup using the [README.md](../README.md#connected-workspace) procedure. Restarting with the current version reapplies the migration. Treat the database and backups as private.
 
 ### Other feeds
 
@@ -43,7 +43,7 @@ Each pull samples fifteen Outlook inbox headers, ten messages per selected chat 
 
 ## Offline smoke test
 
-Save this snippet as test-providers.mjs beside providers.mjs and run node test-providers.mjs. It replaces fetch only in the test process.
+Save this snippet as `src/server/test-providers.mjs` beside `src/server/providers.mjs` and run `node src/server/test-providers.mjs` from the repository root. It replaces fetch only in the test process.
 
 ```js
 import {sync} from './providers.mjs'

@@ -165,7 +165,7 @@ export function ConnectionsView({
         <p>
           Use the Orbit MCP tools in Codex, Claude Code or Antigravity. Try
           “Record a short decision in Orbit with the trade-off we discussed.”
-          See MCP.md for setup.
+          See docs/MCP.md for setup.
         </p>
       </section>
       <button type="button" className="connect" onClick={onOpenSettings}>
