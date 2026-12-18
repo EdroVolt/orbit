@@ -13,7 +13,23 @@ function cleanupStage(stageDir, targetDir) {
     throw Error("Unexpected staging directory");
   fs.rmSync(stageDir, { recursive: true, force: true, maxRetries: 3 });
 }
-export function restore(file, target) {
+
+export function verifySnapshot(file) {
+  const source = new DatabaseSync(file, { readOnly: true });
+  try {
+    if (
+      source.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok"
+    )
+      throw Error("Damaged snapshot");
+    const items = source.prepare("SELECT COUNT(*) AS count FROM items").get();
+    source.prepare("SELECT id FROM imports LIMIT 1").get();
+    return { ok: true, itemsCount: items?.count ?? 0 };
+  } finally {
+    source.close();
+  }
+}
+
+export function restore(file, target, options = {}) {
   const source = new DatabaseSync(file, { readOnly: true });
   try {
     if (
@@ -37,6 +53,21 @@ export function restore(file, target) {
       stageDir = fs.mkdtempSync(resolve(targetDir, ".orbit-restore-"));
       const stagePath = resolve(stageDir, "orbit.db");
       source.prepare("VACUUM INTO ?").run(stagePath);
+      if (options.clearReminders) {
+        const staged = new DatabaseSync(stagePath);
+        try {
+          for (const table of ["devices", "reminders"]) {
+            const exists = staged
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+              )
+              .get(table);
+            if (exists) staged.exec("DELETE FROM " + table);
+          }
+        } finally {
+          staged.close();
+        }
+      }
       fs.chmodSync(stagePath, 0o600);
       try {
         fs.linkSync(stagePath, destPath);
@@ -84,9 +115,20 @@ export function restore(file, target) {
 }
 
 export function runRestoreCli(argv = process.argv) {
-  const [, , file, target] = argv;
-  if (!file || !target) throw Error("node restore.mjs SNAPSHOT NEW_DIRECTORY");
-  restore(file, target);
+  const args = argv.slice(2);
+  const verify = args.includes("--verify");
+  const clearReminders = args.includes("--clear-reminders");
+  const positional = args.filter((a) => !a.startsWith("--"));
+  const [file, target] = positional;
+  if (verify) {
+    if (!file) throw Error("node restore.mjs --verify SNAPSHOT");
+    const info = verifySnapshot(file);
+    console.log(JSON.stringify(info));
+    return;
+  }
+  if (!file || !target)
+    throw Error("node restore.mjs [--clear-reminders] SNAPSHOT NEW_DIRECTORY");
+  restore(file, target, { clearReminders });
 }
 
 if (import.meta.main) {

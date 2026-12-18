@@ -139,3 +139,56 @@ test("Service worker notificationclick focuses hash-routed Orbit windows", async
   assert.equal(focused, 1);
   assert.equal(opened, "/");
 });
+
+test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and reloads it", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE vapid (id INTEGER PRIMARY KEY, keys TEXT)");
+  db.prepare("INSERT INTO vapid VALUES(1, ?)").run(
+    JSON.stringify({ publicKey: "PUB-LEGACY", privateKey: "PRIV-LEGACY" }),
+  );
+  let savedSecret = null;
+  const secretStore = {
+    get: () => savedSecret,
+    set: (value) => {
+      savedSecret = value;
+    },
+  };
+  let publishedKey;
+  const app = {
+    get(_path, handler) {
+      handler({}, { json: (v) => (publishedKey = v.key) });
+    },
+    post() {},
+    delete() {},
+  };
+
+  const first = setupPush(
+    app,
+    db,
+    async () => {},
+    () => false,
+    undefined,
+    secretStore,
+  );
+  first.stop();
+  assert.equal(savedSecret, "PRIV-LEGACY");
+  assert.equal(publishedKey, "PUB-LEGACY");
+  const row = JSON.parse(
+    db.prepare("SELECT keys FROM vapid WHERE id=1").get().keys,
+  );
+  assert.equal(row.publicKey, "PUB-LEGACY");
+  assert.equal(row.privateKey, undefined);
+
+  // Restart loads the same keypair from publicKey + keyring without regenerating.
+  const second = setupPush(
+    app,
+    db,
+    async () => {},
+    () => false,
+    undefined,
+    secretStore,
+  );
+  second.stop();
+  assert.equal(publishedKey, "PUB-LEGACY");
+  db.close();
+});

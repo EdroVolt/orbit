@@ -30,7 +30,16 @@ For ongoing use add this rule to the selected project's assistant instructions.
 
 > At session start, read the project's Orbit summaries. At handoff, record one concise update and any distinct decisions with rationale. Look for duplicates first. Include only high-level work details. Omit secrets and message content.
 
-The tools provide explicit reads and additions only. They never import previous sessions. Connected clients can read summaries across projects, including details copied into tasks. Message records are excluded. Assistant names are self-reported. Remove the orbit entry to disconnect. Test without accounts using node --test mcp.test.mjs.
+The tools provide explicit reads and scoped work updates only. They read from `/api/work` and write via `/api/items` and `/api/work/:id`, enforcing server-side inbox exclusion. They never import previous sessions or modify inbox messages. Connected clients can read summaries across projects, including details copied into tasks. Assistant names are self-reported. Remove the orbit entry to disconnect. Test without accounts using `node --test tests/mcp.test.mjs`.
+
+## Available MCP tools
+
+- `orbit_list`: Read work summaries filtered by optional `kind` (`project`, `task`, `decision`, `update`), `project`, and `limit` (1–50).
+- `orbit_brief`: Resume work with ranked open tasks (`next`) and latest updates or decisions (`recent`), optionally scoped to a `project`.
+- `orbit_search`: Keyword search across non-message work records (`query`, optional `kind`, `project`, `limit` 1–25).
+- `orbit_record`: Add one concise `project`, `task`, `decision`, or `update` with your assistant name as `source`.
+- `orbit_complete`: Mark an existing `task` complete or reopen it by `id` (`done`, default `true`). Rejects messages and non-task records.
+- `orbit_update`: Update `title`, `notes`, `priority`, `due`, or `project` on an existing non-message record by `id`. Rejects messages and invalid field combinations.
 
 ## Session activity and project briefing
 

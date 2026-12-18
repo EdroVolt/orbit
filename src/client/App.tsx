@@ -49,6 +49,7 @@ import {
 } from "./api/client.ts";
 import {
   useDeleteItemMutation,
+  useInboxPurgeMutation,
   useOptimisticPatchMutation,
   useSaveItemMutation,
   useSyncNowMutation,
@@ -132,6 +133,10 @@ interface WorkspaceContextValue {
   ) => Promise<boolean>;
   onToggleCalendar: () => Promise<boolean>;
   onConnectProvider: (providerId: "google" | "microsoft") => Promise<boolean>;
+  onPurgeInbox: (
+    mode: "archive-fyi" | "purge-archived",
+    olderThanDays?: number,
+  ) => Promise<boolean>;
   row: (item: OrbitRecord) => ReactNode;
   card: (
     name: string,
@@ -158,6 +163,7 @@ export function AppShell() {
   const deleteMutation = useDeleteItemMutation();
   const patchMutation = useOptimisticPatchMutation();
   const syncMutation = useSyncNowMutation();
+  const purgeMutation = useInboxPurgeMutation();
 
   const [palette, showPalette] = useState(false);
   const [query, setQuery] = useState("");
@@ -533,6 +539,29 @@ export function AppShell() {
     [run],
   );
 
+  const onPurgeInbox = useCallback(
+    (mode: "archive-fyi" | "purge-archived", olderThanDays = 30) =>
+      run(async () => {
+        const res = await purgeMutation.mutateAsync({ mode, olderThanDays });
+        if (mode === "archive-fyi") {
+          const count = res?.updated ?? 0;
+          showToast(
+            count
+              ? `Archived ${count} FYI ${count === 1 ? "message" : "messages"}`
+              : "No FYI messages to archive",
+          );
+        } else {
+          const count = res?.deleted ?? 0;
+          showToast(
+            count
+              ? `Purged ${count} archived ${count === 1 ? "message" : "messages"}`
+              : `No archived messages older than ${olderThanDays} days`,
+          );
+        }
+      }),
+    [purgeMutation, run, showToast],
+  );
+
   const row = useCallback(
     (i: OrbitRecord) => {
       const Icon = ICONS[KIND_LABELS[i.kind] as WorkspacePage] || Orbit;
@@ -712,6 +741,7 @@ export function AppShell() {
     onControlsMutate,
     onToggleCalendar,
     onConnectProvider,
+    onPurgeInbox,
     row,
     card,
   };

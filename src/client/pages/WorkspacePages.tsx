@@ -1,6 +1,7 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { ChevronRight, Plug } from "lucide-react";
 import { apiFetch, formatDate, KIND_LABELS } from "../api/client.ts";
+import { Markdown } from "../components/Markdown.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { ConnectionsView } from "../features/connections/ConnectionsView.tsx";
 import {
@@ -238,7 +239,7 @@ export function ProjectDetailPage() {
   return (
     <>
       <h1>{current.title}</h1>
-      <p>{current.notes}</p>
+      <Markdown text={current.notes} />
       <Button type="button" onClick={() => add("update", current.id)}>
         Write handoff
       </Button>
@@ -264,7 +265,8 @@ export function ProjectDetailPage() {
 }
 
 export function InboxPage() {
-  const { items, openDraft, saveItem, optimisticPatch } = useWorkspace();
+  const { items, openDraft, saveItem, optimisticPatch, onPurgeInbox } =
+    useWorkspace();
   const navigate = useNavigate();
   const searchParams = useSearch({ strict: false }) as { filter?: string };
   const filter = searchParams.filter || "Inbox";
@@ -274,6 +276,7 @@ export function InboxPage() {
       <Suggestions items={items} edit={openDraft} />
       <Mailbox
         items={items}
+        onPurge={onPurgeInbox}
         save={(next) => {
           const prev = items.find((x) => x.id === next.id);
           if (!prev) {

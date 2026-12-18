@@ -282,3 +282,21 @@ export function useSyncNowMutation() {
     },
   });
 }
+
+export function useInboxPurgeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      mode: "archive-fyi" | "purge-archived";
+      olderThanDays?: number;
+    }) =>
+      apiFetch<{ updated?: number; deleted?: number }>(
+        "inbox/purge",
+        "POST",
+        payload,
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: orbitKeys.items });
+    },
+  });
+}

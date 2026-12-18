@@ -7,6 +7,7 @@
     "test:coverage": "node --test --experimental-test-coverage",
     "start": "node --env-file-if-exists=.env src/server/index.mjs",
     "build": "vite build",
+    "rollout": "node scripts/rollout.mjs",
     "format": "prettier --end-of-line auto --write \"**/*.{js,mjs,cjs,jsx,ts,tsx,css}\"",
     "format:check": "prettier --end-of-line auto --check \"**/*.{js,mjs,cjs,jsx,ts,tsx,css}\"",
     "review": "node scripts/review.mjs",

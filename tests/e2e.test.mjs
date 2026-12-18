@@ -191,4 +191,41 @@ test("Full-stack workflow: API, routines, quiet hours, triage conversion, securi
   assert.equal(promoted.kind, "task");
   assert.equal(promoted.archived, false);
   assert.equal(promoted.done, false);
+
+  // Health endpoint reports status without secrets or paths
+  const health = await (await call("health")).json();
+  assert.equal(health.ok, true);
+  assert.ok(health.schemaVersion >= 2);
+  assert.ok(health.itemsCount >= 3);
+
+  // /api/work isolates inbox messages and allows scoped task updates
+  const fyiMsg = await (
+    await call("items", "POST", {
+      kind: "message",
+      source: "Gmail",
+      title: "Weekly newsletter",
+      notes: "FYI digest",
+    })
+  ).json();
+  const workList = await (await call("work")).json();
+  assert.equal(
+    workList.some((x) => x.kind === "message"),
+    false,
+  );
+  assert.equal(
+    (await call("work/" + fyiMsg.id, "PATCH", { title: "Blocked" })).status,
+    404,
+  );
+  const patchedTask = await (
+    await call("work/" + task.id, "PATCH", { done: true })
+  ).json();
+  assert.equal(patchedTask.done, true);
+
+  // Bulk inbox purge archives FYI messages cleanly
+  const archived = await (
+    await call("inbox/purge", "POST", { mode: "archive-fyi" })
+  ).json();
+  assert.equal(archived.updated, 1);
+  const afterPurge = await (await call("items")).json();
+  assert.equal(afterPurge.find((x) => x.id === fyiMsg.id)?.archived, true);
 });

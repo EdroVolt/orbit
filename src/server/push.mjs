@@ -1,6 +1,8 @@
 // Web Push reminder scheduling and delivery.
 import * as webpush from "web-push";
 import { createHash, ECDH } from "node:crypto";
+import { resolve } from "node:path";
+import { Entry } from "@napi-rs/keyring";
 
 function subscription(body) {
   if (typeof body?.endpoint !== "string" || body.endpoint.length > 4096)
@@ -22,23 +24,82 @@ function subscription(body) {
   return { endpoint: u.href, keys: { auth, p256dh } };
 }
 
+function defaultSecretStore(dir) {
+  if (!dir) return null;
+  const account = "vapid-private:" + resolve(dir);
+  return {
+    get() {
+      return new Entry("Orbit", account).getPassword();
+    },
+    set(value) {
+      new Entry("Orbit", account).setPassword(value);
+    },
+  };
+}
+
+function loadVapidKeys(db, secretStore) {
+  const row = db.prepare("SELECT keys FROM vapid WHERE id=1").get();
+  const stored = row ? JSON.parse(row.keys) : null;
+
+  if (stored?.publicKey) {
+    if (stored.privateKey) {
+      // Legacy DB containing privateKey: migrate into OS keyring when available.
+      if (secretStore) {
+        try {
+          secretStore.set(stored.privateKey);
+          db.prepare("UPDATE vapid SET keys=? WHERE id=1").run(
+            JSON.stringify({ publicKey: stored.publicKey }),
+          );
+        } catch {
+          /* Keep legacy SQLite privateKey if keyring is unavailable. */
+        }
+      }
+      return stored;
+    }
+    if (secretStore) {
+      try {
+        const privateKey = secretStore.get();
+        if (privateKey) {
+          return { publicKey: stored.publicKey, privateKey };
+        }
+      } catch {
+        /* Fall through to regenerate if keyring secret cannot be read. */
+      }
+    }
+  }
+
+  const fresh = webpush.generateVAPIDKeys();
+  if (secretStore) {
+    try {
+      secretStore.set(fresh.privateKey);
+      db.prepare("INSERT OR REPLACE INTO vapid VALUES(1,?)").run(
+        JSON.stringify({ publicKey: fresh.publicKey }),
+      );
+      return fresh;
+    } catch {
+      /* Fall back to SQLite storage when OS keyring is unavailable. */
+    }
+  }
+  db.prepare("INSERT OR REPLACE INTO vapid VALUES(1,?)").run(
+    JSON.stringify(fresh),
+  );
+  return fresh;
+}
+
 export function setupPush(
   app,
   db,
   send = webpush.sendNotification.bind(webpush),
   muted = () => false,
+  dir,
+  secretStore = defaultSecretStore(dir),
 ) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS vapid (id INTEGER PRIMARY KEY, keys TEXT);
     CREATE TABLE IF NOT EXISTS devices (endpoint TEXT PRIMARY KEY, sub TEXT);
     CREATE TABLE IF NOT EXISTS reminders (endpoint TEXT, tag TEXT, PRIMARY KEY(endpoint,tag));
   `);
-  db.prepare("INSERT OR IGNORE INTO vapid VALUES(1,?)").run(
-    JSON.stringify(webpush.generateVAPIDKeys()),
-  );
-  const keys = JSON.parse(
-    db.prepare("SELECT keys FROM vapid WHERE id=1").get().keys,
-  );
+  const keys = loadVapidKeys(db, secretStore);
   const remove = (endpoint) => {
     db.prepare("DELETE FROM devices WHERE endpoint=?").run(endpoint);
     db.prepare("DELETE FROM reminders WHERE endpoint=?").run(endpoint);
