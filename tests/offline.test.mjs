@@ -28,8 +28,9 @@ test("shared content stays in an escaped preview until explicit save", async () 
   data.set("url", "https://example.org");
   let response;
   handle({
+    waitUntil() {},
     request: {
-      headers: new Headers({ "Sec-Fetch-Site": "none" }),
+      headers: new Headers({ "Sec-Fetch-Site": "none", Origin: "null" }),
       mode: "navigate",
       method: "POST",
       url: "https://orbit.test/share",
@@ -47,10 +48,12 @@ test("shared content stays in an escaped preview until explicit save", async () 
   assert.equal(html.split("https://example.org").length, 2);
   assert.ok(html.includes("Cancel"));
   for (const headers of [
+    { "Sec-Fetch-Site": "cross-site", Origin: "null" },
     { "Sec-Fetch-Site": "cross-site" },
     { Origin: "https://elsewhere.test" },
   ]) {
     handle({
+      waitUntil() {},
       request: {
         mode: "navigate",
         method: "POST",
@@ -200,6 +203,7 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
   assert.equal(await send("fetch", "/offline.js"), "previous script");
   let share;
   events.fetch({
+    waitUntil() {},
     request: {
       mode: "navigate",
       method: "POST",

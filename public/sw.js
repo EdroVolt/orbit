@@ -57,13 +57,12 @@ async function sharePreview(request) {
   const origin = request.headers.get("Origin");
   if (
     (site && site !== "none" && site !== "same-origin") ||
-    (origin && origin !== self.location.origin) ||
+    (origin && origin !== "null" && origin !== self.location.origin) ||
     (/^https?:/.test(request.referrer) &&
       new URL(request.referrer).origin !== self.location.origin)
   )
     return new Response("Use your device share sheet.", { status: 403 });
   // Earlier offline scripts block Cancel when the title is populated.
-  if (!(await complete(shell))) await prime(true);
   const template = await fallback("/offline.html", null, 4);
   if (!template)
     return new Response("Open Orbit online first, then share again.", {
@@ -104,7 +103,14 @@ self.addEventListener("fetch", (event) => {
     event.request.method === "POST" &&
     event.request.mode === "navigate"
   ) {
-    event.respondWith(sharePreview(event.request));
+    // Repair missing assets separately so navigation never waits on network.
+    const preview = sharePreview(event.request);
+    event.waitUntil(
+      preview.then((response) =>
+        response.status === 503 ? prime(true) : undefined,
+      ),
+    );
+    event.respondWith(preview);
     return;
   }
   if (url.origin !== self.location.origin || event.request.method !== "GET")
