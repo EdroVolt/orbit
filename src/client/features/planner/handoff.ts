@@ -1,5 +1,21 @@
 import type { OrbitRecord } from "../../lib/ui.ts";
 
+export async function copyHandoff(
+  preview: string,
+  field: Pick<HTMLTextAreaElement, "focus" | "select"> | null,
+  write: (text: string) => Promise<void> = (text) =>
+    navigator.clipboard.writeText(text),
+) {
+  try {
+    await write(preview);
+    return "Handoff copied.";
+  } catch {
+    field?.focus();
+    field?.select();
+    return "Copy unavailable. Copy the selected text manually.";
+  }
+}
+
 function title(record: OrbitRecord) {
   return JSON.stringify(record.title.replace(/\s+/gu, " ").trim());
 }

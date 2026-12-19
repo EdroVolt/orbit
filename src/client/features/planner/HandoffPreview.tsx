@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Button } from "../../components/ui/button.tsx";
 import { useWorkspace } from "../../app/WorkspaceContext.ts";
 import type { OrbitRecord } from "../../lib/ui.ts";
-import { handoff } from "./handoff.ts";
+import { copyHandoff, handoff } from "./handoff.ts";
 
 export function HandoffPreview({ project }: { project: OrbitRecord }) {
   const { items } = useWorkspace();
@@ -12,14 +12,7 @@ export function HandoffPreview({ project }: { project: OrbitRecord }) {
   const copying = status === "Copying…";
   async function copy() {
     setStatus("Copying…");
-    try {
-      await navigator.clipboard.writeText(preview);
-      setStatus("Handoff copied.");
-    } catch {
-      field.current?.focus();
-      field.current?.select();
-      setStatus("Copy unavailable. Copy the selected text manually.");
-    }
+    setStatus(await copyHandoff(preview, field.current));
   }
   return (
     <section>
