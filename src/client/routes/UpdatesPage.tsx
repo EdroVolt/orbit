@@ -1,11 +1,5 @@
-import { useWorkspace } from "../app/WorkspaceContext.ts";
+import { HistoryList } from "../features/workspace/HistoryList.tsx";
 
 export function UpdatesPage() {
-  const { ofKind, card } = useWorkspace();
-  return (
-    <>
-      <h1>Updates</h1>
-      {card("Updates", ofKind("update"), "Nothing here yet.", "update")}
-    </>
-  );
+  return <HistoryList kind="update" />;
 }
