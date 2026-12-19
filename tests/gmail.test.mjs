@@ -336,3 +336,92 @@ test("inbox pagination detects a cycle across restarts and can rebuild", async (
   assert.equal(await f.pull(), "Synced · 1");
   assert.equal(f.rows()[1].title, "restart");
 });
+
+test("expired history continuation retries the durable cursor without skipping arrivals", async (t) => {
+  const f = fixture(t);
+  const start = f.head;
+  await f.pull();
+  f.head = "90071992547409938";
+  f.history = (p) => ({
+    historyId: f.head,
+    nextPageToken: String(Number(p.get("pageToken")) + 1),
+  });
+  assert.match(await f.pull(), /Catching up/);
+  f.restart();
+  const state = () =>
+    f.db.prepare("SELECT history,resume FROM gmail_sync").get();
+  const expired = state().resume;
+  assert.ok(expired);
+  assert.equal(state().history, start);
+  const attempts = [];
+  f.history = (p) => {
+    const token = p.get("pageToken");
+    attempts.push([p.get("startHistoryId"), token]);
+    if (attempts.length === 2) return new Response(null, { status: 429 });
+    return token
+      ? new Response(null, { status: 400 })
+      : { historyId: f.head, history: [changes("arrived")] };
+  };
+  assert.equal(await f.pull(), "Rate limited");
+  f.restart();
+  assert.equal(state().resume, "");
+  assert.equal(state().history, start);
+  assert.equal(await f.pull(), "Synced · 1");
+  assert.deepEqual(attempts, [
+    [start, expired],
+    [start, null],
+    [start, null],
+  ]);
+  f.restart();
+  assert.equal(state().resume, "");
+  assert.equal(state().history, f.head);
+  assert.deepEqual(
+    f
+      .rows()
+      .map((r) => r.title)
+      .filter(Boolean),
+    ["arrived"],
+  );
+});
+
+test("rate-limited backfill replays committed arrivals once without overwriting triage", async (t) => {
+  const f = fixture(t);
+  const start = f.head;
+  f.list = () => ({ messages: [{ id: "old" }], nextPageToken: "older" });
+  assert.match(await f.pull(), /Catching up/);
+  f.head = "90071992547409939";
+  const cursors = [],
+    pages = [];
+  f.history = (p) => {
+    cursors.push(p.get("startHistoryId"));
+    return { historyId: f.head, history: [changes("new", "old")] };
+  };
+  f.list = (p) => {
+    pages.push(p.get("pageToken"));
+    return pages.length === 1
+      ? new Response(null, { status: 429 })
+      : { messages: [{ id: "earlier" }] };
+  };
+  assert.equal(await f.pull(), "Rate limited");
+  f.restart();
+  const titles = () =>
+    f
+      .rows()
+      .map((r) => r.title)
+      .filter(Boolean)
+      .sort();
+  assert.deepEqual(titles(), ["new"]);
+  assert.equal(await f.pull(), "Synced · 3");
+  f.restart();
+  assert.deepEqual(cursors, [start, start]);
+  assert.deepEqual(pages, ["older", "older"]);
+  assert.deepEqual(titles(), ["earlier", "new"]);
+  assert.equal(f.rows().length, 3);
+  assert.deepEqual(
+    f.rows().filter((r) => r.archived),
+    [{ archived: true, triage: "Waiting" }],
+  );
+  const state = f.db.prepare("SELECT history,page FROM gmail_sync").get();
+  assert.equal(state.history, f.head);
+  assert.equal(state.page, "");
+});
