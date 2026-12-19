@@ -22,7 +22,7 @@ test("daily focus restores unique picks only for the local calendar day", () => 
 });
 test("only active tasks appear in pick order without touching deadlines", () => {
   const a = Object.freeze({ kind: "task", id: "a", due: "2026-01-01" });
-  const b = { ...a, id: "b" };
+  const b = Object.freeze({ ...a, id: "b", due: "2026-02-02" });
   const items = [
     a,
     b,
