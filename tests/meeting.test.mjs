@@ -110,3 +110,23 @@ test("each meeting section keeps its three most recently updated records", () =>
     );
   }
 });
+
+test("normalized project name collisions stay distinguishable in the picker", () => {
+  const projects = [
+    project("a", "Atlas Core"),
+    project("b", "Atlas  Core"),
+    project("c", "ATLAS-core"),
+  ];
+  const { project: match, options } = meetingProjects(
+    projects,
+    "Atlas Core meeting",
+    null,
+  );
+  assert.equal(match, undefined);
+  assert.equal(
+    new Set(options.map((p) => p.label.replace(/\s+/g, " "))).size,
+    3,
+  );
+  for (const option of options)
+    assert.ok(option.label.endsWith(" · " + option.id));
+});

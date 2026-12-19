@@ -26,10 +26,12 @@ function words(title: string) {
   );
 }
 
+const projectKey = (p: OrbitRecord) => words(p.title).join(" ");
+
 export function suggestProject(title: string, projects: OrbitRecord[]) {
   const phrase = " " + words(title).join(" ") + " ";
   const matches = projects
-    .map((p) => ({ id: p.id, name: words(p.title).join(" ") }))
+    .map((p) => ({ id: p.id, name: projectKey(p) }))
     .filter((p) => p.name && phrase.includes(" " + p.name + " "));
   // Prefer a more specific name only when it contains the shorter match.
   const specific = matches.filter(
@@ -52,7 +54,10 @@ export function meetingProjects(
     (i) => i.kind === "project" && !i.archived && !i.done,
   );
   const names = new Map<string, number>();
-  for (const p of projects) names.set(p.title, (names.get(p.title) ?? 0) + 1);
+  for (const p of projects) {
+    const key = projectKey(p);
+    names.set(key, (names.get(key) ?? 0) + 1);
+  }
   const suggested =
     choice === null ||
     (choice !== "" && !projects.some((p) => p.id === choice));
@@ -63,7 +68,7 @@ export function meetingProjects(
     options: projects.map((p, index) => ({
       id: p.id,
       label:
-        names.get(p.title) === 1
+        names.get(projectKey(p)) === 1
           ? p.title
           : p.title + " · " + (index + 1) + " · " + p.id.slice(0, 8),
     })),
