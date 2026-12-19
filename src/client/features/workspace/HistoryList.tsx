@@ -12,7 +12,7 @@ export function HistoryList({ kind }: { kind: "decision" | "update" }) {
   const sources = new Set(records.map(author));
   if (source) sources.add(source);
   const matches = historyResults(records, query, project, source);
-  const active = !!query || project !== null || !!source;
+  const active = !!query.trim() || project !== null || !!source;
   const control = "min-w-0 w-full rounded-xl border p-3 bg-transparent";
   return (
     <>

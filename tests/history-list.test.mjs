@@ -11,6 +11,10 @@ const b = { ...a, project: "b" };
 const c = { ...a, source: "You" };
 const local = { title: "Draft" };
 const items = [b, a, c, local];
+test("history handles Greek final sigma and both forms of German sharp S", () => {
+  const records = [{ title: "ΟΔΟΣ Straße" }, { title: "οδος STRAẞE" }];
+  assert.deepEqual(historyResults(records, "οδοσ strasse", null, ""), records);
+});
 test("history combines project, source and normalized terms across title and notes", () => {
   assert.deepEqual(
     historyResults(items, "  الميزانية   ＰＬＡＮ ", "a", "Codex"),

@@ -1,6 +1,7 @@
 import type { OrbitRecord } from "../../lib/ui.ts";
 
-const normalize = (text: string) => text.normalize("NFKC").toLowerCase();
+const normalize = (text: string) =>
+  text.normalize("NFKC").toLowerCase().toUpperCase();
 export const author = (item: OrbitRecord) => item.source?.trim() || "You";
 
 export function historyResults(
