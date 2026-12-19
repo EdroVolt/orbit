@@ -90,14 +90,23 @@ export function week(
   }
   return {
     counts: [...counts],
-    done: items.filter((i) => i.done && recent(i.completedAt)),
-    delayed: items.filter(
-      (i) =>
-        !i.archived &&
-        !i.done &&
-        i.kind === "task" &&
-        Date.parse(i.due || "") < now,
-    ),
-    decisions: items.filter((i) => i.kind === "decision" && recent(i.created)),
+    done: items
+      .filter(
+        (i) =>
+          i.kind === "task" && !i.archived && i.done && recent(i.completedAt),
+      )
+      .sort((a, b) => Date.parse(b.completedAt!) - Date.parse(a.completedAt!)),
+    delayed: items
+      .filter(
+        (i) =>
+          !i.archived &&
+          !i.done &&
+          i.kind === "task" &&
+          Date.parse(i.due || "") < now,
+      )
+      .sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!)),
+    decisions: items
+      .filter((i) => i.kind === "decision" && !i.archived && recent(i.created))
+      .sort((a, b) => Date.parse(b.created!) - Date.parse(a.created!)),
   };
 }

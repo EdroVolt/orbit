@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { week } from "../../../shared/focus.ts";
 import { type OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord, FeedMap, SessionRecord } from "../../api/client.ts";
@@ -16,37 +17,88 @@ export function Insights({
   edit: (item: DraftRecord) => void;
 }) {
   const { done, decisions, delayed, counts } = week(items, sessions);
-  const metrics: ReadonlyArray<readonly [number, string]> = [
-    [done.length, "Tasks finished"],
-    [decisions.length, "Decisions"],
-    [delayed.length, "Overdue now"],
-  ];
+  const metrics = [
+    {
+      label: "Tasks finished",
+      records: done,
+      date: "completedAt",
+      verb: "Finished",
+    },
+    {
+      label: "Decisions",
+      records: decisions,
+      date: "created",
+      verb: "Recorded",
+    },
+    { label: "Overdue now", records: delayed, date: "due", verb: "Due" },
+  ] as const;
+  const [selected, select] = useState(() =>
+    delayed.length ? 2 : done.length ? 0 : decisions.length ? 1 : 0,
+  );
+  const [limit, setLimit] = useState(10);
+  const current = metrics[selected];
+  const nextRow = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (limit > 10) nextRow.current?.focus();
+  }, [limit]);
   return (
     <>
       <section className="planner">
-        <h2>Last seven days</h2>
-        <div className="metrics">
-          {metrics.map(([n, k]) => (
-            <div key={k}>
-              <b>{n}</b>
-              {k}
-            </div>
+        <h2>Weekly review</h2>
+        <p>
+          Completions and decisions from the last seven days, plus all tasks
+          currently overdue.
+        </p>
+        <div className="metrics" role="group" aria-label="Review activity">
+          {metrics.map(({ label, records }, index) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={current.label === label}
+              onClick={() => {
+                select(index);
+                setLimit(10);
+              }}
+            >
+              <b>{records.length}</b>
+              {label}
+            </button>
           ))}
         </div>
         <p>
           {counts.map(([agent, n]) => agent + " · " + n).join("  /  ") ||
             "No assistant sessions this week"}
         </p>
-        {[...delayed, ...done].slice(0, 10).map((i) => (
+        <h3 role="status">
+          {current.label} · {Math.min(limit, current.records.length)} of{" "}
+          {current.records.length}
+        </h3>
+        {!current.records.length && <p>No matching records.</p>}
+        {current.records.slice(0, limit).map((i, index) => (
           <button
+            ref={index === limit - 10 ? nextRow : undefined}
             type="button"
             className="row"
             key={i.id}
             onClick={() => edit(i)}
           >
-            {i.done ? "✓" : "Overdue ·"} {i.title}
+            <span className="label text-left">
+              <strong>{i.title}</strong>
+              <small>
+                {current.verb} {when(i[current.date])}
+              </small>
+            </span>
           </button>
         ))}
+        {current.records.length > limit && (
+          <button
+            type="button"
+            className="py-3 font-semibold"
+            onClick={() => setLimit((n) => n + 10)}
+          >
+            Show more
+          </button>
+        )}
       </section>
       {!Object.keys(feeds).length && (
         <section>
