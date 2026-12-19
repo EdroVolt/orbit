@@ -1,6 +1,7 @@
 import { ChevronRight, Plug } from "lucide-react";
 import { apiFetch, formatDate } from "../api/client.ts";
 import { Agenda } from "../features/planner/Agenda.tsx";
+import { DailyFocus } from "../features/planner/DailyFocus.tsx";
 import { Digest } from "../features/workspace/Digest.tsx";
 import { useWorkspace } from "../app/WorkspaceContext.ts";
 
@@ -109,6 +110,7 @@ export function TodayPage() {
         </div>
       </div>
       {quickAddForm}
+      <DailyFocus />
       <Digest
         brief={brief}
         go={go}
