@@ -201,9 +201,13 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
   await send("activate");
   assert.equal(await send("fetch"), "previous form");
   assert.equal(await send("fetch", "/offline.js"), "previous script");
-  let share;
+  const retained = stores.get("orbit-capture-v2");
+  fail = false;
+  let share, repair;
   events.fetch({
-    waitUntil() {},
+    waitUntil(p) {
+      repair = p;
+    },
     request: {
       mode: "navigate",
       method: "POST",
@@ -219,14 +223,22 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
     503,
     "pre-share scripts cannot handle cancel",
   );
+  assert.ok(repair);
+  await repair;
+  const [repaired] = stores.values();
+  assert.equal(repaired.get("/offline.html"), "fresh/offline.html");
+  assert.equal(repaired.get("/offline.js"), "fresh/offline.js");
+  assert.equal(stores.has("orbit-capture-v2"), false);
   const before = requests;
   assert.equal(await send("fetch", "/api/items"), undefined);
   assert.equal(requests, before);
-  fail = false;
+  // Replay the upgrade with two concurrent launches.
+  stores.clear();
+  stores.set("orbit-capture-v2", retained);
   const recovered = await Promise.all([send("fetch"), send("fetch")]);
   assert.ok(
-    recovered.every((value) =>
-      ["previous form", "fresh/offline.html"].includes(value),
+    recovered.every(
+      (value) => value === "fresh/offline.html" || value === "previous form",
     ),
   );
   assert.equal(stores.has("orbit-capture-v2"), false);
