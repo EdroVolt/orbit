@@ -35,12 +35,16 @@
   .planner form > input:first-child {
     flex: 1 1 175px;
   }
-  .metrics div {
+  .metrics button {
     flex: 1 1 120px;
     padding: 16px;
     border-radius: 14px;
     background: var(--tint);
     color: var(--accent);
+  }
+  .metrics button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px var(--accent);
+    font-weight: 600;
   }
   .metrics b {
     display: block;
