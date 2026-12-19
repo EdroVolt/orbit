@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   nextMeeting,
+  meetingProjects,
   suggestProject,
   meetingRecords,
 } from "../src/client/features/planner/meeting.ts";
@@ -18,7 +19,7 @@ test("meeting prep advances with the clock and ignores all-day, invalid and canc
   const later = event("2026-05-10T12:00:00+01:00");
   const events = [
     event("2026-05-10"),
-    event("invalid"),
+    event("2026-05-10T25:00:00Z"),
     later,
     today,
     { ...event("2026-05-10T09:30:00Z"), status: "cancelled" },
@@ -70,4 +71,42 @@ test("manual project selection scopes preparation and excludes inbox and closed 
     tasks: [],
     decisions: [],
   });
+});
+
+test("project correction distinguishes duplicates, falls back on closing and honors explicit clearing", () => {
+  const items = [
+    project("one", "Orbit"),
+    project("two", "Atlas"),
+    project("three", "Atlas"),
+  ];
+  const pick = (choice) => meetingProjects(items, "Orbit review", choice);
+  assert.equal(pick("two").project.id, "two");
+  assert.equal(new Set(pick(null).options.map((p) => p.label)).size, 3);
+  items[1].archived = true;
+  assert.equal(pick("two").project.id, "one");
+  assert.equal(pick("two").suggested, true);
+  assert.equal(pick("").project, undefined);
+  assert.equal(pick("").suggested, false);
+});
+test("each meeting section keeps its three most recently updated records", () => {
+  const rows = ["task", "decision", "update"].flatMap((kind) =>
+    [2, 4, 1, 3].map((day) => ({
+      id: kind + day,
+      project: "a",
+      kind,
+      title: kind === "update" ? "Blocked" : "Plan",
+      updated: "2026-05-0" + day + "T00:00:00Z",
+    })),
+  );
+  const groups = meetingRecords(rows, "a");
+  for (const [key, kind] of [
+    ["blockers", "update"],
+    ["tasks", "task"],
+    ["decisions", "decision"],
+  ]) {
+    assert.deepEqual(
+      groups[key].map((i) => i.id),
+      [4, 3, 2].map((day) => kind + day),
+    );
+  }
 });

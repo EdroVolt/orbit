@@ -43,6 +43,33 @@ export function suggestProject(title: string, projects: OrbitRecord[]) {
   return specific.length === 1 ? specific[0].id : "";
 }
 
+export function meetingProjects(
+  items: OrbitRecord[],
+  title: string,
+  choice: string | null,
+) {
+  const projects = items.filter(
+    (i) => i.kind === "project" && !i.archived && !i.done,
+  );
+  const names = new Map<string, number>();
+  for (const p of projects) names.set(p.title, (names.get(p.title) ?? 0) + 1);
+  const suggested =
+    choice === null ||
+    (choice !== "" && !projects.some((p) => p.id === choice));
+  const selected = suggested ? suggestProject(title, projects) : choice;
+  return {
+    suggested,
+    project: projects.find((p) => p.id === selected),
+    options: projects.map((p, index) => ({
+      id: p.id,
+      label:
+        names.get(p.title) === 1
+          ? p.title
+          : p.title + " · " + (index + 1) + " · " + p.id.slice(0, 8),
+    })),
+  };
+}
+
 export function meetingRecords(items: OrbitRecord[], project: string) {
   const linked = items
     .filter(

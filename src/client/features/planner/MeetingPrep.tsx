@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronDown, NotebookTabs, ArrowUpRight } from "lucide-react";
 import type { OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord } from "../../api/client.ts";
-import { meetingRecords, suggestProject } from "./meeting.ts";
+import { meetingRecords, meetingProjects } from "./meeting.ts";
 import { when } from "./when.ts";
 
 export function MeetingPrep({
@@ -15,11 +15,11 @@ export function MeetingPrep({
   edit: (item: DraftRecord) => void;
 }) {
   const [choice, choose] = useState<string | null>(null);
-  const projects = items.filter(
-    (i) => i.kind === "project" && !i.archived && !i.done,
-  );
-  const selected = choice ?? suggestProject(meeting.title, projects);
-  const project = projects.find((p) => p.id === selected);
+  const {
+    suggested,
+    project,
+    options: projects,
+  } = meetingProjects(items, meeting.title, choice);
   const { blockers, tasks, decisions } = meetingRecords(
     items,
     project?.id ?? "",
@@ -50,7 +50,7 @@ export function MeetingPrep({
               <option value="">Choose a project</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.title}
+                  {p.label}
                 </option>
               ))}
             </select>
@@ -62,7 +62,7 @@ export function MeetingPrep({
           <small>
             {!project
               ? "Select a project to see its recent work."
-              : choice === null
+              : suggested
                 ? "Suggested from the meeting title. Change it for this view."
                 : "Showing your selection for this view."}
           </small>
