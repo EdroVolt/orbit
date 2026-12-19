@@ -21,19 +21,21 @@ export function ProjectDetailPage() {
     <>
       <h1>{current.title}</h1>
       <Markdown text={current.notes} />
-      <Button type="button" onClick={() => add("update", current.id)}>
-        Write handoff
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => openDraft(current)}
-      >
-        Edit project
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => add("update", current.id)}>
+          Write handoff
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => openDraft(current)}
+        >
+          Edit project
+        </Button>
+      </div>
       <HandoffPreview key={current.id} project={current} />
       {(["task", "decision", "update"] as const).map((k) => (
-        <div key={k}>
+        <div className="project-records" key={k}>
           {card(
             KIND_LABELS[k],
             ofKind(k).filter((i) => i.project === current.id),

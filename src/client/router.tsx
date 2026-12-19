@@ -36,6 +36,9 @@ const rootRoute = createRootRoute({
 const todayRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  validateSearch: (search: Record<string, unknown>): { view?: "schedule" } => ({
+    view: search.view === "schedule" ? "schedule" : undefined,
+  }),
   component: TodayPage,
 });
 

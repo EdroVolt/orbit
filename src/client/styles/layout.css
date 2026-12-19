@@ -1,6 +1,6 @@
 @layer components {
   aside {
-    background: var(--panel);
+    background: var(--bg);
     position: fixed;
     inset: 0 auto 0 0;
     width: 228px;
@@ -33,11 +33,8 @@
     color: var(--accent);
     stroke-width: 2.5;
   }
-  aside small,
-  time {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 1.4px;
+  aside small {
+    font-size: 14px;
     font-weight: 650;
   }
   aside small {
@@ -76,6 +73,7 @@
     margin-left: auto;
   }
   footer {
+    overflow-wrap: anywhere;
     margin-top: auto;
     padding-top: 32px;
   }
@@ -96,13 +94,9 @@
   }
   footer span {
     border-radius: 50%;
-    background: #e6dfff;
-    color: #523ab7;
-    font-size: 12px;
-  }
-  .dark footer span {
-    background: #342b5e;
-    color: #d7cbff;
+    background: var(--tint);
+    color: var(--accent);
+    font-size: 13px;
   }
   main {
     margin-left: 228px;
@@ -117,6 +111,10 @@
   }
   nav label {
     margin-right: auto;
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 10px 14px;
+    width: min(440px, 50%);
     min-width: 0;
   }
   nav input {
@@ -132,40 +130,23 @@
     margin: auto;
     padding: 30px 4% 60px;
   }
-  .hero {
-    border-radius: 19px;
-    overflow: hidden;
-    position: relative;
-    background: #28224d;
-    color: white;
-  }
-  .art {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-  }
-  .hero div {
-    position: relative;
-    padding: 34px 4%;
-    background: linear-gradient(90deg, #28224d 0%, transparent 70%);
-  }
-  time,
-  .hero p {
-    color: #e0dbff;
+  time {
+    color: var(--sub);
+    font-size: 14px;
   }
   h1 {
-    font-size: clamp(25px, 3vw, 34px);
+    font-size: clamp(32px, 3.4vw, 44px);
+    line-height: 1.2;
+    margin-bottom: 24px;
     letter-spacing: -1.35px;
     font-weight: 650;
     overflow-wrap: anywhere;
   }
-  .hero h1 {
-    margin: 6px 0;
-  }
+
   .gridview {
     display: grid;
     grid-template-columns: 1.5fr 1fr;
-    gap: 22px;
+    gap: 4%;
   }
   .gridview > div {
     min-width: 0;
@@ -175,18 +156,19 @@
   .connect {
     background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: 14px;
     margin-top: 22px;
     padding: 0 22px;
-    box-shadow: 0 2px 5px #19225304;
   }
   header {
+    flex-wrap: wrap;
+    padding-block: 10px;
     min-height: 64px;
     color: var(--accent);
     gap: 10px;
   }
   h2 {
-    font-size: 16px;
+    font-size: 20px;
     color: var(--ink);
     font-weight: 630;
     letter-spacing: -0.4px;
@@ -197,14 +179,14 @@
   }
   header button,
   .connect {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 520;
   }
   .row {
     border-top: 1px solid var(--line);
     padding: 15px 0;
     color: var(--sub);
-    font-size: 13px;
+    font-size: 14px;
   }
   .label {
     flex: 1;
@@ -216,7 +198,7 @@
   strong {
     color: var(--ink);
     font-weight: 560;
-    font-size: 14px;
+    font-size: 15px;
   }
   .label:hover strong {
     color: var(--accent);
@@ -224,7 +206,7 @@
   .label small {
     display: block;
     margin-top: 3px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--sub);
   }
   .decision {
@@ -242,5 +224,98 @@
   .dark .update {
     background: #153932;
     color: #67e0c6;
+  }
+}
+
+@layer components {
+  nav label:focus-within {
+    outline: 2px solid var(--accent);
+  }
+  nav > button:not([data-slot]) {
+    justify-content: center;
+    min-width: 32px;
+    min-height: 42px;
+  }
+  aside > button.active,
+  footer button.active {
+    font-weight: 650;
+  }
+  article > section:not(.digest),
+  .gridview section {
+    border: 0;
+    padding-inline: 0;
+  }
+  .row:is(button, a):hover,
+  .row:has(> .label:hover) {
+    background: var(--bg);
+  }
+  .row > button:not(.label) {
+    justify-content: center;
+    min-width: 28px;
+    min-height: 36px;
+  }
+  input,
+  textarea,
+  select {
+    accent-color: var(--accent);
+    border-color: var(--line);
+  }
+  option {
+    background: var(--panel);
+    color: var(--ink);
+  }
+  :where(input, textarea)::placeholder {
+    color: var(--sub);
+  }
+  @media (max-width: 700px) {
+    nav label {
+      flex: 1;
+    }
+    nav label svg {
+      display: none;
+    }
+    nav button[data-slot] {
+      padding-inline: 10px;
+    }
+    .tabs,
+    .filters {
+      gap: 6px;
+    }
+    article {
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app .skeleton {
+      animation: none;
+    }
+  }
+}
+
+@layer components {
+  nav kbd {
+    white-space: nowrap;
+    font: inherit;
+    font-size: 12px;
+  }
+  .greeting {
+    color: var(--sub);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 700px) {
+    nav kbd {
+      display: none;
+    }
+    nav button[data-slot] span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    nav button[data-slot] {
+      width: 42px;
+    }
   }
 }

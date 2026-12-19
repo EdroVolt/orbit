@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   activeFocus,
+  currentWeek,
   localDay,
   readFocus,
 } from "../src/client/features/planner/daily.ts";
@@ -34,4 +35,22 @@ test("only active tasks appear in pick order without touching deadlines", () => 
     b,
     a,
   ]);
+});
+
+test("the schedule week runs Monday through Sunday across local year boundaries", () => {
+  for (const day of [28, 31, 34]) {
+    const week = currentWeek(+new Date(2026, 11, day, 23, 59));
+    assert.deepEqual(
+      week.map((date) => localDay(+date)),
+      [
+        "2026-12-28",
+        "2026-12-29",
+        "2026-12-30",
+        "2026-12-31",
+        "2027-1-1",
+        "2027-1-2",
+        "2027-1-3",
+      ],
+    );
+  }
 });

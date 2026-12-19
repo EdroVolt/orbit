@@ -80,6 +80,7 @@ export function RootLayout() {
       <button
         type="button"
         key={p}
+        aria-current={page === p ? "page" : undefined}
         className={page === p ? "active" : ""}
         onClick={() => go(p)}
       >
@@ -97,7 +98,7 @@ export function RootLayout() {
       <Plus />
       <input
         aria-label="Quick capture task"
-        placeholder="Quick-add a task and press Enter…"
+        placeholder="What needs doing?"
         maxLength={500}
         disabled={quickBusy}
         value={quickTitle}
@@ -108,7 +109,7 @@ export function RootLayout() {
         size="sm"
         disabled={quickBusy || !quickTitle.trim()}
       >
-        {quickBusy ? "Adding…" : "Add"}
+        {quickBusy ? "Adding…" : "Add task"}
       </Button>
     </form>
   );
@@ -191,12 +192,13 @@ export function RootLayout() {
             <button
               type="button"
               key={p.id}
+              aria-current={page === p.id ? "page" : undefined}
               className={page === p.id ? "active" : ""}
               onClick={() => go(p.id)}
             >
               <i
                 style={{
-                  background: ["#9175ff", "#41bfaa", "#eea052"][i % 3],
+                  background: ["#368782", "#41bfaa", "#eea052"][i % 3],
                 }}
               />
               {p.title}
@@ -226,10 +228,11 @@ export function RootLayout() {
               <input
                 type="search"
                 aria-label="Search workspace"
-                placeholder="Search (Ctrl+K for commands)"
+                placeholder="Search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
+              <kbd>Ctrl K</kbd>
             </label>
             <button
               type="button"
@@ -247,7 +250,7 @@ export function RootLayout() {
             </button>
             <Button type="button" onClick={() => add(activeKind || "task")}>
               <Plus />
-              New {KIND_NAMES[activeKind || "task"]}
+              <span>New {KIND_NAMES[activeKind || "task"]}</span>
             </Button>
           </nav>
           <article>

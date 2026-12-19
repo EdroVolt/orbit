@@ -29,3 +29,14 @@ export function activeFocus(ids: string[], open: OrbitRecord[]) {
   );
   return ids.flatMap((id) => tasks.get(id) ?? []);
 }
+
+export function currentWeek(now: number) {
+  const monday = new Date(now);
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + index);
+    return date;
+  });
+}

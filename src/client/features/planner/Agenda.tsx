@@ -1,3 +1,4 @@
+import { currentWeek, localDay } from "./daily.ts";
 import { nextMeeting } from "./meeting.ts";
 import { MeetingPrep } from "./MeetingPrep.tsx";
 import { Related } from "./Related.tsx";
@@ -47,7 +48,7 @@ export function Agenda({
   );
   const waiting = brief.messages.filter((i) => category(i) === "Waiting");
   return (
-    <section className="planner">
+    <section className="planner schedule">
       <header>
         <h2>Schedule</h2>
         <button
@@ -67,6 +68,19 @@ export function Agenda({
       </header>
       {visible && (
         <>
+          <div className="week" role="group" aria-label="Current week">
+            {currentWeek(now).map((date) => (
+              <span
+                key={+date}
+                aria-current={
+                  localDay(+date) === localDay(now) ? "date" : undefined
+                }
+              >
+                {date.toLocaleDateString(undefined, { weekday: "short" })}
+                <b>{date.getDate()}</b>
+              </span>
+            ))}
+          </div>
           <p>
             {features.calendarError
               ? "Calendar unavailable"
@@ -98,7 +112,7 @@ export function Agenda({
             />
           )}
           {[...groups].map(([day, rows]) => (
-            <div key={day}>
+            <div className="agenda-day" key={day}>
               <h3 className="mt-4 mb-1 font-semibold">
                 {new Date(rows[0].start).toLocaleDateString(undefined, {
                   weekday: "short",
@@ -145,6 +159,33 @@ export function Agenda({
                 : "Show all " + count + " entries"}
             </button>
           )}
+          <div className="horizon">
+            <svg className="art" viewBox="0 0 400 115" aria-hidden="true">
+              <defs>
+                <linearGradient id="sky" x2="0" y2="1">
+                  <stop stopColor="var(--bg)" />
+                  <stop offset="1" stopColor="#98c6be" />
+                </linearGradient>
+              </defs>
+              <path fill="url(#sky)" d="M0 0H400V115H0Z" />
+              <circle cx="294" cy="63" r="37" fill="#ffb476" />
+              <g
+                fill="none"
+                stroke="#fff"
+                opacity=".85"
+                transform="rotate(-17 294 63)"
+              >
+                <ellipse cx="294" cy="63" rx="116" ry="23" />
+                <ellipse cx="294" cy="63" rx="145" ry="36" />
+              </g>
+              <path
+                fill="#6badab"
+                d="M0 56L62 75 128 47 214 83 267 70 312 84 400 42V115H0"
+              />
+              <path fill="#337879" d="M0 87L93 65 200 91 331 73 400 95V115H0" />
+              <path fill="#164851" d="M0 72Q154 132 400 70V115H0" />
+            </svg>
+          </div>
         </>
       )}
     </section>

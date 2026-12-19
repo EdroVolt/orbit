@@ -81,8 +81,10 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 10px 14px;
-    margin-top: 18px;
+    padding: 7px 8px 7px 14px;
+    box-shadow: 0 3px 10px #062c3510;
+    overflow: visible;
+    margin-top: 0;
     width: 100%;
     max-height: none;
   }
@@ -104,7 +106,7 @@
     border: none;
     background: transparent;
     padding: 6px 4px;
-    font-size: 14px;
+    font-size: 16px;
     outline: none;
   }
   .presets {
@@ -203,31 +205,17 @@
     }
     nav {
       height: 64px;
-      gap: 13px;
+      gap: 10px;
+    }
+    nav label {
+      padding: 9px;
+      gap: 6px;
     }
     nav input {
       font-size: 16px;
     }
     article {
       padding-top: 18px;
-    }
-    .hero div {
-      padding: 24px 16px;
-      background: linear-gradient(
-        90deg,
-        #28224d 10%,
-        #28224d77 68%,
-        transparent
-      );
-    }
-    .hero h1 {
-      font-size: 23px;
-    }
-    .hero p {
-      font-size: 12px;
-    }
-    .art {
-      right: -54px;
     }
     section,
     .connect {
@@ -238,10 +226,10 @@
       min-height: 58px;
     }
     .row button:not(.label) {
-      min-height: 34px;
+      min-height: 40px;
     }
     h2 {
-      font-size: 15px;
+      font-size: 18px;
     }
   }
   .stats,
@@ -272,5 +260,38 @@
   }
   .warm {
     --tone: #ee805e;
+  }
+}
+
+@layer components {
+  .project-records section {
+    border: 0;
+    padding-inline: 0;
+  }
+  article > section.planner + section,
+  article > section + section.planner {
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    padding-top: 16px;
+  }
+  article > section > h2 {
+    margin-bottom: 8px;
+  }
+  article > section > p {
+    max-width: 75ch;
+    padding-bottom: 8px;
+  }
+  article > .quick-add + .tabs {
+    padding-bottom: 0;
+  }
+  article > .tabs + p[role="status"] {
+    padding: 0;
+  }
+  article :is(input, select, textarea).border,
+  button[data-variant="outline"] {
+    border-color: var(--line);
+  }
+  article :is(input, select, textarea).border {
+    background-color: var(--bg);
   }
 }
