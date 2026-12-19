@@ -67,7 +67,7 @@ export function Sessions({
         <div className="flex flex-wrap items-center justify-between gap-2 my-3">
           <span role="status">
             {events.length} {events.length === 1 ? "session" : "sessions"} ·{" "}
-            {records.length} {records.length === 1 ? "note" : "notes"}
+            Handoffs and decisions ({records.length})
           </span>
           <button
             type="button"

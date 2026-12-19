@@ -10,11 +10,11 @@ const first = {
 };
 const latest = { ...first, kind: "update", updated: "2026-02-01" };
 const other = { ...latest, project: "b", source: "Claude Code" };
-const sessions = [
+const sessions = Object.freeze([
   { source: "Codex", project: "a", last: "2026-01-01" },
   { source: "Codex", project: "a", last: "2026-02-01" },
   { source: "Claude Code", project: "b", last: "2026-03-01" },
-];
+]);
 test("assistant and project filter together, with newest activity first", () => {
   const items = [
     first,
@@ -38,7 +38,7 @@ test("assistant and project filter together, with newest activity first", () => 
 });
 test("clearing filters restores all assistant activity without mutating inputs", () => {
   const items = Object.freeze([first, other]);
-  const result = assistantActivity(items, Object.freeze([...sessions]), "", "");
+  const result = assistantActivity(items, sessions, "", "");
   assert.deepEqual(result.records, [other, first]);
   assert.deepEqual(result.events, [...sessions].reverse());
   assert.deepEqual(assistantActivity(items, sessions, "b", "").records, [
