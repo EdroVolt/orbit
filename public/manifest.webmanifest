@@ -2,6 +2,12 @@
   "id": "/",
   "start_url": "/",
   "scope": "/",
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {"title":"title","text":"text","url":"url"}
+  },
   "display": "standalone",
   "name": "Orbit • Personal work hub",
   "short_name": "Orbit",

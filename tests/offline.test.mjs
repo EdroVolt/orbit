@@ -2,12 +2,106 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import assert from "node:assert/strict";
+test("shared content stays in an escaped preview until explicit save", async () => {
+  let handle;
+  script("sw.js", {
+    self: {
+      location: { origin: "https://orbit.test" },
+      addEventListener(name, fn) {
+        if (name === "fetch") handle = fn;
+      },
+    },
+    URL,
+    Response,
+    Set,
+    caches: {
+      keys: async () => [],
+      match: async (path) =>
+        new Response(
+          readFileSync(new URL("../public" + path, import.meta.url)),
+        ),
+    },
+  });
+  const data = new FormData();
+  data.set("title", '"><img src=x>');
+  data.set("text", "https://example.org");
+  data.set("url", "https://example.org");
+  let response;
+  handle({
+    waitUntil() {},
+    request: {
+      headers: new Headers({ "Sec-Fetch-Site": "none", Origin: "null" }),
+      mode: "navigate",
+      method: "POST",
+      url: "https://orbit.test/share",
+      formData: async () => data,
+    },
+    respondWith(p) {
+      response = p;
+    },
+  });
+  const preview = await response;
+  assert.equal(preview.headers.get("cache-control"), "no-store");
+  const html = await preview.text();
+  assert.ok(html.includes("&lt;img"));
+  assert.ok(!html.includes("<img"));
+  assert.equal(html.split("https://example.org").length, 2);
+  assert.ok(html.includes("Cancel"));
+  for (const headers of [
+    { "Sec-Fetch-Site": "cross-site", Origin: "null" },
+    { "Sec-Fetch-Site": "cross-site" },
+    { Origin: "https://elsewhere.test" },
+  ]) {
+    handle({
+      waitUntil() {},
+      request: {
+        mode: "navigate",
+        method: "POST",
+        url: "https://orbit.test/share",
+        headers: new Headers(headers),
+      },
+      respondWith(p) {
+        response = p;
+      },
+    });
+    assert.equal((await response).status, 403);
+  }
+});
 function script(name, globals) {
   runInNewContext(
     readFileSync(new URL("../public/" + name, import.meta.url), "utf8"),
     globals,
   );
 }
+test("share cancellation writes nothing and explicit save queues the edited title once", () => {
+  const input = { value: "shared" },
+    a = {},
+    form = {},
+    status = {},
+    saved = [],
+    routes = [];
+  const ctx = {
+    document: { querySelector: (q) => ({ input, a, form })[q] ?? status },
+    crypto,
+    localStorage: { setItem: (...args) => saved.push(args) },
+    location: { pathname: "/share", replace: (path) => routes.push(path) },
+    addEventListener: () => {},
+  };
+  script("offline.js", ctx);
+  const e = { preventDefault() {} };
+  a.onclick(e);
+  assert.deepEqual(routes, ["/"]);
+  assert.equal(saved.length, 0);
+  input.value = "a".repeat(501);
+  form.onsubmit(e);
+  assert.equal(saved.length, 0);
+  input.value = "  edited  ";
+  form.onsubmit(e);
+  form.onsubmit(e);
+  assert.equal(saved.length, 1);
+  assert.match(saved[0][0], /^orbit\.capture\./);
+  assert.equal(saved[0][1], "edited");
+});
 test("Offline retry ignores whitespace but protects edits and storage failures", () => {
   const field = { value: "   " },
     form = {},
@@ -107,14 +201,44 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
   await send("activate");
   assert.equal(await send("fetch"), "previous form");
   assert.equal(await send("fetch", "/offline.js"), "previous script");
+  const retained = stores.get("orbit-capture-v2");
+  fail = false;
+  let share, repair;
+  events.fetch({
+    waitUntil(p) {
+      repair = p;
+    },
+    request: {
+      mode: "navigate",
+      method: "POST",
+      url: origin + "/share",
+      headers: new Headers(),
+    },
+    respondWith(p) {
+      share = p;
+    },
+  });
+  assert.equal(
+    (await share).status,
+    503,
+    "pre-share scripts cannot handle cancel",
+  );
+  assert.ok(repair);
+  await repair;
+  const [repaired] = stores.values();
+  assert.equal(repaired.get("/offline.html"), "fresh/offline.html");
+  assert.equal(repaired.get("/offline.js"), "fresh/offline.js");
+  assert.equal(stores.has("orbit-capture-v2"), false);
   const before = requests;
   assert.equal(await send("fetch", "/api/items"), undefined);
   assert.equal(requests, before);
-  fail = false;
+  // Replay the upgrade with two concurrent launches.
+  stores.clear();
+  stores.set("orbit-capture-v2", retained);
   const recovered = await Promise.all([send("fetch"), send("fetch")]);
   assert.ok(
-    recovered.every((value) =>
-      ["previous form", "fresh/offline.html"].includes(value),
+    recovered.every(
+      (value) => value === "fresh/offline.html" || value === "previous form",
     ),
   );
   assert.equal(stores.has("orbit-capture-v2"), false);

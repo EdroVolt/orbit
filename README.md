@@ -10,6 +10,10 @@ For optional local semantic ranking set ORBIT_MODEL_HOME in the shell and .env t
 
 Orbit keeps seven daily SQLite snapshots alongside the database (or in `ORBIT_BACKUP_DIR` when set) including messages and public push metadata. Web Push private keys migrate automatically into the OS keyring keyed by the public key hash so same-machine restores to a new `ORBIT_DATA` directory preserve push delivery. Protect the whole directory. These copies do not cover disk failure, environment files or OS credentials. Validate a snapshot with `node restore.mjs --verify <snapshot>`, or stop Orbit and run `node restore.mjs --clear-reminders <snapshot> data/recovered` (using a new target folder; `--clear-reminders` resets push subscriptions, history, and VAPID identity for clean cross-machine recovery without replaying stale alerts). Restore requires a filesystem with hard link support and leaves competing files untouched. On Windows use a private parent directory since permissions are inherited. Verify the copy, set ORBIT_DATA to that folder, restore client configuration separately and reconnect accounts. Return ORBIT_DATA to its previous path to roll back. New tables are additive.
 
+### Share to Orbit
+
+On devices that offer installed web apps as share targets, open Orbit online first and allow the service worker to update. Share text or a link to Orbit, edit the task title (up to 500 characters), then save or cancel. Files are unsupported. If Orbit is missing from the share sheet, paste into task capture instead. Shared links are treated as text. Saved tasks use the existing offline queue and sync when Orbit opens online.
+
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md) for the shared workflow. Use one branch per task and open a pull request to `main`. Use Node 24 and run `npm ci` in a fresh checkout.
