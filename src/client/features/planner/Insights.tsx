@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { week } from "../../../shared/focus.ts";
 import { type OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord, FeedMap, SessionRecord } from "../../api/client.ts";
@@ -32,17 +32,15 @@ export function Insights({
     },
     { label: "Overdue now", records: delayed, date: "due", verb: "Due" },
   ] as const;
-  const [selected, select] = useState<string | null>(null);
+  const [selected, select] = useState(() =>
+    delayed.length ? 2 : done.length ? 0 : decisions.length ? 1 : 0,
+  );
   const [limit, setLimit] = useState(10);
-  const current =
-    metrics.find((m) => m.label === selected) ??
-    (delayed.length
-      ? metrics[2]
-      : done.length
-        ? metrics[0]
-        : decisions.length
-          ? metrics[1]
-          : metrics[0]);
+  const current = metrics[selected];
+  const nextRow = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (limit > 10) nextRow.current?.focus();
+  }, [limit]);
   return (
     <>
       <section className="planner">
@@ -52,13 +50,13 @@ export function Insights({
           currently overdue.
         </p>
         <div className="metrics" role="group" aria-label="Review activity">
-          {metrics.map(({ label, records }) => (
+          {metrics.map(({ label, records }, index) => (
             <button
               type="button"
               key={label}
               aria-pressed={current.label === label}
               onClick={() => {
-                select(label);
+                select(index);
                 setLimit(10);
               }}
             >
@@ -76,8 +74,9 @@ export function Insights({
           {current.records.length}
         </h3>
         {!current.records.length && <p>No matching records.</p>}
-        {current.records.slice(0, limit).map((i) => (
+        {current.records.slice(0, limit).map((i, index) => (
           <button
+            ref={index === limit - 10 ? nextRow : undefined}
             type="button"
             className="row"
             key={i.id}

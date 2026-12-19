@@ -36,6 +36,9 @@
     flex: 1 1 175px;
   }
   .metrics button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     flex: 1 1 120px;
     padding: 16px;
     border-radius: 14px;
