@@ -33,11 +33,15 @@ test("a compact agenda exposes the full count and expansion preserves every dead
     kind: "task",
     due: new Date(2026, 1, 1, i).toISOString(),
   }));
-  const compact = scheduleDays([], tasks, false);
+  const reversed = [...tasks].reverse();
+  const compact = scheduleDays([], reversed, false);
   assert.equal(compact.count, 8);
-  assert.equal([...compact.groups.values()].flat().length, 6);
   assert.deepEqual(
-    [...scheduleDays([], tasks, true).groups.values()]
+    [...compact.groups.values()].flat().map((r) => r.item),
+    tasks.slice(0, 6),
+  );
+  assert.deepEqual(
+    [...scheduleDays([], reversed, true).groups.values()]
       .flat()
       .map((r) => r.item),
     tasks,
