@@ -43,8 +43,9 @@ self.addEventListener("activate", (event) =>
     })(),
   ),
 );
-async function fallback(path, response) {
+async function fallback(path, response, minimumVersion = 0) {
   for (const name of [shell, ...(await older()), shell]) {
+    if (Number(name.split("v").pop()) < minimumVersion) continue;
     if (!(await complete(name))) continue;
     const hit = await caches.match(path, { cacheName: name });
     if (hit) return hit;
@@ -52,12 +53,24 @@ async function fallback(path, response) {
   return response;
 }
 async function sharePreview(request) {
-  const template = await caches.match("/offline.html", { cacheName: shell });
+  const site = request.headers.get("Sec-Fetch-Site");
+  const origin = request.headers.get("Origin");
+  if (
+    (site && site !== "none" && site !== "same-origin") ||
+    (origin && origin !== self.location.origin) ||
+    (/^https?:/.test(request.referrer) &&
+      new URL(request.referrer).origin !== self.location.origin)
+  )
+    return new Response("Use your device share sheet.", { status: 403 });
+  // Earlier offline scripts block Cancel when the title is populated.
+  if (!(await complete(shell))) await prime(true);
+  const template = await fallback("/offline.html", null, 4);
   if (!template)
     return new Response("Open Orbit online first, then share again.", {
       status: 503,
     });
-  const data = await request.formData();
+  const data = await request.formData().catch(() => null);
+  if (!data) return new Response("Invalid share.", { status: 400 });
   const parts = ["title", "text", "url"]
     .map((key) => data.get(key))
     .filter((value) => typeof value === "string")

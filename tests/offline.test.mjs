@@ -15,6 +15,7 @@ test("shared content stays in an escaped preview until explicit save", async () 
     Response,
     Set,
     caches: {
+      keys: async () => [],
       match: async (path) =>
         new Response(
           readFileSync(new URL("../public" + path, import.meta.url)),
@@ -28,6 +29,7 @@ test("shared content stays in an escaped preview until explicit save", async () 
   let response;
   handle({
     request: {
+      headers: new Headers({ "Sec-Fetch-Site": "none" }),
       mode: "navigate",
       method: "POST",
       url: "https://orbit.test/share",
@@ -44,6 +46,23 @@ test("shared content stays in an escaped preview until explicit save", async () 
   assert.ok(!html.includes("<img"));
   assert.equal(html.split("https://example.org").length, 2);
   assert.ok(html.includes("Cancel"));
+  for (const headers of [
+    { "Sec-Fetch-Site": "cross-site" },
+    { Origin: "https://elsewhere.test" },
+  ]) {
+    handle({
+      request: {
+        mode: "navigate",
+        method: "POST",
+        url: "https://orbit.test/share",
+        headers: new Headers(headers),
+      },
+      respondWith(p) {
+        response = p;
+      },
+    });
+    assert.equal((await response).status, 403);
+  }
 });
 function script(name, globals) {
   runInNewContext(
@@ -179,6 +198,23 @@ test("Failed cache upgrade retains working capture assets and bypasses private A
   await send("activate");
   assert.equal(await send("fetch"), "previous form");
   assert.equal(await send("fetch", "/offline.js"), "previous script");
+  let share;
+  events.fetch({
+    request: {
+      mode: "navigate",
+      method: "POST",
+      url: origin + "/share",
+      headers: new Headers(),
+    },
+    respondWith(p) {
+      share = p;
+    },
+  });
+  assert.equal(
+    (await share).status,
+    503,
+    "pre-share scripts cannot handle cancel",
+  );
   const before = requests;
   assert.equal(await send("fetch", "/api/items"), undefined);
   assert.equal(requests, before);
