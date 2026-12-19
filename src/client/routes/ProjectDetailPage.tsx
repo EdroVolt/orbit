@@ -3,6 +3,7 @@ import { KIND_LABELS } from "../api/client.ts";
 import { Markdown } from "../components/Markdown.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { useWorkspace } from "../app/WorkspaceContext.ts";
+import { HandoffPreview } from "../features/planner/HandoffPreview.tsx";
 
 export function ProjectDetailPage() {
   const { projectId } = useParams({ strict: false }) as { projectId?: string };
@@ -30,6 +31,7 @@ export function ProjectDetailPage() {
       >
         Edit project
       </Button>
+      <HandoffPreview key={current.id} project={current} />
       {(["task", "decision", "update"] as const).map((k) => (
         <div key={k}>
           {card(
