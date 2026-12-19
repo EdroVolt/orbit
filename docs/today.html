@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Orbit · Today design study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      --paper: #fff;
+      --ink: #162b32;
+      --sub: #536770;
+      --line: #dee6e6;
+      --wash: #f3f7f7;
+      --sea: #00695f;
+      --mint: #dcf2ec;
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font:
+        16px/1.45 "Segoe UI",
+        system-ui,
+        sans-serif;
+    }
+    body.dark {
+      color-scheme: dark;
+      --paper: #101b20;
+      --ink: #f0f7f7;
+      --sub: #acc0c4;
+      --line: #304147;
+      --wash: #18272d;
+      --sea: #80e1cc;
+      --mint: #1a413e;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      min-width: 0;
+    }
+    button,
+    label,
+    summary {
+      cursor: pointer;
+    }
+    button {
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-weight: 550;
+    }
+    button:hover,
+    summary:hover {
+      background: var(--wash);
+    }
+    :focus-visible {
+      outline: 3px solid #378fd1;
+      outline-offset: 2px;
+    }
+    header,
+    nav,
+    form,
+    .row,
+    label,
+    .brand,
+    .heading,
+    .week,
+    .event {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header {
+      padding: 15px 4%;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: -1px;
+      margin-right: 4%;
+    }
+    .brand img {
+      border-radius: 9px;
+    }
+    nav {
+      gap: 4px;
+    }
+    [aria-current="page"] {
+      color: var(--sea);
+      background: var(--mint);
+    }
+    small,
+    time,
+    summary,
+    #theme {
+      color: var(--sub);
+      font-size: 14px;
+    }
+    header small,
+    #theme,
+    .heading small,
+    .row button {
+      margin-left: auto;
+    }
+    #theme {
+      margin-left: 0;
+      border: 1px solid var(--line);
+    }
+    main {
+      max-width: 1260px;
+      padding: 44px 5% 80px;
+      margin: auto;
+    }
+    h1 {
+      font-size: 44px;
+      line-height: 1.1;
+      letter-spacing: -1.8px;
+      margin: 4px 0 30px;
+    }
+    h2 {
+      font-size: 21px;
+      letter-spacing: -0.5px;
+      margin: 0;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+      gap: 6%;
+    }
+    form {
+      border: 1px solid var(--line);
+      padding: 6px 6px 6px 16px;
+      border-radius: 13px;
+      box-shadow: 0 3px 10px #062c3510;
+    }
+    input[type="text"] {
+      flex: 1;
+      width: 0;
+    }
+    input::placeholder {
+      color: var(--sub);
+    }
+    form button,
+    form button:hover {
+      background: var(--sea);
+      color: var(--paper);
+    }
+    .heading {
+      margin: 30px 0 6px;
+    }
+    .row {
+      border-bottom: 1px solid var(--line);
+      padding: 14px 0;
+    }
+    label {
+      flex: 1;
+      overflow-wrap: anywhere;
+      min-width: 0;
+      font-weight: 550;
+    }
+    label small,
+    .event small {
+      display: block;
+      font-weight: 400;
+      margin-top: 3px;
+    }
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      flex: none;
+      accent-color: var(--sea);
+      margin: 0 3px;
+    }
+    :checked + span {
+      text-decoration: line-through;
+      color: var(--sub);
+    }
+    .row button {
+      color: var(--sea);
+      font-size: 14px;
+      min-height: 44px;
+    }
+    aside {
+      background: var(--wash);
+      border-radius: 18px;
+      padding: 24px;
+      align-self: start;
+    }
+    .week {
+      gap: 0;
+      justify-content: space-between;
+      margin: 20px 0 26px;
+    }
+    .week span {
+      text-align: center;
+      font-size: 13px;
+      color: var(--sub);
+    }
+    .week b {
+      display: block;
+      padding: 6px;
+      font-size: 16px;
+      color: var(--ink);
+      margin-top: 4px;
+    }
+    .week .now {
+      background: var(--sea);
+      color: var(--paper);
+      border-radius: 50%;
+      width: 35px;
+    }
+    .event {
+      align-items: start;
+      margin: 20px 0;
+    }
+    .event time {
+      width: 47px;
+      flex: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .event div {
+      padding-left: 14px;
+      border-left: 3px solid #70b4a6;
+      font-weight: 600;
+    }
+    .event:nth-child(even) div {
+      border-color: #dc9764;
+    }
+    figure {
+      margin: 0 -24px -24px;
+      overflow: hidden;
+      border-radius: 0 0 18px 18px;
+    }
+    svg {
+      display: block;
+      width: 100%;
+    }
+    summary {
+      padding: 15px 0;
+    }
+    p {
+      color: var(--sub);
+    }
+    .layout[style*="block"] aside {
+      max-width: 520px;
+    }
+    @media (max-width: 820px) {
+      .layout {
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+        section {
+          width: 100%;
+        }
+      }
+      aside {
+        width: 100%;
+      }
+      header {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      nav {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+      }
+      main {
+        padding-top: 22px;
+      }
+      h1 {
+        font-size: 36px;
+        margin-bottom: 20px;
+      }
+      button {
+        padding: 10px;
+      }
+      header small {
+        font-size: 12px;
+      }
+      .brand {
+        margin-right: 0;
+      }
+      .row {
+        gap: 0;
+      }
+      label {
+        gap: 8px;
+      }
+      .heading {
+        margin-top: 22px;
+      }
+    }
+  </style>
+  <header>
+    <div class="brand">
+      <img src="../public/icon-180.png" width="33" height="33" alt="" />Orbit
+    </div>
+    <nav>
+      <button aria-current="page">Today</button><button>Tasks</button
+      ><button>Schedule</button>
+    </nav>
+    <small>Sample day</small><button id="theme">Dark mode</button>
+  </header>
+  <main>
+    <time datetime="2026-12-16">Wednesday, December 16</time>
+    <h1>Today</h1>
+    <div class="layout">
+      <section>
+        <form>
+          <input
+            type="text"
+            required
+            pattern=".*\S.*"
+            aria-label="Task title"
+            placeholder="What needs doing?"
+            maxlength="180"
+          /><button>+ Add task</button>
+        </form>
+        <div id="groups"></div>
+        <p role="status"></p>
+      </section>
+      <aside>
+        <h2>Schedule</h2>
+        <div class="week">
+          <span>Mon<b>14</b></span
+          ><span>Tue<b>15</b></span
+          ><span>Wed<b class="now">16</b></span
+          ><span>Thu<b>17</b></span
+          ><span>Fri<b>18</b></span
+          ><span>Sat<b>19</b></span
+          ><span>Sun<b>20</b></span>
+        </div>
+        <div class="event">
+          <time>09:30</time>
+          <div>Team standup<small>15 min · Video call</small></div>
+        </div>
+        <div class="event">
+          <time>11:00</time>
+          <div>Mobile design review<small>45 min · Studio</small></div>
+        </div>
+        <div class="event">
+          <time>14:00</time>
+          <div>Write the launch brief<small>1 hour · Focus time</small></div>
+        </div>
+        <div class="event">
+          <time>16:30</time>
+          <div>Customer interview<small>30 min · Video call</small></div>
+        </div>
+        <figure>
+          <svg viewBox="0 0 400 115" aria-hidden="true">
+            <defs>
+              <linearGradient id="sky" x2="0" y2="1">
+                <stop stop-color="var(--wash)" />
+                <stop offset="1" stop-color="#98c6be" />
+              </linearGradient>
+            </defs>
+            <path fill="url(#sky)" d="M0 0H400V115H0Z" />
+            <circle cx="294" cy="63" r="37" fill="#ffb476" />
+            <g
+              fill="none"
+              stroke="#fff"
+              opacity=".85"
+              transform="rotate(-17 294 63)"
+            >
+              <ellipse cx="294" cy="63" rx="116" ry="23" />
+              <ellipse cx="294" cy="63" rx="145" ry="36" />
+            </g>
+            <path
+              fill="#6badab"
+              d="M0 56L62 75 128 47 214 83 267 70 312 84 400 42V115H0"
+            />
+            <path fill="#337879" d="M0 87L93 65 200 91 331 73 400 95V115H0" />
+            <path fill="#164851" d="M0 72Q154 132 400 70V115H0" />
+          </svg>
+        </figure>
+      </aside>
+    </div>
+    <small>Design preview · Changes reset on reload.</small>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const tasks = [
+      ["Annotate the mobile mockups", "Studio · Due 10:45", true],
+      ["Outline the launch brief", "Product · Due 14:00", true],
+      ["Send interview questions", "Research · Due 15:30"],
+      ["Review the accessibility checklist", "Studio · Tomorrow"],
+      ["Book a train ticket", "Personal · No deadline"],
+      ["Share the meeting notes", "Product", false, true],
+    ].map(([title, meta, focus = false, done = false]) => ({
+      title,
+      meta,
+      focus,
+      done,
+    }));
+    function render(message = "", target) {
+      const list = $("#groups");
+      list.replaceChildren();
+      const count = tasks.filter((t) => t.focus && !t.done).length;
+      for (const [name, rows, detail] of [
+        [
+          "Daily focus",
+          tasks.filter((t) => t.focus && !t.done),
+          count + " of 3",
+        ],
+        ["Up next", tasks.filter((t) => !t.focus && !t.done), ""],
+        ["Completed", tasks.filter((t) => t.done), ""],
+      ]) {
+        const group = document.createElement(
+          name === "Completed" ? "details" : "div",
+        );
+        group.innerHTML =
+          name === "Completed"
+            ? "<summary>Completed (" + rows.length + ")</summary>"
+            : '<div class="heading"><h2>' +
+              name +
+              "</h2><small>" +
+              detail +
+              "</small></div>";
+        list.append(group);
+        if (!rows.length)
+          group.append(
+            name === "Daily focus"
+              ? "Choose Focus beside a task to put it here."
+              : "No tasks here.",
+          );
+        for (const t of rows) {
+          const row = document.createElement("div");
+          row.className = "row";
+          row.innerHTML = '<label><input type="checkbox"><span></span></label>';
+          const box = row.querySelector("input"),
+            title = row.querySelector("span"),
+            meta = document.createElement("small");
+          title.textContent = t.title;
+          meta.textContent = t.meta;
+          title.append(meta);
+          box.checked = t.done;
+          box.onchange = () => {
+            t.done = box.checked;
+            t.focus = false;
+            render(
+              t.done
+                ? "Completed. Reopen from Completed."
+                : "Returned to Up next.",
+              t,
+            );
+          };
+          group.append(row);
+          if (!t.done) {
+            const btn = document.createElement("button");
+            btn.textContent = t.focus ? "Unfocus" : "Focus";
+            btn.setAttribute("aria-label", btn.textContent + " " + t.title);
+            btn.onclick = () => {
+              if (!t.focus && count >= 3) {
+                $("[role=status]").textContent =
+                  "Unfocus a task first. You can choose up to three.";
+                $("[role=status]").scrollIntoView({ block: "nearest" });
+                return;
+              }
+              t.focus = !t.focus;
+              render(
+                t.focus ? "Added to daily focus." : "Returned to Up next.",
+                t,
+              );
+            };
+            row.append(btn);
+          }
+          if (t === target) {
+            if (t.done) group.open = true;
+            (row.querySelector("button") || box).focus();
+          }
+        }
+      }
+      $("[role=status]").textContent = message;
+    }
+    $("form").onsubmit = (e) => {
+      e.preventDefault();
+      const field = $("form input");
+      tasks.unshift({ title: field.value.trim(), meta: "No deadline" });
+      field.value = "";
+      render("Added to Up next.");
+      field.focus();
+    };
+    $("#theme").onclick = (e) =>
+      (e.target.textContent = document.body.classList.toggle("dark")
+        ? "Light mode"
+        : "Dark mode");
+    for (const btn of document.querySelectorAll("nav button"))
+      btn.onclick = () => {
+        $("nav [aria-current]").removeAttribute("aria-current");
+        btn.setAttribute("aria-current", "page");
+        const page = btn.textContent;
+        $("h1").textContent = page;
+        $("section").hidden = page === "Schedule";
+        $("aside").hidden = page === "Tasks";
+        $(".layout").style.display = page === "Today" ? "" : "block";
+        $("aside h2").hidden = page === "Schedule";
+      };
+    render();
+  </script>
+</html>
