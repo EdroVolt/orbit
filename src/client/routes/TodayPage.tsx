@@ -116,6 +116,7 @@ export function TodayPage() {
         review={() => go("Inbox", { filter: "Action" })}
       />
       <Agenda
+        now={nowTick}
         brief={brief}
         edit={openDraft}
         features={features}

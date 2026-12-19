@@ -1,3 +1,5 @@
+import { nextMeeting } from "./meeting.ts";
+import { MeetingPrep } from "./MeetingPrep.tsx";
 import { Related } from "./Related.tsx";
 import { useState } from "react";
 import { category, type BriefingSummary } from "../../../shared/brief.ts";
@@ -7,12 +9,14 @@ import { when } from "./when.ts";
 import { LinkedRow } from "./LinkedRow.tsx";
 
 export function Agenda({
+  now,
   brief,
   edit,
   features,
   api,
   items,
 }: {
+  now: number;
   brief: BriefingSummary;
   edit: (item: DraftRecord) => void;
   features: FeaturesState;
@@ -32,6 +36,9 @@ export function Agenda({
     }
   });
   const meetings = features.meetings;
+  const upcoming = features.calendarError
+    ? undefined
+    : nextMeeting(meetings, now);
   const start = (i: OrbitRecord) =>
     Date.parse(
       i.due || (i.notes?.length === 10 ? i.notes + "T00:00" : i.notes || ""),
@@ -70,6 +77,14 @@ export function Agenda({
                   : " upcoming meetings")}{" "}
             · {waiting.length} waiting
           </p>
+          {upcoming && (
+            <MeetingPrep
+              key={upcoming.id}
+              meeting={upcoming}
+              items={items}
+              edit={edit}
+            />
+          )}
           {features.ai && (
             <Related
               key={brief.open[0]?.title}
