@@ -61,7 +61,10 @@ export function briefing(
   const byDate = (a: OrbitRecord, b: OrbitRecord) =>
     Date.parse(b.updated || "") - Date.parse(a.updated || "");
   const tasks = items.filter((x) => x.kind === "task");
-  const due = (x: OrbitRecord) => Date.parse(x.due || "") || Infinity;
+  const due = (x: OrbitRecord) => {
+    const time = Date.parse(x.due || "");
+    return Number.isFinite(time) ? time : Infinity;
+  };
   const overdue = (x: OrbitRecord) => due(x) < +now;
   const rank = (x: OrbitRecord) =>
     overdue(x) ? 0 : today(x.due) ? 1 : x.priority === "High" ? 2 : 3;
