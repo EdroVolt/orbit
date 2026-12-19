@@ -1,6 +1,6 @@
 // Only the empty capture form and script are cached.
 // Bump when changing either capture asset.
-const version = 3;
+const version = 4;
 const shell = "orbit-capture-v" + version;
 const assets = ["/offline.html", "/offline.js"];
 async function complete(name) {
@@ -51,8 +51,49 @@ async function fallback(path, response) {
   }
   return response;
 }
+async function sharePreview(request) {
+  const template = await caches.match("/offline.html", { cacheName: shell });
+  if (!template)
+    return new Response("Open Orbit online first, then share again.", {
+      status: 503,
+    });
+  const data = await request.formData();
+  const parts = ["title", "text", "url"]
+    .map((key) => data.get(key))
+    .filter((value) => typeof value === "string")
+    .map((value) => value.trim().replace(/\s+/g, " "))
+    .filter(Boolean);
+  const draft = [...new Set(parts)]
+    .join(" ")
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+  const html = (await template.text())
+    .replace("Orbit · Offline", "Orbit · Share")
+    .replace("Orbit is offline", "Review shared task")
+    .replace("Retry connection", "Cancel")
+    .replace("<input", () => '<input value="' + draft + '"');
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html;charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy":
+        "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    },
+  });
+}
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
+  if (
+    url.origin === self.location.origin &&
+    url.pathname === "/share" &&
+    event.request.method === "POST" &&
+    event.request.mode === "navigate"
+  ) {
+    event.respondWith(sharePreview(event.request));
+    return;
+  }
   if (url.origin !== self.location.origin || event.request.method !== "GET")
     return;
   const home = event.request.mode === "navigate" && url.pathname === "/";

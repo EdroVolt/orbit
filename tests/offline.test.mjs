@@ -2,12 +2,84 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import assert from "node:assert/strict";
+test("shared content stays in an escaped preview until explicit save", async () => {
+  let handle;
+  script("sw.js", {
+    self: {
+      location: { origin: "https://orbit.test" },
+      addEventListener(name, fn) {
+        if (name === "fetch") handle = fn;
+      },
+    },
+    URL,
+    Response,
+    Set,
+    caches: {
+      match: async (path) =>
+        new Response(
+          readFileSync(new URL("../public" + path, import.meta.url)),
+        ),
+    },
+  });
+  const data = new FormData();
+  data.set("title", '"><img src=x>');
+  data.set("text", "https://example.org");
+  data.set("url", "https://example.org");
+  let response;
+  handle({
+    request: {
+      mode: "navigate",
+      method: "POST",
+      url: "https://orbit.test/share",
+      formData: async () => data,
+    },
+    respondWith(p) {
+      response = p;
+    },
+  });
+  const preview = await response;
+  assert.equal(preview.headers.get("cache-control"), "no-store");
+  const html = await preview.text();
+  assert.ok(html.includes("&lt;img"));
+  assert.ok(!html.includes("<img"));
+  assert.equal(html.split("https://example.org").length, 2);
+  assert.ok(html.includes("Cancel"));
+});
 function script(name, globals) {
   runInNewContext(
     readFileSync(new URL("../public/" + name, import.meta.url), "utf8"),
     globals,
   );
 }
+test("share cancellation writes nothing and explicit save queues the edited title once", () => {
+  const input = { value: "shared" },
+    a = {},
+    form = {},
+    status = {},
+    saved = [],
+    routes = [];
+  const ctx = {
+    document: { querySelector: (q) => ({ input, a, form })[q] ?? status },
+    crypto,
+    localStorage: { setItem: (...args) => saved.push(args) },
+    location: { pathname: "/share", replace: (path) => routes.push(path) },
+    addEventListener: () => {},
+  };
+  script("offline.js", ctx);
+  const e = { preventDefault() {} };
+  a.onclick(e);
+  assert.deepEqual(routes, ["/"]);
+  assert.equal(saved.length, 0);
+  input.value = "a".repeat(501);
+  form.onsubmit(e);
+  assert.equal(saved.length, 0);
+  input.value = "  edited  ";
+  form.onsubmit(e);
+  form.onsubmit(e);
+  assert.equal(saved.length, 1);
+  assert.match(saved[0][0], /^orbit\.capture\./);
+  assert.equal(saved[0][1], "edited");
+});
 test("Offline retry ignores whitespace but protects edits and storage failures", () => {
   const field = { value: "   " },
     form = {},
