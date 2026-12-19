@@ -3,6 +3,8 @@ import { Radio, Clock3, ArrowUpRight, ChevronRight } from "lucide-react";
 import type { OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord, SessionRecord } from "../../api/client.ts";
 import { formatDate } from "../../api/client.ts";
+import { ACTIVITY_SOURCES } from "../../../shared/constants.ts";
+import { assistantActivity } from "./assistantActivity.ts";
 
 export function Sessions({
   sessions,
@@ -15,38 +17,70 @@ export function Sessions({
   projects: OrbitRecord[];
   edit: (item: DraftRecord) => void;
 }) {
-  const [scope, setScope] = useState("All projects");
-  const agents = ["Codex", "Claude Code", "Antigravity"];
-  const inScope = (s: { project?: string }) =>
-    scope === "All projects" || s.project === scope;
-  const records = items.filter(
-    (i) =>
-      inScope(i) &&
-      ["update", "decision"].includes(i.kind) &&
-      !!i.source &&
-      agents.includes(i.source),
+  const [scope, setScope] = useState("");
+  const [assistant, setAssistant] = useState("");
+  const { agents, records, events } = assistantActivity(
+    items,
+    sessions,
+    scope,
+    assistant,
   );
-  const events = sessions.filter(inScope);
+  const filtered = !!(scope || assistant);
   return (
     <>
       <section>
         <header>
           <Radio />
           <h2>Assistant activity</h2>
+        </header>
+        <div className="grid gap-3 sm:grid-cols-2">
           <select
-            className="scope"
+            className="min-w-0 rounded-xl border bg-transparent p-3"
             aria-label="Filter projects"
             value={scope}
             onChange={(e) => setScope(e.target.value)}
           >
-            <option>All projects</option>
+            <option value="">All projects</option>
+            {scope && !projects.some((p) => p.id === scope) && (
+              <option value={scope}>Unavailable project</option>
+            )}
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
               </option>
             ))}
           </select>
-        </header>
+          <select
+            className="min-w-0 rounded-xl border bg-transparent p-3"
+            aria-label="Filter assistants"
+            value={assistant}
+            onChange={(e) => setAssistant(e.target.value)}
+          >
+            <option value="">All assistants</option>
+            {ACTIVITY_SOURCES.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 my-3">
+          <span role="status">
+            {events.length} {events.length === 1 ? "session" : "sessions"} ·{" "}
+            {records.length} {records.length === 1 ? "note" : "notes"}
+          </span>
+          <button
+            type="button"
+            className="font-semibold p-2 disabled:opacity-50"
+            disabled={!filtered}
+            onClick={() => {
+              setAssistant("");
+              setScope("");
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
         {agents.map((a) => {
           const last = events.find((x) => x.source === a);
           const update = records.find((x) => x.source === a);
@@ -105,8 +139,9 @@ export function Sessions({
         ))}
         {!events.length && (
           <p>
-            Start a new assistant session in a configured project to see its
-            activity.
+            {filtered
+              ? "No sessions match these filters."
+              : "Start a new assistant session in a configured project to see its activity."}
           </p>
         )}
       </section>
@@ -125,13 +160,19 @@ export function Sessions({
             <span className="label">
               <strong>{i.title}</strong>
               <small>
-                {i.source} · {formatDate(i.updated)}
+                {i.source} · {formatDate(i.updated || i.created)}
               </small>
             </span>
             <ChevronRight />
           </button>
         ))}
-        {!records.length && <p>No handoffs yet.</p>}
+        {!records.length && (
+          <p>
+            {filtered
+              ? "No handoffs or decisions match these filters."
+              : "No handoffs yet."}
+          </p>
+        )}
       </section>
     </>
   );
