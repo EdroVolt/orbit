@@ -11,6 +11,10 @@ updates:
         dependency-type: production
       development-dependencies:
         dependency-type: development
+    ignore:
+      # Keep TypeScript on 6.x until @typescript-eslint/parser and scripts/typecheck.mjs support TS 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
