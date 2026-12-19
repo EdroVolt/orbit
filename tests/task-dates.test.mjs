@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import { briefing } from "../src/shared/brief.ts";
 import { taskDates } from "../src/client/features/planner/taskDates.ts";
 
+test("epoch is a deadline, not a missing date", () => {
+  const task = { kind: "task", due: new Date(0).toISOString() };
+  const now = new Date(1000);
+  const views = taskDates(briefing([task], [], now), +now);
+  assert.deepEqual(views.Overdue, [task]);
+  assert.deepEqual(views["No date"], []);
+});
+
 test("open task filters follow local deadlines and exclude completed work", () => {
   for (const day of [
     new Date(2026, 11, 31, 12),
