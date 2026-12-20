@@ -1,18 +1,4 @@
 @layer components {
-  @media (max-width: 960px) {
-    nav .hamb {
-      gap: 5px;
-      justify-content: center;
-    }
-    nav .hamb .mobile-mark {
-      width: 32px;
-      height: 32px;
-      background: var(--accent);
-      color: var(--bg);
-      border-radius: 9px;
-      padding: 5px;
-    }
-  }
   @media (max-width: 700px) {
     main {
       background: var(--bg);

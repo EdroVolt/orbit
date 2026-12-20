@@ -1,6 +1,6 @@
 import { Button } from "../components/ui/button.tsx";
 import type { ReactNode } from "react";
-import { Orbit, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   Sidebar,
   SidebarTrigger,
@@ -44,10 +44,6 @@ export function AppSidebar({ page }: { page: string }) {
   return (
     <Sidebar>
       <SidebarHeader>
-        <div className="wordmark">
-          <Orbit aria-hidden="true" />
-          <span className={rail ? "sr-only" : undefined}>Orbit</span>
-        </div>
         <SidebarTrigger />
       </SidebarHeader>
       <SidebarContent aria-label="Workspace">

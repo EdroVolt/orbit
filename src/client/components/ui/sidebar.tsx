@@ -1,5 +1,4 @@
 import * as React from "react";
-import { PanelLeftOpen, PanelLeftClose, X, Menu, Orbit } from "lucide-react";
 import { Button } from "./button.tsx";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "./sheet.tsx";
 import {
@@ -137,30 +136,43 @@ function SidebarTrigger({ mobileMenu = false }: { mobileMenu?: boolean }) {
       : open
         ? "Collapse sidebar"
         : "Expand sidebar";
-  return (
+  const expanded = isMobile ? openMobile : open;
+  const trigger = (
     <Button
       variant="plain"
       type="button"
-      className={mobileMenu ? "hamb" : undefined}
+      className={mobileMenu ? "hamb" : "wordmark"}
       data-sidebar="trigger"
-      title={label}
       aria-label={label}
-      aria-expanded={isMobile ? openMobile : open}
+      aria-expanded={expanded}
       onClick={toggleSidebar}
     >
-      {mobileMenu ? (
-        <>
-          <Orbit className="mobile-mark" />
-          <Menu />
-        </>
-      ) : isMobile ? (
-        <X />
-      ) : open ? (
-        <PanelLeftClose />
-      ) : (
-        <PanelLeftOpen />
-      )}
+      <svg
+        className="orbit-mark"
+        viewBox="0 0 28 28"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <g className="orbit-track">
+          <circle cx="14" cy="14" r="11" />
+          <circle cx="21.78" cy="6.22" r="2.6" fill="var(--accent)" />
+          <circle cx="6.22" cy="21.78" r="2.6" fill="var(--accent)" />
+        </g>
+        <circle className="orbit-core" cx="14" cy="14" r="4" />
+      </svg>
+      {!mobileMenu && <span aria-hidden="true">Orbit</span>}
     </Button>
+  );
+  if (isMobile || mobileMenu) return trigger;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={8}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 function SidebarMenuButton({
