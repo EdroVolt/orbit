@@ -1,6 +1,6 @@
 // Only the empty capture form and script are cached.
 // Bump when changing either capture asset.
-const version = 5;
+const version = 6;
 const shell = "orbit-capture-v" + version;
 const assets = ["/offline.html", "/offline.js"];
 async function complete(name) {
@@ -136,7 +136,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification("Orbit", {
       body: "You have a task due. Open Orbit to review it.",
-      icon: "/icon-192.png",
+      icon: "/icon-192.png?v=2",
       tag,
     }),
   );
