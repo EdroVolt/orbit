@@ -180,3 +180,160 @@ test("work operations enforce current parent and record restrictions, including 
   );
   assert.deepEqual(await work(), []);
 });
+
+test("owner preview and confirmation bind the exact eligible project contents", async (t) => {
+  const { store, db, seed } = fixture(t);
+  migrate(db);
+  const call = await serve(t, store);
+  const create = async (body) => {
+    const response = await call("items", "POST", body);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const project = (
+    await create({
+      kind: "project",
+      title: "Research",
+      privacyChange: { mode: "private" },
+    })
+  ).id;
+  const owner = async (id) =>
+    (await (await call("items")).json()).find((item) => item.id === id);
+  const work = async () => await (await call("work")).json();
+  const parent = (await owner(project)).access;
+  assert.equal(parent.mode, "private");
+  const child = (
+    await create({
+      ...draft,
+      project,
+      privacyChange: { parent: parent.revision, mode: "inherit" },
+    })
+  ).id;
+  seed("decision", { kind: "decision", project, title: "Plan" });
+  seed("private", { project });
+  restrict(db, "private");
+  seed("pending", { project });
+  db.prepare(
+    "INSERT INTO item_privacy(id,evidence) VALUES('pending','strong')",
+  ).run();
+  seed("message", { kind: "message", project });
+  assert.deepEqual(await work(), []);
+  const payload = {
+    privacyChange: { revision: parent.revision, mode: "inherit" },
+  };
+  const save = (confirmation) =>
+    call("items/" + project, "PATCH", {
+      privacyChange: { ...payload.privacyChange, confirmation },
+    });
+  assert.equal((await save()).status, 409);
+  const preview = async () =>
+    (await call("privacy/preview/" + project, "POST", payload)).json();
+  const initial = await preview();
+  assert.deepEqual(initial.titles.sort(), ["Plan", "Research", "example"]);
+  assert.deepEqual(await work(), []);
+  seed("decision", {
+    kind: "decision",
+    project,
+    title: "Plan",
+    notes: "new content",
+  });
+  assert.equal((await save(initial.revision)).status, 409);
+  assert.equal((await owner(project)).access.mode, "private");
+  const current = await preview();
+  assert.equal((await save(current.revision)).status, 200);
+  const visible = await work();
+  assert.deepEqual(visible.map((i) => i.title).sort(), current.titles.sort());
+  assert.equal(
+    visible.some((item) => "access" in item || "privacyChange" in item),
+    false,
+  );
+  assert.equal((await owner(child)).access.visible, true);
+  assert.equal((await owner("private")).access.visible, false);
+  assert.equal((await owner("pending")).access.pending, true);
+  assert.equal((await save(current.revision)).status, 409);
+  assert.equal(
+    (
+      await call("work/" + child, "PATCH", {
+        privacyChange: { mode: "private" },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await call("work", "POST", {
+        ...draft,
+        privacyChange: { mode: "private" },
+      })
+    ).status,
+    400,
+  );
+});
+
+test("moving and sharing individual work rejects stale destinations and changed drafts", async (t) => {
+  const { store, db, seed } = fixture(t);
+  migrate(db);
+  seed("p", { kind: "project" });
+  seed("q", { kind: "project" });
+  seed("a", { kind: "update", project: "p" });
+  restrict(db, "p");
+  const call = await serve(t, store);
+  const access = async (id) =>
+    (await (await call("items")).json()).find((i) => i.id === id).access;
+  const move = {
+    project: "q",
+    privacyChange: {
+      revision: (await access("a")).revision,
+      mode: "private",
+      parent: (await access("q")).revision,
+    },
+  };
+  seed("q", { kind: "project", title: "renamed" });
+  assert.equal((await call("items/a", "PATCH", move)).status, 409);
+  assert.equal(store.get("a").project, "p");
+  move.privacyChange.parent = (await access("q")).revision;
+  assert.equal((await call("items/a", "PATCH", move)).status, 200);
+  assert.equal((await access("a")).visible, false);
+  const share = {
+    privacyChange: {
+      mode: "inherit",
+      revision: (await access("a")).revision,
+      parent: move.privacyChange.parent,
+    },
+  };
+  const preview = await (await call("privacy/preview/a", "POST", share)).json();
+  share.privacyChange.confirmation = preview.revision;
+  assert.equal(
+    (await call("items/a", "PATCH", { ...share, notes: "changed" })).status,
+    409,
+  );
+  assert.equal((await call("items/a", "PATCH", share)).status, 200);
+  assert.equal((await access("a")).visible, true);
+  const old = await access("a");
+  assert.equal(
+    (
+      await call("items/a", "PATCH", {
+        privacyChange: {
+          mode: "private",
+          revision: old.revision,
+          parent: move.privacyChange.parent,
+        },
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await call("work/a", "PATCH", { title: "no" })).status, 404);
+  assert.equal(
+    (
+      await call("items/a", "PATCH", {
+        privacyChange: {
+          mode: "inherit",
+          revision: old.revision,
+          parent: move.privacyChange.parent,
+        },
+      })
+    ).status,
+    409,
+  );
+  assert.equal((await access("a")).visible, false);
+});

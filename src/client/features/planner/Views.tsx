@@ -1,3 +1,4 @@
+import { AccessBadge } from "../editor/AccessField.tsx";
 import { Card, CardTitle } from "../../components/ui/card.tsx";
 import {
   ToggleGroup,
@@ -89,6 +90,7 @@ export function Views({
               <Button variant="plain" type="button" onClick={() => go(p.id)}>
                 <strong>{p.title} ↗</strong>
               </Button>
+              <AccessBadge item={p} />
               {items
                 .filter(
                   (i) => i.project === p.id && i.kind === "task" && !i.done,

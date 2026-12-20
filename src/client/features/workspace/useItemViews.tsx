@@ -1,3 +1,4 @@
+import { AccessBadge } from "../editor/AccessField.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
 import { Checkbox } from "../../components/ui/checkbox.tsx";
@@ -72,6 +73,9 @@ export function useItemViews({
                 .filter(Boolean)
                 .join("  ·  ")}
             </small>
+            {(i.kind === "project" || (i.access && !i.access.visible)) && (
+              <AccessBadge item={i} />
+            )}
           </Button>
           {i.due && !i.done && (
             <Clock3 className={Date.parse(i.due) < nowTick ? "late" : ""} />

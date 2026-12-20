@@ -1,3 +1,4 @@
+import { AccessBadge } from "../features/editor/AccessField.tsx";
 import { useParams } from "@tanstack/react-router";
 import { KIND_LABELS } from "../api/client.ts";
 import { Markdown } from "../components/Markdown.tsx";
@@ -20,6 +21,7 @@ export function ProjectDetailPage() {
   return (
     <>
       <h1>{current.title}</h1>
+      <AccessBadge item={current} />
       <Markdown text={current.notes} />
       <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={() => add("update", current.id)}>

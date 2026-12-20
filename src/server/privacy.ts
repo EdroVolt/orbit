@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { WORK_KINDS } from "../shared/constants.ts";
-import type { OrbitRecord } from "../shared/contracts.ts";
+import type { OrbitRecord, OwnerAccess } from "../shared/contracts.ts";
 import type { ItemStore } from "./store.ts";
 
 export function privacyReady(db: DatabaseSync) {
@@ -110,14 +110,16 @@ export function restrict(db: DatabaseSync, id: string) {
 }
 
 export function accessPolicy(store: ItemStore) {
-  const blocked = new Set(
-    store.db
-      .prepare(
-        "SELECT id FROM item_privacy WHERE restricted=1 OR (reviewed=0 AND evidence='strong')",
-      )
-      .all()
-      .map((row) => row.id),
-  );
+  const paused = !privacyReady(store.db);
+  const restricted = new Set<string>();
+  const pending = new Set<string>();
+  for (const row of store.db
+    .prepare("SELECT id,restricted,evidence,reviewed FROM item_privacy")
+    .all()) {
+    if (row.restricted) restricted.add(String(row.id));
+    if (row.evidence === "strong" && !row.reviewed) pending.add(String(row.id));
+  }
+  const blocked = (id: string) => restricted.has(id) || pending.has(id);
   const projects = new Map<string, boolean>();
   const allowedProject = (id: string) => {
     const cached = projects.get(id);
@@ -127,19 +129,30 @@ export function accessPolicy(store: ItemStore) {
       parent?.kind === "project" &&
       parent.id === id &&
       !parent.project &&
-      !blocked.has(id);
+      !blocked(id);
     projects.set(id, allowed);
     return allowed;
   };
   function visible(item: OrbitRecord) {
     return (
       (WORK_KINDS as readonly string[]).includes(item.kind) &&
-      !blocked.has(item.id) &&
+      !blocked(item.id) &&
       (!item.project ||
         (item.kind !== "project" && allowedProject(item.project)))
     );
   }
-  return { visible, allowedProject };
+  function describe(item: OrbitRecord): OwnerAccess {
+    const state = {
+      mode: restricted.has(item.id)
+        ? ("private" as const)
+        : ("inherit" as const),
+      visible: visible(item),
+      pending: pending.has(item.id),
+      paused,
+    };
+    return { ...state, revision: revision([item, state]) };
+  }
+  return { visible, allowedProject, describe, blocked };
 }
 
 // Explicit projection keeps URLs, owner-only references and future fields private.
@@ -173,4 +186,9 @@ export function workView({
     completedAt,
     archived,
   };
+}
+export function revision(value: unknown) {
+  const digest = createHash("sha256");
+  digest.update(JSON.stringify(value));
+  return digest.digest("hex");
 }
