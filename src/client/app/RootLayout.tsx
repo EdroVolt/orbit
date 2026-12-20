@@ -308,6 +308,14 @@ export function RootLayout() {
           </div>
         )}
         <EditorModal
+          onArchive={async (item) => {
+            const ok = await optimisticPatch(
+              item,
+              { archived: !item.archived },
+              item.archived ? "Message restored" : "Message archived",
+            );
+            if (ok) closeDraft();
+          }}
           draft={draft}
           items={workspace.items}
           projects={projects}

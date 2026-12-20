@@ -6,6 +6,7 @@ import "@fontsource-variable/inter";
 import "./styles/style.css";
 import "./styles/planner.css";
 import "./styles/today.css";
+import "./styles/details.css";
 import { createOrbitQueryClient } from "./api/queries.ts";
 import { resolveLegacyHash } from "./lib/ui.ts";
 import { createOrbitRouter } from "./router.tsx";
