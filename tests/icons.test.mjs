@@ -103,4 +103,5 @@ test("invalid artwork keeps the previous preview until the next valid save", () 
   svg = Buffer.concat([asset("orbit.svg"), Buffer.from(" ")]);
   watcher.emit("change", "/public/orbit.svg");
   assert.notEqual(preview(), original);
+  assert.equal(preview(), iconAssets(svg).rewrite('"/orbit.svg"'));
 });
