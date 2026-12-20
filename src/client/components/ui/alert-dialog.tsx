@@ -56,7 +56,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "radix-dialog fixed top-1/2 left-1/2 z-50 w-[min(480px,94vw)] max-h-[92dvh] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5 text-[var(--ink)] shadow-xl outline-none",
+          "group/alert-dialog-content radix-dialog fixed top-1/2 left-1/2 z-50 w-[min(480px,94vw)] max-h-[92dvh] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5 text-[var(--ink)] shadow-xl outline-none",
           className,
         )}
         {...props}
@@ -134,7 +134,7 @@ function AlertDialogMedia({
     <div
       data-slot="alert-dialog-media"
       className={cn(
-        "mb-2 inline-flex size-16 items-center justify-center rounded-md bg-muted sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-8",
+        "mb-2 inline-flex size-16 items-center justify-center rounded-md bg-[var(--bg)] sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-8",
         className,
       )}
       {...props}

@@ -8,19 +8,17 @@ import { Label } from "../../components/ui/label.tsx";
 import { Textarea } from "../../components/ui/textarea.tsx";
 import { Sheet, SheetContent } from "../../components/ui/sheet.tsx";
 import { AlertDialog } from "../../components/ui/alert-dialog.tsx";
-import { detailView, PRESETS } from "./details.ts";
+import { ReminderField } from "./ReminderField.tsx";
+import { DiscardConfirmation } from "./DiscardConfirmation.tsx";
+import { detailView, messageChanged } from "./details.ts";
 import { EditorHeader } from "./EditorHeader.tsx";
 import { DeleteConfirmation } from "./DeleteConfirmation.tsx";
 import { useEffect, useState, useRef } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button.tsx";
 import { Dialog, DialogContent } from "../../components/ui/dialog.tsx";
-import { reminderPreset, type OrbitRecord } from "../../lib/ui.ts";
-import {
-  fromDateTimeLocal,
-  toDateTimeLocal,
-  type DraftRecord,
-} from "../../api/client.ts";
+import { type OrbitRecord } from "../../lib/ui.ts";
+import { type DraftRecord } from "../../api/client.ts";
 
 export type { DraftRecord };
 
@@ -47,7 +45,9 @@ export function EditorModal({
   onArchive,
   onDelete,
 }: EditorModalProps) {
-  const [editing, setEditing] = useState(false);
+  const [reader, setReader] = useState<DraftRecord | null>(null);
+  const editing = !!reader;
+  const [discard, setDiscard] = useState(false);
   const trigger = useRef<HTMLElement | null>(null);
   const view = detailView(draft, editing);
   const panel = view !== "dialog";
@@ -64,7 +64,8 @@ export function EditorModal({
   const [localError, setLocalError] = useState("");
 
   useEffect(() => {
-    setEditing(false);
+    setReader(null);
+    setDiscard(false);
     setConfirmDelete(false);
     setLocalError("");
   }, [draft?.id, draft?.kind]);
@@ -77,11 +78,21 @@ export function EditorModal({
     if (localError) setLocalError("");
     if (draft) onChange({ ...draft, [key]: value });
   };
+  const leave = () => {
+    setDiscard(false);
+    setLocalError("");
+    if (reader) {
+      onChange(reader);
+      setReader(null);
+    } else onClose();
+  };
   const close = () => {
     if (busy) return;
-    setConfirmDelete(false);
-    setLocalError("");
-    onClose();
+    if (reader && messageChanged(reader, draft)) {
+      setDiscard(true);
+      return;
+    }
+    leave();
   };
 
   const displayAlert = [localError, alertMessage].filter(Boolean).join(" · ");
@@ -215,35 +226,11 @@ export function EditorModal({
                   </Label>
                 )}
                 {draft.kind === "task" && (
-                  <div className="field-block">
-                    <Label htmlFor="orbit-remind-at">Remind me</Label>
-                    <div
-                      className="presets"
-                      role="group"
-                      aria-label="Reminder presets"
-                    >
-                      {PRESETS.map(([preset, label]) => (
-                        <Button
-                          variant="plain"
-                          type="button"
-                          key={preset}
-                          disabled={busy}
-                          onClick={() => field("due", reminderPreset(preset))}
-                        >
-                          {label}
-                        </Button>
-                      ))}
-                    </div>
-                    <Input
-                      id="orbit-remind-at"
-                      type="datetime-local"
-                      disabled={busy}
-                      value={toDateTimeLocal(draft.due)}
-                      onChange={(e) =>
-                        field("due", fromDateTimeLocal(e.target.value))
-                      }
-                    />
-                  </div>
+                  <ReminderField
+                    busy={busy}
+                    due={draft.due}
+                    change={(value) => field("due", value)}
+                  />
                 )}
               </>
             )}
@@ -258,7 +245,7 @@ export function EditorModal({
                   type="button"
                   variant="outline"
                   disabled={busy}
-                  onClick={() => setEditing(true)}
+                  onClick={() => setReader(draft)}
                 >
                   Edit
                 </Button>
@@ -321,6 +308,12 @@ export function EditorModal({
                 </Button>
               )}
             </div>
+            {discard && (
+              <DiscardConfirmation
+                cancel={() => setDiscard(false)}
+                discard={leave}
+              />
+            )}
             {draft.id && (
               <AlertDialog
                 open={confirmDelete}

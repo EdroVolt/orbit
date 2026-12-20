@@ -42,6 +42,9 @@
     min-width: 0;
     outline: none;
   }
+  nav input:focus-visible {
+    outline: none;
+  }
   nav label:focus-within {
     color: var(--accent);
   }
@@ -153,13 +156,15 @@
   }
   nav > button:not([data-slot="button"]) {
     justify-content: center;
-    min-width: 32px;
+    min-width: 42px;
+    border-radius: 9px;
     min-height: 42px;
   }
 
   article > section:not(.digest),
   .gridview section {
     border: 0;
+    background: transparent;
     padding-inline: 0;
   }
   .row:is(button, a):hover,

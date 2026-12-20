@@ -93,7 +93,11 @@ export function Palette({
                 event.stopPropagation();
             }}
           />
-          <CommandList className="palette-list" label="Commands">
+          <CommandList
+            hidden={!actions.length}
+            className="palette-list"
+            label="Commands"
+          >
             {actions.map((cmd) => (
               <CommandItem
                 key={cmd.id}

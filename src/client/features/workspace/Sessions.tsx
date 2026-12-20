@@ -41,7 +41,7 @@ export function Sessions({
         </CardHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <NativeSelect
-            className="min-w-0 rounded-xl border bg-transparent p-3"
+            className="min-w-0 rounded-xl border p-3"
             aria-label="Filter projects"
             value={scope}
             onChange={(e) => setScope(e.target.value)}
@@ -59,7 +59,7 @@ export function Sessions({
             ))}
           </NativeSelect>
           <NativeSelect
-            className="min-w-0 rounded-xl border bg-transparent p-3"
+            className="min-w-0 rounded-xl border p-3"
             aria-label="Filter assistants"
             value={assistant}
             onChange={(e) => setAssistant(e.target.value)}

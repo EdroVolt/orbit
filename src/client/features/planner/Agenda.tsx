@@ -1,6 +1,6 @@
 import { Button } from "../../components/ui/button.tsx";
 import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
-import { currentWeek, localDay } from "./daily.ts";
+import { localDay } from "./daily.ts";
 import { nextMeeting } from "./meeting.ts";
 import { MeetingPrep } from "./MeetingPrep.tsx";
 import { Related } from "./Related.tsx";
@@ -8,7 +8,7 @@ import { useState } from "react";
 import { category, type BriefingSummary } from "../../../shared/brief.ts";
 import { type OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord, FeaturesState } from "../../api/client.ts";
-import { scheduleDays } from "./schedule.ts";
+import { scheduleDays, scheduleRange } from "./schedule.ts";
 import { LinkedRow } from "./LinkedRow.tsx";
 
 export function Agenda({
@@ -39,14 +39,20 @@ export function Agenda({
     }
   });
   const [expanded, setExpanded] = useState(false);
+  const [rolling, setRolling] = useState(false);
+  const range = scheduleRange(now, rolling);
   const meetings = features.calendarError ? [] : features.meetings;
   const upcoming = features.calendarError
     ? undefined
-    : nextMeeting(meetings, now);
+    : nextMeeting(
+        meetings.filter((m) => Date.parse(m.notes || "") < range.end),
+        now,
+      );
   const { groups, count, meetingCount } = scheduleDays(
     meetings,
-    brief.dueToday,
+    brief.open,
     expanded,
+    range,
   );
   const waiting = brief.messages.filter((i) => category(i) === "Waiting");
   return (
@@ -71,8 +77,12 @@ export function Agenda({
       </CardHeader>
       {visible && (
         <>
-          <div className="week" role="group" aria-label="Current week">
-            {currentWeek(now).map((date) => (
+          <div
+            className="week"
+            role="group"
+            aria-label={rolling ? "Next 7 days" : "Current week"}
+          >
+            {range.dates.map((date) => (
               <span
                 key={+date}
                 aria-current={
@@ -91,7 +101,18 @@ export function Agenda({
                 (meetingCount === 1
                   ? " upcoming meeting"
                   : " upcoming meetings")}{" "}
-            · {waiting.length} waiting
+            · {waiting.length} waiting ·{" "}
+            <Button
+              type="button"
+              variant="plain"
+              className="text-[var(--accent)] underline-offset-2 hover:underline"
+              onClick={() => {
+                setRolling(!rolling);
+                setExpanded(false);
+              }}
+            >
+              {rolling ? "This week" : "Next 7 days"}
+            </Button>
           </p>
           {upcoming && (
             <MeetingPrep

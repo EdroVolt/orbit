@@ -83,8 +83,11 @@ export function useWorkspaceState() {
   }, []);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#18272d" : "#f3f7f7");
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((meta) =>
+        meta.setAttribute("content", dark ? "#18272d" : "#f3f7f7"),
+      );
   }, [dark]);
 
   useEffect(() => {

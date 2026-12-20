@@ -27,12 +27,13 @@ export function TodayPage() {
     <>
       <div className="day-title">
         <div>
-          {profileName.trim() && (
-            <span className="greeting">
-              Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}
-              , {profileName.trim().split(/\s+/)[0]} ·{" "}
-            </span>
-          )}
+          <span className="greeting">
+            Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}
+            {profileName.trim()
+              ? ", " + profileName.trim().split(/\s+/)[0]
+              : ""}{" "}
+            ·{" "}
+          </span>
           <time>
             {formatDate(nowTick, {
               weekday: "long",

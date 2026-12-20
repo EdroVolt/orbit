@@ -32,6 +32,13 @@
     font-size: 14px;
     color: var(--sub);
   }
+  .focus-list > .flex {
+    gap: 8px;
+  }
+  .focus-list .focus-action {
+    font-size: 14px;
+    padding: 8px;
+  }
   .focus-list > p {
     padding-bottom: 12px;
   }

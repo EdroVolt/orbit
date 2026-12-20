@@ -87,14 +87,14 @@ function FocusList({ day }: { day: string }) {
             : "On this device until midnight. Deadlines stay unchanged."}
         </p>
         {selected.map((t) => (
-          <div key={t.id} className="flex items-center gap-2">
+          <div key={t.id} className="flex items-center">
             <div className="min-w-0 flex-1">{row(t)}</div>
             <Button
               variant="plain"
               type="button"
-              className="text-sm p-2"
+              className="focus-action"
               ref={restoreFocus(t.id)}
-              aria-label={"Remove from focus: " + t.title}
+              aria-label={"Unfocus: " + t.title}
               onClick={() =>
                 save(
                   ids.filter((id) => id !== t.id),
@@ -110,7 +110,7 @@ function FocusList({ day }: { day: string }) {
           (available.length ? (
             <NativeSelect
               ref={picker}
-              className="w-full min-w-0 rounded-xl border p-3 bg-transparent"
+              className="w-full min-w-0 rounded-xl border p-3"
               aria-label="Add an open task to daily focus"
               value=""
               onChange={(e) => {
@@ -141,13 +141,13 @@ function FocusList({ day }: { day: string }) {
           </Button>
         </CardHeader>
         {available.slice(0, 6).map((t) => (
-          <div key={t.id} className="flex items-center gap-2">
+          <div key={t.id} className="flex items-center">
             <div className="min-w-0 flex-1">{row(t)}</div>
             {ids.length < focusLimit && (
               <Button
                 variant="plain"
                 type="button"
-                className="text-sm p-2"
+                className="focus-action"
                 ref={restoreFocus(t.id)}
                 aria-label={"Focus: " + t.title}
                 onClick={() => save([...ids, t.id], t.id)}

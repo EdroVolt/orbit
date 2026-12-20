@@ -57,10 +57,7 @@ function Button({
       data-size={size}
       className={
         variant === "plain"
-          ? cn(
-              "disabled:pointer-events-none focus-visible:ring-ring/40 focus-visible:ring-2",
-              className,
-            )
+          ? cn("disabled:pointer-events-none disabled:opacity-50", className)
           : cn(buttonVariants({ variant, size, className }))
       }
       {...props}

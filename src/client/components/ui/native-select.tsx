@@ -1,19 +1,11 @@
 import * as React from "react";
 import { cn } from "../../lib/utils.ts";
 
-function NativeSelect({
-  className,
-  size = "default",
-  ...props
-}: Omit<React.ComponentProps<"select">, "size"> & { size?: "sm" | "default" }) {
+function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
   return (
     <select
       data-slot="native-select"
-      data-size={size}
-      className={cn(
-        "disabled:opacity-50 focus-visible:ring-ring/40 focus-visible:ring-2",
-        className,
-      )}
+      className={cn("disabled:opacity-50", className)}
       {...props}
     />
   );
@@ -26,10 +18,7 @@ function NativeSelectOption({
   return (
     <option
       data-slot="native-select-option"
-      className={cn(
-        "disabled:opacity-50 focus-visible:ring-ring/40 focus-visible:ring-2",
-        className,
-      )}
+      className={cn("disabled:opacity-50", className)}
       {...props}
     />
   );
@@ -42,10 +31,7 @@ function NativeSelectOptGroup({
   return (
     <optgroup
       data-slot="native-select-optgroup"
-      className={cn(
-        "disabled:opacity-50 focus-visible:ring-ring/40 focus-visible:ring-2",
-        className,
-      )}
+      className={cn("disabled:opacity-50", className)}
       {...props}
     />
   );

@@ -6,6 +6,7 @@
   max-height: none;
   border-radius: 0;
   border-width: 0 0 0 1px;
+  border-color: var(--line);
   padding: 0 clamp(18px, 2vw, 30px);
   overscroll-behavior: contain;
 }

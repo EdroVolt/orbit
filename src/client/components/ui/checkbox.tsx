@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "../../lib/utils.ts";
-import { Circle, CheckCircle2 } from "lucide-react";
+import { Circle, CheckCircle2, CircleMinus } from "lucide-react";
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
 
 function Checkbox({
@@ -10,18 +10,16 @@ function Checkbox({
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
-      className={cn(
-        "group/check shrink-0 justify-center focus-visible:ring-ring/40 focus-visible:ring-2",
-        className,
-      )}
+      className={cn("group/check shrink-0 justify-center", className)}
       {...props}
     >
-      <Circle className="group-data-[state=checked]/check:hidden" />
+      <Circle className="hidden group-data-[state=unchecked]/check:block" />
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
         className="grid place-content-center text-current transition-none"
       >
-        <CheckCircle2 />
+        <CheckCircle2 className="group-data-[state=indeterminate]/check:hidden" />
+        <CircleMinus className="hidden group-data-[state=indeterminate]/check:block" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

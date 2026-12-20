@@ -9,10 +9,23 @@ export function detailView(
   return draft.kind === "task" || draft.kind === "message" ? "panel" : "dialog";
 }
 
-export const PRESETS: ReadonlyArray<readonly [ReminderPreset, string]> = [
-  ["hour", "+1h"],
-  ["today", "Today 5pm"],
-  ["tomorrow", "Tomorrow 9am"],
-  ["monday", "Next Mon"],
-  ["clear", "Clear"],
-];
+export function reminderOptions(
+  now: Date,
+): ReadonlyArray<readonly [ReminderPreset, string]> {
+  return [
+    ["hour", "+1h"],
+    now.getHours() < 17 ? ["today", "Today 5pm"] : ["twoHours", "+2h"],
+    ["tomorrow", "Tomorrow 9am"],
+    ["monday", "Next Mon"],
+    ["clear", "Clear"],
+  ];
+}
+
+export function messageChanged(before: DraftRecord, after: DraftRecord | null) {
+  return (
+    !after ||
+    before.title !== after.title ||
+    (before.notes ?? "") !== (after.notes ?? "") ||
+    (before.project ?? "") !== (after.project ?? "")
+  );
+}

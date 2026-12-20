@@ -5,7 +5,9 @@ export function Toaster({ dark }: { dark: boolean }) {
       theme={dark ? "dark" : "light"}
       position="bottom-right"
       duration={5000}
-      visibleToasts={1}
+      expand
+      style={{ zIndex: 10 }}
+      visibleToasts={3}
       className="workspace-toaster"
       offset={20}
       mobileOffset={{
@@ -26,9 +28,9 @@ export function Toaster({ dark }: { dark: boolean }) {
     />
   );
 }
-export function showToast(message: string, undo?: () => void) {
+export function showToast(message: string, undo?: () => void, itemId?: string) {
   toast(message, {
-    id: "workspace",
+    id: itemId ? "undo-" + itemId : undo ? undefined : "workspace-status",
     action: undo ? { label: "Undo", onClick: undo } : undefined,
   });
 }

@@ -20,7 +20,7 @@ export function HistoryList({ kind }: { kind: "decision" | "update" }) {
   if (source) sources.add(source);
   const matches = historyResults(records, query, project, source);
   const active = !!query.trim() || project !== null || !!source;
-  const control = "min-w-0 w-full rounded-xl border p-3 bg-transparent";
+  const control = "min-w-0 w-full rounded-xl border p-3";
   return (
     <>
       <h1>{heading}</h1>

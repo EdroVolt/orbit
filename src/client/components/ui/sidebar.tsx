@@ -178,6 +178,7 @@ function SidebarTrigger({ mobileMenu = false }: { mobileMenu?: boolean }) {
 function SidebarMenuButton({
   tooltip,
   isActive,
+  className,
   ...props
 }: React.ComponentProps<typeof Button> & {
   tooltip: string;
@@ -191,7 +192,7 @@ function SidebarMenuButton({
       data-active={isActive}
       aria-current={isActive ? "page" : undefined}
       type="button"
-      className="side-link"
+      className={cn("side-link", className)}
       {...props}
     />
   );
@@ -206,21 +207,33 @@ function SidebarMenuButton({
     button
   );
 }
-function SidebarHeader(props: React.ComponentProps<"div">) {
-  return <div data-slot="sidebar-header" className="side-head" {...props} />;
+function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-header"
+      className={cn("side-head", className)}
+      {...props}
+    />
+  );
 }
-function SidebarContent(props: React.ComponentProps<"div">) {
+function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sidebar-content"
-      className="side-scroll"
+      className={cn("side-scroll", className)}
       role="navigation"
       {...props}
     />
   );
 }
-function SidebarFooter(props: React.ComponentProps<"div">) {
-  return <div data-slot="sidebar-footer" className="side-foot" {...props} />;
+function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-footer"
+      className={cn("side-foot", className)}
+      {...props}
+    />
+  );
 }
 export {
   SidebarProvider,

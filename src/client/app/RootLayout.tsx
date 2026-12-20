@@ -33,7 +33,6 @@ export function RootLayout() {
     query,
     setQuery,
     draft,
-    setDraft,
     quickTitle,
     setQuickTitle,
     quickBusy,
@@ -265,7 +264,7 @@ export function RootLayout() {
           items={workspace.items}
           projects={projects}
           alertMessage={alertMessage}
-          onChange={setDraft}
+          onChange={openDraft}
           onClose={closeDraft}
           onSave={saveItem}
           onDelete={(id) =>

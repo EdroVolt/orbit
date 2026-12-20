@@ -38,7 +38,7 @@ export function HandoffPreview({ project }: { project: OrbitRecord }) {
           </p>
           <Textarea
             ref={field}
-            className="w-full rounded-xl border bg-transparent p-3 font-mono text-sm"
+            className="w-full rounded-xl border p-3 font-mono text-sm"
             aria-label="Handoff text"
             readOnly
             rows={10}

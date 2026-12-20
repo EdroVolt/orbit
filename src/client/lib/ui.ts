@@ -2,7 +2,8 @@ import type { OrbitRecord } from "../../shared/contracts.ts";
 
 export type { OrbitRecord };
 
-export type ReminderPreset = "hour" | "today" | "tomorrow" | "monday" | "clear";
+export type ReminderPreset =
+  "twoHours" | "hour" | "today" | "tomorrow" | "monday" | "clear";
 
 export interface PaletteCommand {
   id: string;
@@ -99,6 +100,8 @@ export function reminderPreset(
 ): string {
   if (preset === "clear") return "";
   const target = new Date(now.getTime());
+  if (preset === "twoHours")
+    return new Date(now.getTime() + 7200000).toISOString();
   if (preset === "hour") {
     target.setMinutes(target.getMinutes() + 60, 0, 0);
     return target.toISOString();

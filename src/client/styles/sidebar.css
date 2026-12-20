@@ -141,12 +141,12 @@
     color: var(--accent);
   }
   .tone-1 {
-    background: #fdebcf;
-    color: #824b13;
+    background: var(--project-amber);
+    color: var(--project-amber-text);
   }
   .tone-2 {
-    background: #deebfc;
-    color: #33577f;
+    background: var(--project-blue);
+    color: var(--project-blue-text);
   }
   .side-foot {
     border-top: 1px solid var(--line);

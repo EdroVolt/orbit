@@ -8,6 +8,10 @@
     --accent: #00695f;
     --tint: #dcf2ec;
     --danger: #b02c3b;
+    --project-amber: #fdebcf;
+    --project-amber-text: #824b13;
+    --project-blue: #deebfc;
+    --project-blue-text: #33577f;
   }
   :root.dark,
   .dark {
@@ -20,6 +24,10 @@
     --accent: #80e1cc;
     --tint: #1a413e;
     --danger: #f57c85;
+    --project-amber: #3d2e17;
+    --project-amber-text: #f6c37a;
+    --project-blue: #20364c;
+    --project-blue-text: #b3d6ff;
     --color-primary: #80e1cc;
     --color-primary-foreground: #101b20;
     --color-ring: #80e1cc;

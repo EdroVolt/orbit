@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { scheduleDays } from "../src/client/features/planner/schedule.ts";
+import {
+  scheduleDays,
+  scheduleRange,
+} from "../src/client/features/planner/schedule.ts";
 const event = (notes) => ({ kind: "message", source: "Calendar", notes });
 test("schedule groups all-day dates locally and preserves due task ordering across midnight", () => {
   const a = event("2026-12-31");
@@ -47,4 +50,24 @@ test("a compact agenda exposes the full count and expansion preserves every dead
     tasks,
   );
   assert.equal(scheduleDays([], [], false).count, 0);
+});
+
+test("agenda includes later-week deadlines and switches to a rolling week without leaking Monday into Sunday", () => {
+  const now = +new Date(2026, 11, 31, 12);
+  const sunday = {
+    kind: "task",
+    due: new Date(2027, 0, 3, 23, 59).toISOString(),
+  };
+  const monday = event("2027-01-04");
+  const week = scheduleRange(now, false);
+  const rolling = scheduleRange(now, true);
+  assert.equal(week.dates[0].getDay(), 1);
+  assert.equal(rolling.dates[0].getDate(), 31);
+  assert.equal(scheduleDays([monday], [sunday], true, week).count, 1);
+  assert.equal(scheduleDays([monday], [sunday], true, rolling).count, 2);
+  assert.equal(
+    scheduleDays([event("2026-12-27"), event("2026-12-28")], [], true, week)
+      .count,
+    1,
+  );
 });

@@ -23,8 +23,11 @@
   --color-ring: #00695f;
 }
 @layer components {
-  .purple {
-    --tone: #36968b;
+  .due {
+    --tone: #986720;
+  }
+  .dark .due {
+    --tone: #ebbc73;
   }
   .blue {
     --tone: #4a88ac;
@@ -296,6 +299,8 @@
    legacy rules moved into cascade layers. */
 button[data-slot="button"] {
   border-radius: 9px;
+}
+button[data-slot="button"][data-size="default"] {
   height: 42px;
 }
 button[data-slot="button"][data-variant="default"] {
@@ -308,6 +313,7 @@ button[data-slot="button"][data-variant="default"]:hover {
 }
 button[data-slot="button"]:focus-visible {
   outline: 2px solid var(--accent);
+  box-shadow: none;
 }
 @keyframes pulse {
   0%,

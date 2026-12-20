@@ -76,14 +76,18 @@ export function useWorkspaceActions({
         const revertPatch = buildRevertPatch(item, patch);
         await patchMutation.mutateAsync({ id: item.id, patch });
         if (undoLabel) {
-          showToast(undoLabel, () => {
-            void run(async () => {
-              await patchMutation.mutateAsync({
-                id: item.id,
-                patch: revertPatch,
+          showToast(
+            undoLabel,
+            () => {
+              void run(async () => {
+                await patchMutation.mutateAsync({
+                  id: item.id,
+                  patch: revertPatch,
+                });
               });
-            });
-          });
+            },
+            item.id,
+          );
         }
       }),
     [patchMutation, run, showToast],

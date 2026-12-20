@@ -33,7 +33,7 @@ export function Digest({
     readonly [LucideIcon, string, OrbitRecord[], string]
   > = [
     [Clock3, "Overdue", late, "warm"],
-    [Sunrise, "Due today", dueToday, "purple"],
+    [Sunrise, "Due today", dueToday, "due"],
     [Inbox, "Needs action", actions, "blue"],
     [CheckCheck, "Done today", completed, "green"],
   ];
