@@ -10,11 +10,11 @@
     background: var(--bg);
     border-right: 1px solid var(--line);
     color: var(--ink);
-    padding: 0 14px;
+    padding: 0 5px;
   }
   .sidebar.compact {
     width: 76px;
-    padding: 0 11px;
+    padding: 0 13px;
   }
   .side-head,
   .side-projects,
@@ -29,19 +29,22 @@
     justify-content: space-between;
   }
   .side-head {
-    min-height: 76px;
-    padding-left: 10px;
+    min-height: 68px;
+    padding: 8px 6px 8px 11px;
   }
   .wordmark {
-    font-size: 22px;
+    font-size: 17px;
     font-weight: 700;
-    letter-spacing: -0.8px;
+    letter-spacing: -0.45px;
   }
   .wordmark svg:not(.art) {
-    width: 30px;
-    height: 30px;
-    color: var(--accent);
-    stroke-width: 2.3;
+    width: 34px;
+    height: 34px;
+    padding: 6px;
+    background: var(--accent);
+    color: var(--bg);
+    border-radius: 9px;
+    stroke-width: 2;
   }
   .side-head button,
   .side-projects button {
@@ -62,13 +65,13 @@
     display: flex;
     align-items: center;
     width: 100%;
-    min-height: 43px;
-    padding: 9px 12px;
+    min-height: 36px;
+    padding: 6px 10px;
     margin: 2px 0;
-    gap: 12px;
-    border-radius: 12px;
-    color: var(--sub);
-    font-weight: 510;
+    gap: 9px;
+    border-radius: 7px;
+    color: var(--ink);
+    font-weight: 450;
     font-size: 14px;
     text-align: left;
     position: relative;
@@ -88,14 +91,11 @@
     background: var(--tint);
     font-weight: 650;
   }
-  .side-link[aria-current]::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    height: 18px;
-    width: 3px;
-    border-radius: 4px;
-    background: currentColor;
+  .sidebar .side-link svg,
+  .mobile-sidebar .side-link svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.8;
   }
   .side-link em {
     font-size: 12px;
@@ -104,20 +104,23 @@
     font-style: normal;
     color: var(--accent);
   }
-  .side-projects {
-    margin: 16px 0 2px;
-    padding: 12px 0 0 12px;
-    border-top: 1px solid var(--line);
+  .side-heading {
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 550;
     color: var(--sub);
-    font-weight: 600;
-    font-size: 13px;
+  }
+  .side-projects {
+    margin-top: 14px;
+    padding-block: 0;
+    padding-right: 0;
   }
   .project-key {
     flex: none;
     display: grid;
     place-items: center;
-    width: 21px;
-    height: 21px;
+    width: 18px;
+    height: 18px;
     font-size: 12px;
     border-radius: 6px;
     font-weight: 650;
@@ -136,10 +139,10 @@
   }
   .side-foot {
     border-top: 1px solid var(--line);
-    padding: 10px 3px calc(16px + env(safe-area-inset-bottom));
+    padding: 6px 3px calc(12px + env(safe-area-inset-bottom));
   }
   .side-profile {
-    margin-top: 12px;
+    margin-top: 8px;
     padding: 0 6px;
     overflow-wrap: anywhere;
     font-size: 13px;
@@ -150,11 +153,29 @@
     place-items: center;
     width: 34px;
     height: 34px;
-    border-radius: 50%;
+    border-radius: 9px;
     flex: none;
     background: var(--ink);
     color: var(--panel);
     font-size: 12px;
+  }
+  .side-profile small {
+    display: block;
+    color: var(--sub);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .compact .side-head {
+    flex-direction: column;
+    padding-top: 17px;
+    gap: 8px;
+  }
+  .compact .side-link {
+    min-height: 40px;
+  }
+  .compact .side-projects {
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
   }
   .compact :is(.side-link, .side-head, .side-projects, .side-profile) {
     justify-content: center;
@@ -189,6 +210,9 @@
     }
   }
   @media (max-width: 960px) {
+    .mobile-sidebar .side-link {
+      min-height: 44px;
+    }
     aside.sidebar {
       display: none;
     }

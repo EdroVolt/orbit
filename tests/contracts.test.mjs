@@ -308,3 +308,11 @@ test("isWorkRecord validates optional field types while isolating inbox messages
     false,
   );
 });
+
+test("sidebar keeps the Orbit mark outside the collapsible label", () => {
+  const source = read("src/client/app/Sidebar.tsx");
+  assert.match(
+    source,
+    /<SidebarHeader>\s*<div className="wordmark">\s*<Orbit[^>]*\/>\s*<span className=\{rail \? "sr-only"/,
+  );
+});

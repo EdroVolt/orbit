@@ -44,16 +44,16 @@ export function AppSidebar({ page }: { page: string }) {
   return (
     <Sidebar>
       <SidebarHeader>
-        {!rail && (
-          <div className="wordmark">
-            <Orbit /> Orbit
-          </div>
-        )}
+        <div className="wordmark">
+          <Orbit aria-hidden="true" />
+          <span className={rail ? "sr-only" : undefined}>Orbit</span>
+        </div>
         <SidebarTrigger />
       </SidebarHeader>
       <SidebarContent aria-label="Workspace">
+        {!rail && <div className="side-heading">Workspace</div>}
         {WORKSPACE_PAGES.map(destination)}
-        <div className="side-projects">
+        <div className="side-projects side-heading">
           {!rail && <span>My projects</span>}
           <Button
             variant="plain"
@@ -86,7 +86,12 @@ export function AppSidebar({ page }: { page: string }) {
           title={profileName.trim() || "Personal workspace"}
         >
           <span>{initials(profileName)}</span>
-          {!rail && (profileName.trim() || "Personal workspace")}
+          {!rail && (
+            <div>
+              {profileName.trim() || "Personal workspace"}
+              {profileName.trim() && <small>Personal workspace</small>}
+            </div>
+          )}
         </div>
       </SidebarFooter>
     </Sidebar>
