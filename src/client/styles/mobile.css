@@ -1,0 +1,136 @@
+@layer components {
+  @media (max-width: 960px) {
+    nav .hamb {
+      gap: 5px;
+      justify-content: center;
+    }
+    nav .hamb .mobile-mark {
+      width: 32px;
+      height: 32px;
+      background: var(--accent);
+      color: var(--bg);
+      border-radius: 9px;
+      padding: 5px;
+    }
+  }
+  @media (max-width: 700px) {
+    main {
+      background: var(--bg);
+      min-height: 100dvh;
+    }
+    main nav {
+      padding-inline: 12px;
+      gap: 4px;
+    }
+    main nav label {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      margin-inline: 4px;
+      padding: 7px 8px;
+    }
+    main nav label svg {
+      display: block;
+      width: 15px;
+      height: 15px;
+    }
+    main nav > button:not(.hamb) {
+      justify-content: center;
+      min-width: 36px;
+    }
+    main article {
+      padding-inline: 12px;
+    }
+    main h1 {
+      font-size: 27px;
+      letter-spacing: -0.8px;
+      margin-bottom: 16px;
+    }
+    main .day-title h1 {
+      margin-bottom: 0;
+    }
+    .greeting {
+      text-wrap: balance;
+      font-size: 13px;
+    }
+    main
+      article
+      [data-slot="card"]:not(.schedule):not(
+        [data-slot="card"] [data-slot="card"]
+      ) {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 12px;
+      padding-inline: clamp(10px, 3vw, 16px);
+      box-shadow: 0 1px 2px #062c3508;
+    }
+    main .focus-list > .flex {
+      border-top: 1px solid var(--line);
+    }
+    main .focus-list .row {
+      border-top: 0;
+    }
+    main .focus-list .row small {
+      font-size: 12px;
+    }
+    main .focus-list:has(select) {
+      padding-bottom: 12px;
+    }
+    main .focus-list > .flex > button {
+      font-size: 12px;
+      padding-inline: 5px;
+      font-weight: 550;
+    }
+    main article .schedule {
+      background: var(--panel);
+      border: 1px solid var(--line);
+    }
+    main article [data-slot="card"] > h2:first-child {
+      padding-top: 12px;
+    }
+    main article [data-slot="card"] > header {
+      min-height: 52px;
+    }
+    main article h2 {
+      font-size: 16px;
+    }
+    main .day-title .tabs {
+      padding: 4px;
+      gap: 2px;
+      background: var(--line);
+      border-radius: 10px;
+    }
+    main .day-title .tabs button {
+      min-height: 40px;
+      padding-inline: 5px;
+    }
+    main .day-title .tabs button:is([data-state="on"], [aria-pressed="true"]) {
+      background: var(--panel);
+      color: var(--accent);
+      box-shadow: 0 1px 3px #062c351c;
+    }
+    main article :is(.quick-add + .tabs, .mail .tabs) button {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      flex: auto;
+      justify-content: center;
+    }
+    main article :is(.quick-add + .tabs, .mail .tabs) button[data-state="on"] {
+      background: var(--tint);
+      border-color: var(--accent);
+    }
+    .bottom-tabs {
+      gap: 4px;
+      padding-inline: 8px;
+    }
+  }
+  @media (max-width: 359px) {
+    main nav label svg {
+      display: none;
+    }
+    main nav {
+      gap: 2px;
+      padding-inline: 8px;
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { PanelLeftOpen, PanelLeftClose, X, Menu } from "lucide-react";
+import { PanelLeftOpen, PanelLeftClose, X, Menu, Orbit } from "lucide-react";
 import { Button } from "./button.tsx";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "./sheet.tsx";
 import {
@@ -149,7 +149,10 @@ function SidebarTrigger({ mobileMenu = false }: { mobileMenu?: boolean }) {
       onClick={toggleSidebar}
     >
       {mobileMenu ? (
-        <Menu />
+        <>
+          <Orbit className="mobile-mark" />
+          <Menu />
+        </>
       ) : isMobile ? (
         <X />
       ) : open ? (

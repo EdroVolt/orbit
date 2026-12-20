@@ -265,15 +265,12 @@
     .bottom-tabs button {
       position: relative;
       flex: 1;
-      flex-direction: column;
-      gap: 3px;
-      padding: 6px 0;
-      font-size: 11px;
+      min-height: 52px;
       font-weight: 550;
       color: var(--sub);
       background: none;
     }
-    .bottom-tabs button.active {
+    .bottom-tabs button[aria-current] {
       border-radius: 10px;
       background: var(--tint);
       color: var(--accent);

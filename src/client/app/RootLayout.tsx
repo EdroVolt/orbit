@@ -83,11 +83,11 @@ export function RootLayout() {
     const Icon = ICONS[p];
     return (
       <Button
-        variant="plain"
+        variant="ghost"
+        className="flex-col gap-1 text-xs px-1"
         type="button"
         key={p}
         aria-current={page === p ? "page" : undefined}
-        className={page === p ? "active" : ""}
         onClick={() => go(p)}
       >
         <Icon />
