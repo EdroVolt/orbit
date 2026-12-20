@@ -32,7 +32,7 @@ For ongoing use add this rule to the selected project's assistant instructions.
 
 ## Assistant visibility
 
-The bridge lists and creates through `/api/work` and edits through `/api/work/:id`. The server filters before search, ranking, briefing and handoff counts. It rechecks writes against the current project and destination. Messages, private records, unresolved strong matches and invalid project links stay hidden. Standalone work and new projects default to visible. Private projects override child access. Existing owner clients preserve restrictions when moving work out of a private project or converting a message. Review titles and notes before sharing. Visible text can contain information copied manually from other sources.
+The bridge lists and creates through `/api/work` and edits through `/api/work/:id`. The server filters before search, ranking, briefing and handoff counts. It rechecks writes against the current project and destination. Messages, private records, unresolved strong matches and invalid project links stay hidden. Standalone work and new projects default to visible. Private projects override child access. Owner clients preserve restrictions when moving work out of a private project. Older clients must refresh before creating tasks from messages. Review titles and notes before sharing. Visible text can contain information copied manually from other sources.
 
 This boundary covers Orbit's MCP tools. Assistant names are self-reported. Separate permission to use the owner's browser, local HTTP API, shell or files can expose owner data. Remove the Orbit entry to disconnect. Previously shared content cannot be recalled.
 
@@ -41,6 +41,12 @@ This boundary covers Orbit's MCP tools. Assistant names are self-reported. Separ
 Choose Assistant access when creating or editing a project, task, decision or update. A private project keeps all its records private. Selecting Private on an individual record keeps it private even if its project later opens. Moving private work keeps it private by default. To share it, select Allow assistants or Use project setting, save and review the affected titles. Cancel to keep editing. If the content or access changes during review, refresh before trying again.
 
 Settings → Privacy & assistants → Preview assistant access loads a local snapshot from the same work endpoint as the bridge. Search titles, projects and notes or open a result to edit it. Refresh for changes made on another device. Hiding a record does not remove copies already shared.
+
+### Linked inbox tasks
+
+Choose Create linked task from a saved message. Only the project is suggested. Copy subject is optional. Unassigned drafts default to private. Assigned drafts follow the project unless marked private. Review assistant-visible content before confirming. Only Orbit archives the message, and you can turn that off before saving. Existing archives remain archived.
+
+Schema 5 adds a private link table. The owner API creates a task, records its link and optionally archives the original in one transaction. Retry the same draft after a connection failure. Creating another task uses a fresh request ID. Deletion and inbox purge clear references and retain only an opaque retry key. The original import key remains reserved. Restore the entire SQLite backup with the current schema in isolation. Never reconstruct links from titles or expose the owner item list to assistants.
 
 ### Upgrade and recovery
 

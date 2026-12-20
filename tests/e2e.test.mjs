@@ -20,7 +20,7 @@ async function freePort() {
   return String(port);
 }
 
-test("Full-stack workflow: API, routines, quiet hours, triage conversion, security headers and MCP isolation", async (t) => {
+test("Full-stack workflow: API, routines, quiet hours, linked inbox tasks, security headers and MCP isolation", async (t) => {
   const port = await freePort();
   const base = "http://127.0.0.1:" + port;
   const dir = mkdtempSync(join(tmpdir(), "orbit-e2e-"));
@@ -180,14 +180,18 @@ test("Full-stack workflow: API, routines, quiet hours, triage conversion, securi
   });
   assert.notEqual(recorded.isError, true);
 
-  // Convert inbox message to task and verify clean state
+  // Link a private task without forwarding message data to MCP.
+  const source = items.find((i) => i.id === privateMsg.id);
   const promoted = await (
-    await call("items/" + privateMsg.id, "PATCH", {
-      kind: "task",
-      title: "Redacted follow-up",
-      notes: "",
+    await call("inbox/tasks", "POST", {
+      message: source.id,
+      revision: source.messageRevision,
+      request: crypto.randomUUID(),
+      task: { title: "Redacted follow-up" },
     })
   ).json();
+  assert.notEqual(promoted.id, source.id);
+  assert.equal(promoted.notes, "");
   assert.equal(promoted.kind, "task");
   assert.equal(promoted.archived, false);
   assert.equal(promoted.done, false);

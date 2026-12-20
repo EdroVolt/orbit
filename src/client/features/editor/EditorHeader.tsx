@@ -38,7 +38,9 @@ export function EditorHeader({
             ? reading
               ? "Message"
               : draft.kind === "task"
-                ? "Task details"
+                ? draft.link
+                  ? "New linked task"
+                  : "Task details"
                 : "Edit message"
             : (draft.id ? "Edit " : "New ") + KIND_NAMES[draft.kind]}
         </DialogTitle>

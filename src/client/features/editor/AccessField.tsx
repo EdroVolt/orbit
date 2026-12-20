@@ -57,16 +57,16 @@ export function accessChoice(draft: DraftRecord, projects: OrbitRecord[]) {
   const state = draft.access;
   const mode =
     draft.visibility ??
-    (state?.mode === "private" ||
+    ((draft.link && !draft.project) ||
+    state?.mode === "private" ||
     (state && !state.visible && !state.pending && !locked)
       ? "private"
       : "inherit");
   const expansion =
-    !!state &&
-    !state.visible &&
+    (!!draft.link || (!!state && !state.visible)) &&
     mode === "inherit" &&
     !locked &&
-    !state.pending;
+    !state?.pending;
   const privacyChange = {
     mode,
     revision: state?.revision,

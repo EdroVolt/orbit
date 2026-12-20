@@ -204,13 +204,16 @@ test("CRUD, project links, origin protection and restart", async () => {
     ).json();
     assert.equal(updated.triage, "Waiting");
     assert.equal(updated.archived, true);
-    const converted = await (
-      await request("PATCH", "/" + msg.id, { kind: "task" })
-    ).json();
-    assert.equal(converted.kind, "task");
-    assert.equal(converted.done, false);
-    assert.equal(converted.archived, false);
-    assert.equal(converted.triage, "Automatic");
+    const legacyConversion = await request("PATCH", "/" + msg.id, {
+      kind: "task",
+    });
+    assert.equal(legacyConversion.status, 409);
+    const retained = (await (await request("GET")).json()).find(
+      (i) => i.id === msg.id,
+    );
+    assert.equal(retained.kind, "message");
+    assert.equal(retained.triage, "Waiting");
+    assert.equal(retained.archived, true);
     assert.equal((await request("DELETE", "/" + project.id)).status, 409);
     await request("PATCH", "/" + task.id, { done: true });
     await stop();

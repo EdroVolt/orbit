@@ -6,6 +6,7 @@ import {
 } from "../../components/ui/alert-dialog.tsx";
 import { Button } from "../../components/ui/button.tsx";
 export function DeleteConfirmation({
+  linked,
   id,
   busy,
   deleting,
@@ -14,6 +15,7 @@ export function DeleteConfirmation({
   cancel,
   displayAlert,
 }: {
+  linked: boolean;
   id: string;
   busy: boolean;
   deleting: boolean;
@@ -26,7 +28,9 @@ export function DeleteConfirmation({
     <AlertDialogContent>
       <AlertDialogTitle>Delete this item?</AlertDialogTitle>
       <AlertDialogDescription>
-        This permanently deletes the saved item from Orbit.
+        This permanently deletes the saved item from Orbit.{" "}
+        {linked &&
+          "The private link will be removed. Linked records will be kept."}
       </AlertDialogDescription>
       {displayAlert && <p role="alert">{displayAlert}</p>}
       <div className="editor-actions">

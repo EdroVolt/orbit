@@ -1,3 +1,4 @@
+import { createLinkedTask, ownerLinks, unlink } from "../inboxLinks.ts";
 import type { Request, Response, Router } from "express";
 import { decideAccess } from "../privacyChanges.ts";
 import { z } from "zod";
@@ -20,17 +21,20 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
 
   api.get(
     "/items",
-    guarded(false, (_req, _res, policy) =>
-      db
+    guarded(false, (_req, _res, policy) => {
+      const decorate = ownerLinks(db);
+      return db
         .prepare("SELECT data FROM items ORDER BY rowid DESC")
         .all()
         .map((row) => {
           const item = JSON.parse(String(row.data)) as OrbitRecord;
-          return item.kind === "message"
-            ? item
-            : { ...item, access: policy.describe(item) };
-        }),
-    ),
+          return decorate(
+            item.kind === "message"
+              ? item
+              : { ...item, access: policy.describe(item) },
+          );
+        });
+    }),
   );
 
   // Keep authorization and persistence in the same SQLite snapshot.
@@ -83,6 +87,19 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
             ? [workView(item)]
             : [];
         }),
+    ),
+  );
+
+  api.post(
+    "/inbox/tasks",
+    guarded(false, (req, res, policy) =>
+      createLinkedTask(store, policy, req.body, res, false),
+    ),
+  );
+  api.post(
+    "/inbox/tasks/preview",
+    guarded(false, (req, res, policy) =>
+      createLinkedTask(store, policy, req.body, res, true),
     ),
   );
 
@@ -153,11 +170,18 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     }
     const v = parsed.data;
     if (v.kind === "project") v.project = "";
-    if (old?.kind === "message" && v.kind !== "message") {
-      v.done = false;
-      v.archived = false;
-      v.triage = "Automatic";
-    }
+    if (
+      old &&
+      old.kind !== v.kind &&
+      (old.kind === "message" ||
+        v.kind === "message" ||
+        db.prepare("SELECT 1 FROM inbox_links WHERE task=?").get(old.id))
+    )
+      return res
+        .status(409)
+        .send(
+          "Refresh Orbit and use Create linked task to keep the original message.",
+        );
     if (
       (v.project && get(v.project)?.kind !== "project") ||
       (old?.kind === "project" && v.kind !== "project")
@@ -267,9 +291,17 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     ) {
       return res.status(409).send("Move linked records first.");
     }
-    db.prepare("DELETE FROM items WHERE id=?").run(id);
-    db.prepare("DELETE FROM item_privacy WHERE id=?").run(id);
-    db.prepare("DELETE FROM activity WHERE project=?").run(id);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      unlink(db, id);
+      db.prepare("DELETE FROM items WHERE id=?").run(id);
+      db.prepare("DELETE FROM item_privacy WHERE id=?").run(id);
+      db.prepare("DELETE FROM activity WHERE project=?").run(id);
+      db.exec("COMMIT");
+    } catch (error) {
+      if (db.isTransaction) db.exec("ROLLBACK");
+      throw error;
+    }
     res.json({ ok: true });
   });
 }

@@ -1,9 +1,10 @@
 import type { ReminderPreset } from "../../lib/ui.ts";
 import type { DraftRecord } from "../../api/client.ts";
 export function detailView(
-  draft: Pick<DraftRecord, "id" | "kind"> | null,
+  draft: Pick<DraftRecord, "id" | "kind" | "link"> | null,
   editing: boolean,
 ) {
+  if (draft?.link) return "panel";
   if (!draft?.id) return "dialog";
   if (draft.kind === "message" && !editing) return "reader";
   return draft.kind === "task" || draft.kind === "message" ? "panel" : "dialog";

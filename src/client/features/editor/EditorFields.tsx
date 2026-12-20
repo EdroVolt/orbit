@@ -15,7 +15,6 @@ export function EditorFields({
   busy,
   panel,
   editing,
-  converting,
   onChange,
 }: {
   draft: DraftRecord;
@@ -24,7 +23,6 @@ export function EditorFields({
   busy: boolean;
   panel: boolean;
   editing: boolean;
-  converting: boolean;
   onChange: (next: DraftRecord) => void;
 }) {
   const field = <K extends keyof DraftRecord>(
@@ -36,11 +34,10 @@ export function EditorFields({
 
   return (
     <>
-      {" "}
       <Label>
         Title
         <Input
-          autoFocus={!panel || editing}
+          autoFocus={!panel || editing || !!draft.link}
           required
           disabled={busy}
           maxLength={500}
@@ -74,7 +71,7 @@ export function EditorFields({
           </NativeSelect>
         </Label>
       )}
-      {draft.kind !== "message" && !converting && (
+      {draft.kind !== "message" && (
         <AccessField
           draft={draft}
           projects={projects}
