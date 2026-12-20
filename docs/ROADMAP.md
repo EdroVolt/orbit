@@ -1,105 +1,93 @@
-# Orbit outcome roadmap
+# Orbit implementation roadmap
 
-**Draft for discussion · 20 December 2026 · O-40**
+**20 December 2026 · O-40 · Proposed sequence for owner review**
 
-Read the [product evidence and competitive research](PRODUCT.md) first. These experiments are listed in proposed order. No implementation, release date, new integration or change to live data is approved.
+All five [product decisions](PRODUCT.md#five-agreed-decisions) are agreed. **This plan does not authorize implementation.** No dates, data migrations, permission changes or releases are scheduled. The owner reviews the sequence and open choices below before any application work begins.
 
-## What to decide in the review
+## Delivery order
 
-1. **Privacy.** Should converting a message offer a clean task by default, or should a clearly previewed selection of fields be carried forward? Decide whether titles, notes and source links need different rules.
-2. **Time.** Think of the last three reminders. How many were actual deadlines? If the answer is all three, test clearer wording before splitting the model.
-3. **Continuity.** Should a phone show the desktop's choices or a deliberately different list? If priorities differ by device, keep the current behavior.
-4. **Review.** Name one recurring decision the current Insights or Projects view fails to support. Without one, skip the proposed weekly review.
+Protect private data first. Make dates and calendar coverage reliable before computing workload. Record focus and review history before comparing weeks. Provide manual actions before adding assistant help.
 
-**Recommendation.** Start by testing conversion visibility and date comprehension using fictional examples. If only one product improvement can follow, choose independent reminders and deadlines when the owner confirms the conflict. Escalate a confirmed privacy surprise ahead of convenience work.
+| Phase | Priority | Outcome | Needs | Decisions |
+| --- | --- | --- | --- | --- |
+| 1 | Critical | Private work stays private across all access paths | Owner approval | P1 |
+| 2 | Critical | A reminder never creates false urgency | 1 | P2 |
+| 3 | Critical | The schedule states exactly what it covers | 1, can proceed alongside 2 | P3 |
+| 4 | High | One daily plan survives device changes | 1 and 2 | P4 |
+| 5 | High | Weekly review resolves neglected commitments | 1 and 2 for actions, 4 for focus history | P5 |
+| 6 | High | Plan a realistic day and week around meetings | 2, 3 and 4, plus 5 for weekly integration | P2, P3, P4, P5 |
+| 7 | Later | Compare trustworthy history and get optional assistant help | 1–6 and enough recorded history for each metric | P1, P3, P4, P5 |
 
-## Ranked opportunities
+The table gives a default order for one implementation owner. Each numbered step within a phase is a candidate pull request. Keep changes independently testable. Calendar reliability can move ahead of time management if missed meetings are the more urgent problem. Basic weekly actions can proceed while focus synchronization is being tested.
 
-The goal is to identify a justified first action in under a minute on more working days, while keeping commitments and private information safe. These are qualitative judgments for one owner. Confidence describes the evidence for the mechanism, not demand. Effort estimates apply to a potential implementation. Small means one existing surface, medium spans several components and large changes stored state or synchronization. Risk reflects the cost of getting it wrong.
+## Phase 1 · Project-based privacy
 
-| Rank | Owner outcome | Impact | Confidence | Effort | Risk | Why here |
-| --- | --- | --- | --- | --- | --- | --- |
-| P1 | Know which information becomes assistant-readable | High | High on field flow, unknown on expectations | Medium | High | A mistaken disclosure is hard to undo. Check before streamlining conversion. |
-| P2 | Get a nudge without creating false urgency | High | High on shared timestamp, unknown on frequency | Large | High | One choice affects reminders, ordering, filters and weekly review. |
-| P3 | Recognize an incomplete schedule | High on busy weeks | High on result cap, unknown on exposure | Small for disclosure, medium for pagination | Medium | Prevent misleading availability before estimating capacity. |
-| P4 | Resume the same priorities across devices | Medium to high | High on local storage, low on desired sharing | Large for sync | Medium | First test a cheaper change to Today and whether sharing is wanted. |
-| P5 | Catch one neglected commitment during weekly review | Medium | Medium on coverage, low on incremental value | Small for links, medium for stored follow-ups | Medium | Use existing review views before adding maintenance. |
+1. Define private and assistant-accessible projects, inherited access, restrictive overrides and the default for unassigned records. Preserve existing visibility on upgrade. Preview any expansion of access when moving work or changing project settings.
+2. Enforce the same effective policy in server reads and writes, search, briefs, counts, assistant summaries and exported handoffs. Filter before ranking or pagination. Keep owner access intact.
+3. Replace destructive message conversion with a linked task draft. Keep the original message and its metadata private. Start with clean fields, show what will be shared, allow explicit copying and offer archive on save. Preserve import deduplication and safe cancellation.
 
-P1 is a guardrail across the whole roadmap. P2 and P3 address misleading signals. P4 and P5 concern continuity. Within each phase, prefer the smallest experiment that could disprove the proposal.
+**Exit check.** Use fictional markers in title, notes and URL. Test both project settings, unassigned tasks, restrictive overrides, moves, cancelled conversion and legacy records. No private marker, count or position may reach assistant output. Denied writes leave data unchanged. An interrupted save cannot lose the original or create duplicate tasks.
 
-## Now · Establish trust
+## Phase 2 · Time management
 
-### P1 · Keep control when a message becomes a task
+1. Separate planned day, deadline and reminders. Keep title-only capture. Preserve each legacy due time as a deadline with its existing alert behavior, including previously sent alerts. Offer review because original intent cannot be inferred.
+2. Update task editing, Today, deadline groups, Schedule, project timeline, Insights and assistant contracts together. Preserve older clients. Keep overdue, due today and planned today distinct. Show each task once with relevant indicators.
+3. Support multiple absolute and relative alerts, presets and snoozing. Recalculate relative alerts after a deadline change. Keep independent reminders fixed. Preserve quiet hours, recurring tasks and generic lock-screen text.
 
-**Evidence.** [Editor](../src/client/features/editor/EditorModal.tsx), [work routes](../src/server/routes/items.ts) and [MCP summary](../src/mcp/mcp.ts). A saved task can carry message fields into a different visibility category.
+**Exit check.** Test undated, reminder-only, deadline-only, planned-only and combined tasks. A Wednesday alert must leave Friday's deadline intact. Check date-only expiry, local midnight, daylight saving changes, offline retries, simultaneous device updates, completion and reopening. No duplicate or expired alerts after migration. Verify a closed-app notification on an installed phone separately from fixture tests.
 
-**Options.** A short visibility warning, a clean task with a private source reference, or an explicit field preview with opt-in copying. Compare all three against today's conversion. A warning alone cannot prevent accidental copying.
+## Phase 3 · Calendar coverage and recovery
 
-**Experiment after review.** Use a synthetic message with distinct fake markers in its subject, notes and link. Ask the owner to predict what remains visible in Orbit, a copied handoff and an assistant read before saving. Compare with the actual fixture results for project-linked, unlinked, archived, cancelled and edited cases. Never send the fixture to an external assistant.
+1. Replace the single 15-event page with bounded pagination for a selected window. Carry coverage, start and end times, cancellations, recurrence instances and all-day spans through the server and client. Identify events by calendar and occurrence.
+2. Track refresh state and last success per source. Offer retry from Schedule and Connections. Keep previous results clearly marked during transient failures. Invalidate them on disconnect, revoked access or account change. Keep task deadlines usable through outages.
+3. Add explicit calendar selection, 7, 14 and 30-day windows and day, week and agenda views. Default to the existing primary calendar and seven days. Review any additional read permissions before requesting them. Do not request calendar writes.
 
-**Decision rule.** Every predicted field must match the approved policy for all five cases. Any unexpected marker takes precedence over speed. If expectations already match and the boundary is deliberate, document it and stop. Otherwise prefer explicit selection with a safe default.
+**Exit check.** Compare 0, 15 and 16 events, failed second page, one failed calendar among several, overlapping and multi-day events, cancellation, rescheduling, restart and disconnection. Event 16 appears or the view clearly states that coverage is partial. Expanding loaded rows cannot imply complete retrieval. Never present an unknown interval as free.
 
-**Before a future release.** Cover list, search, brief and copied handoff separately. Preserve local source traceability, import deduplication and cancel behavior. Review existing converted records separately with the owner. Do not silently rewrite or delete history.
+## Phase 4 · Shared Daily Focus
 
-### P2 · Distinguish reminders from deadlines
+1. Persist ordered task IDs, day, version and completion history on the owner server. Import today's valid local selections once, with a preview if devices disagree. Offer reordering with keyboard and touch. Show three active priorities at most and retain completed picks when replacements enter.
+2. Add cached reads, pending edits and reconnect handling. Merge compatible edits. Ask only when two edits cannot be reconciled safely. Reject a stale write to another day. Keep offline storage minimal and visible to the owner.
+3. Add a dismissible morning card for unfinished work. Carry forward only on request, skip or reschedule without moving deadlines. Put chosen tasks above suggestions. Provide assistant access to permitted picks only, with explicit instructions required for changes.
 
-**Evidence.** [Reminder field](../src/client/features/editor/ReminderField.tsx), [date groups](../src/client/features/planner/taskDates.ts) and [push scheduler](../src/server/push.mjs) use the same timestamp. [Todoist's distinction](https://www.todoist.com/help/todoist/features/introduction-to-deadlines-in-todoist-uMqbSLM6U) suggests a useful comparison.
+**Exit check.** On desktop and phone, add, reorder, complete, replace and remove. Confirm identical state after reconnect, including a concurrent edit, a full list, a deleted task and midnight while offline. No silent overwrite, duplicate pick or private position leak. A device with no cache must distinguish unavailable data from an empty plan.
 
-**Options.** Label the current combined behavior explicitly, add an optional separate alert time, or offer a lead-time preset relative to a deadline. A relative preset cannot express a reminder-only task.
+## Phase 5 · Actionable weekly review
 
-**Experiment after review.** Compare paper versions using five tasks. Include a Wednesday reminder for Friday delivery, a deadline without an alert, a reminder without a deadline, an undated task and a recurring task. Ask when each will notify and when it becomes overdue. Count incorrect predictions and unnecessary fields.
+1. Keep Insights as the entry point. Add Overview with linked exceptions and direct actions on overdue tasks, projects without a next action, blocked or inactive work and Waiting messages. Explain each health signal and support correction and pause. Store private follow-up dates independently from task dates.
+2. Build an optional, resumable review with five steps — reflect, resolve, review projects, follow up and plan. Preserve edits already confirmed, allow skipping, and distinguish changing a planned date from revising a deadline. Keep the current rolling seven-day summary distinct from a selected calendar week.
+3. Add weekly priorities, week-start preference, optional review reminder, private reflections and review history. Connect focus outcomes from phase 4. Save a stable snapshot on completion. Finishing twice must not duplicate actions or silently change dates.
 
-**Decision rule.** Choose the simplest version that supports the owner's real examples with five correct predictions out of five. If two times are needed, preserve a one-field quick capture path. If clarity alone solves it, avoid a migration.
+**Exit check.** Resume after closing midway. Check a blocked project with an open task, a deliberately paused project, an old overdue item, a waiting message and a week with no activity. A follow-up can be scheduled without sending anything. A later edit must not silently rewrite a prior week's figures. The review must work without calendar access or AI.
 
-**Before a future release.** Establish a compatibility rule for old records with one date. Preserve existing notification behavior unless deliberately changed. Test a synthetic upgrade and rollback, midnight and zone changes, quiet hours, completion, reopening, recurring generation, duplicate suppression and older assistant clients. A reminder alone must never move a task into Overdue. Never replay an old alert.
+## Phase 6 · Capacity, time blocks and meetings
 
-### P3 · Make calendar coverage honest
+1. Combine optional task durations, working hours and breaks with the union of busy intervals. Clip intervals to the selected workday. Count overlaps once and avoid counting a time-blocked task twice. Identify unestimated work and suppress definitive availability when coverage is incomplete.
+2. Show workload in Today, Daily Focus, Schedule and weekly planning. Flag overlaps, deadline risks and work outside chosen hours. Offer local time blocks and owner-confirmed adjustments. No automatic rescheduling.
+3. Extend preparation to any meeting, retaining manual project correction. Allow explicit creation of a follow-up task, decision or project update. Preview visibility and keep original meeting details private.
 
-**Evidence.** The [provider](../src/server/providers.mjs) reads one page with a 15-event limit. The [agenda](../src/client/features/planner/Agenda.tsx) expands loaded entries. These are distinct operations.
+**Exit check.** On an eight-hour day with two two-hour meetings overlapping by one hour and a separate one-hour break, four hours remain before tasks. Two hours of planned work leave two hours. Recheck with unknown estimates, partial coverage, all-day events and a changed time zone. Verify no provider writes or automatic copying of meeting details.
 
-**Options.** Clarify the source and window, propagate a partial-result indicator with a link to the source, or fetch additional pages with an explicit bound. Prefer a provider continuation signal over guessing from a count of 15.
+## Phase 7 · Trends, activity and optional assistance
 
-**Experiment after review.** Compare the current agenda with an annotated example under six conditions — no connection, successful empty result, exactly 15 complete events, 16 events over two pages, failed refresh and a cancelled event. Ask whether the afternoon is known to be clear.
+1. Add Trends for focus completion, carry-forward, deadline adherence, waiting time, workload and planned versus completed work. Compare equivalent periods only. Show sample counts and missing history. Estimated effort must never be presented as measured hours.
+2. Group assistant, GitHub and Trello activity within Insights. Retain the detailed Assistants page. Record only approved history needed for comparisons. A limited feed snapshot cannot establish historical totals. Session count is not a measure of productivity.
+3. Offer source-linked weekly summaries and proposed priorities from permitted records only. Apply current privacy rules to historical data. Keep inbox, private reflections and event details excluded. Derived availability requires separate opt-in. Require explicit instructions for changes.
 
-**Decision rule.** All six states must distinguish what is known from what remains unknown. The sixteenth event must either appear or be covered by a clear partial-results notice. If the owner never checks capacity here, stop at disclosure. Retain deadline visibility when Calendar is unavailable.
+**Exit check.** With no deadlines, show no applicable rate. With one week, omit comparisons. Test partial feeds, a project made private after review, and a mixed-visibility focus list. Every generated claim must point to permitted evidence. Declining suggestions changes nothing.
 
-**Dependency.** Defer availability calculations until event ends, overlapping calendars, all-day behavior, time zones and work hours are understood. Keep provider access read-only.
+## Choices for this review
 
-## Next · Carry decisions into the next session
+These are proposed defaults, separate from the five agreed outcomes.
 
-### P4 · Pick up the intended work
-
-**Evidence.** [Focus choices](../src/client/features/planner/daily.ts) are device-local for one day. [Daily briefing](../src/client/features/workspace/Digest.tsx) independently ranks tasks. These are separate hypotheses. Test them separately.
-
-**Options.** Give a chosen task precedence over the default suggestion, offer a deliberate copy of today's picks, or share an ordered list of up to three task IDs through the owner server.
-
-**Experiment after review.** For five workdays record how often a competing suggestion slows the first choice. For five genuine device switches count how often the same priorities are rebuilt. Compare a paper Today view with the chosen task first. Keep urgent due items visible in both variants.
-
-**Decision rule.** Try shared state only when at least three of five switches require reconstructing the same list and the owner wants a single plan. If visual hierarchy alone helps, keep local storage. A successful sync trial restores the intended order on five of five switches without changing deadlines.
-
-**Before a future release.** Decide which clock defines the day and what happens during simultaneous edits. Cover stale phone reconnects, temporary storage failure, completed or archived tasks, duplicate IDs and the three-item cap. A stale device must not overwrite a newer plan silently.
-
-### P5 · Turn weekly review into a useful decision
-
-**Evidence.** [Projects Review](../src/client/features/planner/projectReview.ts) checks for missing open tasks. [Insights](../src/client/features/planner/Insights.tsx) shows activity and current overdue work. [Inbox](../src/client/features/workspace/Mailbox.tsx) already distinguishes Waiting.
-
-**Options.** A manual checklist across existing views, links to filtered records from Insights, or an optional revisit date for Waiting. Defer a new dashboard.
-
-**Experiment after review.** Run two ten-minute reviews. Look at overdue tasks, projects without a next action, blocked projects with an open task, Waiting messages and decisions that imply work. For each exception choose act, defer with a reason, or dismiss. Count meaningful decisions and false alarms.
-
-**Decision rule.** Proceed only if each review uncovers at least one previously missed commitment or saves five minutes against a recorded baseline. Stop if the checklist is sufficient. Never turn waiting messages into assistant-visible tasks automatically.
-
-## Later · Evidence required before reconsideration
-
-| Candidate | Revisit when | Safer first step |
+| Decision | Proposed default | Reason |
 | --- | --- | --- |
-| Project timeline combining decisions and updates | Finding the reason for a change takes more than two minutes in three of five resume attempts | Compare a single project chronology with the current filtered histories. Preserve type and source. |
-| Workload estimates and suggested time blocks | Overcommitment continues after P2 and P3, and effort estimates are practical | Compare a handwritten time budget with actual available time. Avoid calendar writes. |
-| More providers or multiple accounts | A specific unsupported source causes repeated missed actions and access is authorized | Validate one read-only fixture, source identity and disconnect behavior first. |
-| Proactive assistant recommendations | The owner can name a repeated decision and P1 has passed | Use a manually requested, project-scoped preview with evidence and explicit acceptance. |
-| Reliability and recovery guidance | A phone misses capture or a restore drill fails | Prioritize confirmed loss or duplicate alerts immediately. Check offline retry, current snapshot and restore instructions before adding new controls. |
-
-Keep automatic sending, transcript capture, team administration and a general-purpose database builder outside this proposal. Reopen only if the single-owner product goal changes.
+| Shared day and week | One configurable workspace time zone for focus rollover, date-only deadlines and reviews. Start weeks on Monday unless changed. | A phone travelling across zones should not reset the plan twice. |
+| Existing conversions | Keep current access until individually reviewed. Offer a private review list without guessing which old fields came from a message. | Previously replaced originals may not be recoverable. |
+| Removing a deadline | Ask whether to remove dependent reminders or convert future ones to fixed times. | Prevent silent loss or unexpected alerts. |
+| Calendar fallback | Keep the last good event list in memory only while authorized. After restart, show unavailable until refreshed. | Avoid persisting private calendars by default. |
+| Focus completion | Count unique tasks selected for the day, including replacements. Show active slots separately. | Finishing five tasks across three slots should never produce a rate above 100%. |
+| Review history | Preserve owner-visible snapshots and private reflections. Recheck access at read time and omit restricted contributions from assistant summaries. Define retention and deletion before storing history. | Historical reports must respect later privacy changes. |
 
 ## Validation and release boundary
 
@@ -115,6 +103,8 @@ Keep automatic sending, transcript capture, team administration and a general-pu
 
 **Proposed success threshold.** Reach four of five eligible days with a justified first action in 60 seconds without another tool, improving by at least one day over baseline. If already at four or five, prioritize a documented trust problem instead of optimizing the score. Report small counts directly. Any unintended sharing, lost capture or missed real deadline triggers investigation before expansion.
 
-**Ownership.** The owner chooses one problem and defines acceptable behavior. Codex can then prepare a bounded proposal, fixture tests, recovery plan and verification checklist. Review that proposal before changing the app. For any later UI work check keyboard, phone and desktop layouts, both themes, empty states and failures. For phone delivery, verify on an installed device separately from simulated tests.
+**Weekly review trial.** Compare two reviews against the current manual process. Aim to surface at least one overlooked commitment or save five minutes per review. Count false alarms. If it adds work without improving decisions, simplify the steps before adding analytics.
 
-**Current state.** Research and documentation only. No feature is scheduled. Keep this draft open for review and revise the ordering when the owner provides examples.
+**For each future change.** Record scope, dependencies and rollback in its own task. Run the full checks and targeted fixtures. For persistence changes, verify an upgrade and recovery on synthetic data before any live migration. Back up SQLite before an approved rollout. Never roll back to a version that would expose private records or replay alerts. Check phone and desktop, both themes, keyboard use, empty states and failures. Keep provider tests separate from live verification.
+
+**Current handoff.** Review the sequence, defaults and exit checks. The next proposed deliverable after approval is a phase 1 privacy policy matrix and migration test plan. This document authorizes no app edits, merge or deployment.
