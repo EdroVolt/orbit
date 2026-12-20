@@ -24,7 +24,9 @@ test("message edits require confirmation only while changed", () => {
     messageChanged(message, { ...message, notes: "", project: "" }),
     false,
   );
+  assert.equal(messageChanged(message, null), true);
   for (const change of [
+    { kind: "task" },
     { title: "Changed" },
     { notes: "unsaved" },
     { project: "p" },

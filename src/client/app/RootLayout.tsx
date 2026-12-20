@@ -250,7 +250,7 @@ export function RootLayout() {
         >
           {(["Today", "Tasks", "Inbox", "Assistants"] as const).map(nav)}
         </div>
-        <Toaster dark={dark} />
+        <Toaster dark={dark} covered={!!draft || palette || mobileMenu} />
         <EditorModal
           onArchive={async (item) => {
             const ok = await optimisticPatch(

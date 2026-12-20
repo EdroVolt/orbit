@@ -25,7 +25,7 @@ export function scheduleDays(
 ) {
   const rows = [
     ...meetings.filter((m) => m.status !== "cancelled"),
-    ...deadlines,
+    ...deadlines.filter((task) => !task.archived && !task.done),
   ]
     .map((item) => {
       const calendar = item.kind === "message" && item.source === "Calendar";

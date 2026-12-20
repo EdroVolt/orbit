@@ -71,3 +71,15 @@ test("agenda includes later-week deadlines and switches to a rolling week withou
     1,
   );
 });
+
+test("schedule excludes archived and completed deadlines", () => {
+  const task = { kind: "task", due: "2027-01-02T09:00:00Z" };
+  assert.equal(
+    scheduleDays(
+      [],
+      [task, { ...task, archived: true }, { ...task, done: true }],
+      true,
+    ).count,
+    1,
+  );
+});

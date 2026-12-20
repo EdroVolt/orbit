@@ -163,8 +163,8 @@
 
   article > section:not(.digest),
   .gridview section {
+    /* These borderless lists align with the page title on the same panel surface. */
     border: 0;
-    background: transparent;
     padding-inline: 0;
   }
   .row:is(button, a):hover,

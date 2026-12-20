@@ -68,7 +68,7 @@ export function EditorModal({
     setDiscard(false);
     setConfirmDelete(false);
     setLocalError("");
-  }, [draft?.id, draft?.kind]);
+  }, [draft?.id]);
 
   const busy = deleting || saving;
   const field = <K extends keyof DraftRecord>(

@@ -24,6 +24,7 @@ export function reminderOptions(
 export function messageChanged(before: DraftRecord, after: DraftRecord | null) {
   return (
     !after ||
+    before.kind !== after.kind ||
     before.title !== after.title ||
     (before.notes ?? "") !== (after.notes ?? "") ||
     (before.project ?? "") !== (after.project ?? "")
