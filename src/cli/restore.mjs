@@ -110,8 +110,7 @@ export function restore(file, target, options = {}) {
             );
           else
             console.warn(
-              "Check this restore staging folder for private files:",
-              stageDir,
+              "Check the private restore destination for leftover staging files.",
             );
         }
       }

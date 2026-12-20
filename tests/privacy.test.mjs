@@ -1,3 +1,4 @@
+import { assistantMaintenance } from "../src/server/maintenance.ts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fileURLToPath } from "node:url";
@@ -36,11 +37,12 @@ function fixture(t) {
     store.save({ id, title: id, kind: "task", ...props });
   return { store, db, seed };
 }
-async function serve(t, store) {
+async function serve(t, store, pause) {
   const app = express();
   app.use(express.json());
   store.db.exec("CREATE TABLE activity(project TEXT)");
   const api = express.Router();
+  assistantMaintenance(api, pause);
   registerItemRoutes(api, store);
   app.use("/api", api);
   registerInboxRoutes(api, store);
@@ -845,4 +847,38 @@ test("real MCP bridge sees only eligible task counts and search results througho
     (await tool("orbit_complete", { id: created.id, done: true })).isError,
     true,
   );
+});
+test("maintenance outlasts migration approval and keeps owner review available", async (t) => {
+  const { db, store, seed } = fixture(t);
+  seed("normal");
+  migrate(db);
+  assert.throws(() => assistantMaintenance(express.Router(), "false"));
+  const call = await serve(t, store, "1");
+  const check = async () => {
+    for (const [path, method] of [
+      ["work", "GET"],
+      ["WORK/", "POST"],
+      ["work/normal", "PATCH"],
+      ["activity", "POST"],
+    ])
+      assert.equal(
+        (await call(path, method, method === "GET" ? undefined : draft)).status,
+        503,
+      );
+  };
+  await check();
+  const preview = await (await call("privacy/review")).json();
+  assert.equal(preview.ready, false);
+  assert.equal(
+    (
+      await call("privacy/review/apply", "POST", {
+        backupVerified: true,
+        revision: preview.revision,
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await (await call("privacy/review")).json()).ready, true);
+  await check();
+  assert.equal(store.get("normal").title, "normal");
 });
