@@ -1,0 +1,193 @@
+@layer components {
+  .day-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .day-title h1 {
+    margin: 4px 0 0;
+  }
+  .day-title .tabs {
+    gap: 4px;
+    padding: 0;
+  }
+  .day-plan {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+    gap: 4%;
+    align-items: start;
+  }
+  .day-plan > div {
+    min-width: 0;
+  }
+  .focus-list {
+    border: 0;
+    padding: 0;
+  }
+  .focus-list header span {
+    margin-left: auto;
+    font-size: 14px;
+    color: var(--sub);
+  }
+  .focus-list > .flex {
+    gap: 8px;
+  }
+  .focus-list .focus-action {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .focus-list > p {
+    padding-bottom: 12px;
+  }
+  .focus-list > div > button,
+  .completed [data-slot="collapsible-content"] > button {
+    color: var(--accent);
+    min-height: 42px;
+  }
+  .focus-list select {
+    font-size: 14px;
+    background: var(--bg);
+    border-color: var(--line);
+  }
+  .completed {
+    color: var(--sub);
+    font-size: 14px;
+    margin-top: 10px;
+  }
+  .completed [data-slot="collapsible-trigger"] {
+    cursor: pointer;
+    padding: 12px 0;
+  }
+  .schedule-only {
+    max-width: 760px;
+  }
+  .schedule {
+    --inset: clamp(16px, 1.6vw, 24px);
+    padding-inline: var(--inset);
+    background: var(--bg);
+    border: 0;
+    border-radius: 18px;
+    margin: 0;
+    min-width: 0;
+  }
+  .schedule header {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .schedule > p {
+    font-size: 14px;
+    padding-bottom: 12px;
+  }
+  .week {
+    display: flex;
+    justify-content: space-between;
+    margin: 6px 0 22px;
+    gap: 2px;
+  }
+  .week span {
+    text-align: center;
+    font-size: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--sub);
+  }
+  .week b {
+    display: grid;
+    place-items: center;
+    margin: 5px auto 0;
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .week [aria-current] b {
+    background: var(--accent);
+    color: var(--panel);
+    border-radius: 50%;
+  }
+  .agenda-day .row {
+    border: 0;
+    text-align: left;
+    color: var(--ink);
+    padding: 11px 0;
+    font-weight: 550;
+  }
+  .agenda-day .row small {
+    flex: none;
+    width: 7.6em;
+    border-right: 3px solid #70b4a6;
+    color: var(--sub);
+    font-size: 13px;
+    font-weight: 450;
+    font-variant-numeric: tabular-nums;
+  }
+  .agenda-day button.row small {
+    border-color: #dc9764;
+  }
+  .agenda-day :is(a, button).row:hover {
+    text-decoration: underline;
+  }
+  .horizon {
+    margin: 12px calc(-1 * var(--inset)) 0;
+    overflow: hidden;
+    border-radius: 0 0 18px 18px;
+  }
+  .art {
+    display: block;
+    width: 100%;
+  }
+  @media (max-width: 800px) {
+    .day-plan {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .day-plan > div,
+    .schedule {
+      width: 100%;
+    }
+    .day-title {
+      margin-bottom: 16px;
+    }
+    .day-title .tabs {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .day-title button {
+      flex: 1;
+      justify-content: center;
+      min-height: 44px;
+    }
+  }
+  .focus-list .row {
+    gap: 7px;
+  }
+
+  .focus-list .row .label {
+    padding-block: 3px;
+  }
+  .focus-list .row .late {
+    flex: none;
+  }
+  @media (max-width: 700px) {
+    .focus-list .row {
+      gap: 5px;
+    }
+    .focus-list > div {
+      gap: 4px;
+    }
+  }
+}
+
+@layer components {
+  .completed [data-slot="collapsible-trigger"]::before {
+    content: "▸";
+  }
+  .completed [data-state="open"][data-slot="collapsible-trigger"]::before {
+    content: "▾";
+  }
+}

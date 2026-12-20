@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  Command,
+  CommandInput,
+  CommandList,
+  CommandItem,
+} from "../components/ui/command.tsx";
+import { useState } from "react";
 import { Button } from "../components/ui/button.tsx";
 import {
   Dialog,
@@ -34,8 +40,6 @@ export function Palette({
   close: () => void;
 }) {
   const [term, set] = useState("");
-  const [selected, setSelected] = useState(0);
-  const listRef = useRef<HTMLDivElement | null>(null);
   const actions = open
     ? paletteActions({
         pages,
@@ -49,21 +53,15 @@ export function Palette({
         syncNow,
       })
     : [];
-  const active = actions.length ? Math.min(selected, actions.length - 1) : 0;
   const dismiss = () => {
     set("");
-    setSelected(0);
     close();
   };
   const choose = (fn: () => void) => {
     dismiss();
     fn();
   };
-  useEffect(() => {
-    if (!open || !listRef.current) return;
-    const node = listRef.current.children[active] as HTMLElement | undefined;
-    node?.scrollIntoView?.({ block: "nearest" });
-  }, [active, open]);
+
   return (
     <Dialog
       open={open}
@@ -80,63 +78,41 @@ export function Palette({
             </DialogDescription>
           </div>
         </DialogHeader>
-        <input
-          autoFocus
-          role="combobox"
-          aria-expanded={open && actions.length > 0}
-          aria-controls="palette-listbox"
-          placeholder="Type a page, project, task, or action…"
-          aria-label="Command"
-          aria-activedescendant={
-            actions[active] ? "palette-opt-" + active : undefined
-          }
-          value={term}
-          onChange={(e) => {
-            set(e.target.value);
-            setSelected(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)
-              return;
-            if (e.key === "ArrowDown" && actions.length) {
-              e.preventDefault();
-              setSelected((active + 1) % actions.length);
-            } else if (e.key === "ArrowUp" && actions.length) {
-              e.preventDefault();
-              setSelected((active - 1 + actions.length) % actions.length);
-            } else if (e.key === "Enter" && actions.length) {
-              e.preventDefault();
-              choose(actions[active].run);
-            }
-          }}
-        />
-        <div
-          hidden={!actions.length}
-          id="palette-listbox"
-          ref={listRef}
-          className="palette-list"
-          role="listbox"
-          aria-label="Commands"
-        >
-          {actions.map((cmd, idx) => (
-            <button
-              id={"palette-opt-" + idx}
-              type="button"
-              role="option"
-              aria-selected={idx === active}
-              className={"row palette-item" + (idx === active ? " active" : "")}
-              key={cmd.id}
-              onMouseEnter={() => setSelected(idx)}
-              onClick={() => choose(cmd.run)}
-            >
-              <span className="label">{cmd.label}</span>
-              <span className="palette-group">{cmd.group}</span>
-            </button>
-          ))}
-        </div>
-        <p role="status" className={actions.length ? "sr-only" : "empty"}>
-          {actions.length ? "" : "No matching commands."}
-        </p>
+        <Command label="Command" shouldFilter={false} loop>
+          <CommandInput
+            autoFocus
+            placeholder="Type a page, project, task, or action…"
+            aria-label="Command"
+            value={term}
+            onValueChange={set}
+            onKeyDown={(event) => {
+              if (
+                event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229
+              )
+                event.stopPropagation();
+            }}
+          />
+          <CommandList
+            hidden={!actions.length}
+            className="palette-list"
+            label="Commands"
+          >
+            {actions.map((cmd) => (
+              <CommandItem
+                key={cmd.id}
+                value={cmd.id}
+                onSelect={() => choose(cmd.run)}
+              >
+                <span className="label">{cmd.label}</span>
+                <span className="palette-group">{cmd.group}</span>
+              </CommandItem>
+            ))}
+          </CommandList>
+          <p role="status" className={actions.length ? "sr-only" : "empty"}>
+            {actions.length ? "" : "No matching commands."}
+          </p>
+        </Command>
         <div className="palette-foot">
           <small>↑↓ navigate · Enter run · Esc close</small>
           <Button type="button" variant="ghost" size="sm" onClick={dismiss}>

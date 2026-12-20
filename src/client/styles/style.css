@@ -3,27 +3,37 @@
 @import "./base.css";
 @import "./layout.css";
 @import "./content.css";
+@theme inline {
+  --color-card-foreground: var(--ink);
+  --color-muted-foreground: var(--sub);
+  --color-foreground: var(--ink);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--ink);
+}
 @theme {
-  --color-primary: #6c50df;
+  --color-primary: #00695f;
   --color-primary-foreground: white;
-  --color-destructive: #dc4654;
-  --color-secondary: #eceaf7;
-  --color-secondary-foreground: #202236;
-  --color-accent: #f0edff;
-  --color-accent-foreground: #674ad5;
+  --color-destructive: #b02c3b;
+  --color-secondary: #e9f1f0;
+  --color-secondary-foreground: #162b32;
+  --color-accent: #dcf2ec;
+  --color-accent-foreground: #00695f;
   --color-background: #ffffff;
-  --color-input: #e6e8f0;
-  --color-ring: #6c50df;
+  --color-input: #dce6e6;
+  --color-ring: #00695f;
 }
 @layer components {
-  .purple {
-    --tone: #9473fc;
+  .due {
+    --tone: #986720;
+  }
+  .dark .due {
+    --tone: #ebbc73;
   }
   .blue {
-    --tone: #5b9ff0;
+    --tone: #4a88ac;
   }
   .green {
-    --tone: #27bb98;
+    --tone: #258470;
   }
   .stats svg {
     color: var(--tone);
@@ -93,15 +103,16 @@
   .tabs {
     gap: 6px;
     flex-wrap: wrap;
-    padding: 0 0 16px;
+    padding: 12px 0;
   }
   .tabs button {
     border-radius: 8px;
-    padding: 6px 10px;
+    padding: 9px 12px;
     font-weight: 520;
     font-size: 13px;
     color: var(--sub);
   }
+  .tabs button[data-state="on"],
   .tabs button[aria-pressed="true"] {
     background: var(--tint);
     color: var(--accent);
@@ -219,7 +230,7 @@
       font-size: 13px;
     }
     .tabs button {
-      padding: 6px;
+      padding: 10px 8px;
     }
     .scope {
       max-width: 40%;
@@ -257,15 +268,14 @@
     .bottom-tabs button {
       position: relative;
       flex: 1;
-      flex-direction: column;
-      gap: 3px;
-      padding: 6px 0;
-      font-size: 11px;
+      min-height: 52px;
       font-weight: 550;
       color: var(--sub);
       background: none;
     }
-    .bottom-tabs button.active {
+    .bottom-tabs button[aria-current] {
+      border-radius: 10px;
+      background: var(--tint);
       color: var(--accent);
     }
     .bottom-tabs em {
@@ -289,18 +299,21 @@
    legacy rules moved into cascade layers. */
 button[data-slot="button"] {
   border-radius: 9px;
-  height: 38px;
+}
+button[data-slot="button"][data-size="default"] {
+  height: 42px;
 }
 button[data-slot="button"][data-variant="default"] {
-  color: white;
-  box-shadow: 0 2px 4px #4220ac22;
+  color: var(--color-primary-foreground);
+  box-shadow: 0 2px 4px #062c351a;
 }
 button[data-slot="button"][data-variant="default"]:hover {
-  background: #5940c9;
-  color: white;
+  background: color-mix(in srgb, var(--color-primary), var(--ink) 12%);
+  color: var(--color-primary-foreground);
 }
 button[data-slot="button"]:focus-visible {
   outline: 2px solid var(--accent);
+  box-shadow: none;
 }
 @keyframes pulse {
   0%,

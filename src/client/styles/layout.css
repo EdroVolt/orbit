@@ -1,18 +1,4 @@
 @layer components {
-  aside {
-    background: var(--panel);
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: 228px;
-    padding: 26px 16px 18px;
-    border-right: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    overflow: auto;
-    z-index: 3;
-  }
-  aside b,
-  footer div,
   nav,
   nav label,
   header,
@@ -22,70 +8,11 @@
     align-items: center;
     gap: 12px;
   }
-  aside b {
-    font-size: 24px;
-    letter-spacing: -1px;
-    padding: 0 12px 14px;
-  }
-  aside b svg:not(.art) {
-    width: 32px;
-    height: 32px;
-    color: var(--accent);
-    stroke-width: 2.5;
-  }
-  aside small,
-  time {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 1.4px;
-    font-weight: 650;
-  }
-  aside small {
-    display: flex;
-    justify-content: space-between;
-    margin: 28px 12px 10px;
-    color: var(--sub);
-  }
-  aside > button,
-  footer button {
-    padding: 11px 13px;
-    gap: 12px;
-    color: var(--sub);
-    font-weight: 520;
-    border-radius: 9px;
-    margin: 1px 0;
-    overflow-wrap: anywhere;
-    text-align: left;
-    width: 100%;
-  }
   .active,
-  aside > button:hover,
-  footer button:hover,
   .badge {
     background: var(--tint);
     color: var(--accent);
   }
-  i {
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
-    margin: 4px;
-    flex: none;
-  }
-  em {
-    margin-left: auto;
-  }
-  footer {
-    margin-top: auto;
-    padding-top: 32px;
-  }
-  footer div {
-    border-top: 1px solid var(--line);
-    margin-top: 14px;
-    padding: 18px 6px 0;
-    font-weight: 600;
-  }
-  footer span,
   .badge {
     display: grid;
     place-items: center;
@@ -93,19 +20,6 @@
     height: 34px;
     border-radius: 10px;
     flex: none;
-  }
-  footer span {
-    border-radius: 50%;
-    background: #e6dfff;
-    color: #523ab7;
-    font-size: 12px;
-  }
-  .dark footer span {
-    background: #342b5e;
-    color: #d7cbff;
-  }
-  main {
-    margin-left: 228px;
   }
   nav {
     height: 76px;
@@ -117,11 +31,18 @@
   }
   nav label {
     margin-right: auto;
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 10px 14px;
+    width: min(440px, 50%);
     min-width: 0;
   }
   nav input {
     width: 100%;
     min-width: 0;
+    outline: none;
+  }
+  nav input:focus-visible {
     outline: none;
   }
   nav label:focus-within {
@@ -132,61 +53,45 @@
     margin: auto;
     padding: 30px 4% 60px;
   }
-  .hero {
-    border-radius: 19px;
-    overflow: hidden;
-    position: relative;
-    background: #28224d;
-    color: white;
-  }
-  .art {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-  }
-  .hero div {
-    position: relative;
-    padding: 34px 4%;
-    background: linear-gradient(90deg, #28224d 0%, transparent 70%);
-  }
-  time,
-  .hero p {
-    color: #e0dbff;
+  time {
+    color: var(--sub);
+    font-size: 14px;
   }
   h1 {
-    font-size: clamp(25px, 3vw, 34px);
+    font-size: clamp(32px, 3.4vw, 44px);
+    line-height: 1.2;
+    margin-bottom: 24px;
     letter-spacing: -1.35px;
     font-weight: 650;
     overflow-wrap: anywhere;
   }
-  .hero h1 {
-    margin: 6px 0;
-  }
+
   .gridview {
     display: grid;
     grid-template-columns: 1.5fr 1fr;
-    gap: 22px;
+    gap: 4%;
   }
   .gridview > div {
     min-width: 0;
   }
-  section,
+  :where([data-slot="card"]),
   form,
   .connect {
     background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: 14px;
     margin-top: 22px;
     padding: 0 22px;
-    box-shadow: 0 2px 5px #19225304;
   }
   header {
+    flex-wrap: wrap;
+    padding-block: 10px;
     min-height: 64px;
     color: var(--accent);
     gap: 10px;
   }
   h2 {
-    font-size: 16px;
+    font-size: 20px;
     color: var(--ink);
     font-weight: 630;
     letter-spacing: -0.4px;
@@ -197,14 +102,14 @@
   }
   header button,
   .connect {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 520;
   }
   .row {
     border-top: 1px solid var(--line);
     padding: 15px 0;
     color: var(--sub);
-    font-size: 13px;
+    font-size: 14px;
   }
   .label {
     flex: 1;
@@ -216,7 +121,7 @@
   strong {
     color: var(--ink);
     font-weight: 560;
-    font-size: 14px;
+    font-size: 15px;
   }
   .label:hover strong {
     color: var(--accent);
@@ -224,7 +129,7 @@
   .label small {
     display: block;
     margin-top: 3px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--sub);
   }
   .decision {
@@ -242,5 +147,97 @@
   .dark .update {
     background: #153932;
     color: #67e0c6;
+  }
+}
+
+@layer components {
+  nav label:focus-within {
+    outline: 2px solid var(--accent);
+  }
+  nav > button:not([data-slot="button"]) {
+    justify-content: center;
+    min-width: 42px;
+    border-radius: 9px;
+    min-height: 42px;
+  }
+
+  article > section:not(.digest),
+  .gridview section {
+    /* These borderless lists align with the page title on the same panel surface. */
+    border: 0;
+    padding-inline: 0;
+  }
+  .row:is(button, a):hover,
+  .row:has(> .label:hover) {
+    background: var(--bg);
+  }
+  .row > button:not(.label) {
+    justify-content: center;
+    min-width: 28px;
+    min-height: 36px;
+  }
+  input,
+  textarea,
+  select {
+    accent-color: var(--accent);
+    border-color: var(--line);
+  }
+  option {
+    background: var(--panel);
+    color: var(--ink);
+  }
+  :where(input, textarea)::placeholder {
+    color: var(--sub);
+  }
+  @media (max-width: 700px) {
+    nav label {
+      flex: 1;
+    }
+    nav label svg {
+      display: none;
+    }
+    nav button[data-slot="button"] {
+      padding-inline: 10px;
+    }
+    .tabs,
+    .filters {
+      gap: 6px;
+    }
+    article {
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app .skeleton {
+      animation: none;
+    }
+  }
+}
+
+@layer components {
+  nav kbd {
+    white-space: nowrap;
+    font: inherit;
+    font-size: 12px;
+  }
+  .greeting {
+    color: var(--sub);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 700px) {
+    nav kbd {
+      display: none;
+    }
+    nav button[data-slot="button"] span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    nav button[data-slot="button"] {
+      width: 42px;
+    }
   }
 }

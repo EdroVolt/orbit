@@ -24,6 +24,10 @@ test("reminderPreset computes valid future timestamps and clears cleanly", () =>
   assert.equal(todayFive.getDate(), 10);
 
   const evening = new Date(2026, 5, 10, 19, 30, 0, 0);
+  assert.equal(
+    Date.parse(reminderPreset("twoHours", evening)),
+    +evening + 7200000,
+  );
   const laterToday = new Date(reminderPreset("today", evening));
   assert.ok(laterToday.getTime() > evening.getTime());
 

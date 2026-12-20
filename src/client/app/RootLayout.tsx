@@ -1,13 +1,19 @@
+import { Input } from "../components/ui/input.tsx";
+import { Label } from "../components/ui/label.tsx";
+import { Toaster } from "../components/ui/sonner.tsx";
+import { SidebarProvider, SidebarTrigger } from "../components/ui/sidebar.tsx";
+import { Skeleton } from "../components/ui/skeleton.tsx";
 import { Outlet } from "@tanstack/react-router";
-import { Bell, Menu, Moon, Orbit, Plus, Search, Sun } from "lucide-react";
+import { Bell, Moon, Plus, Search, Sun } from "lucide-react";
 import { search } from "../../shared/focus.ts";
 import { apiFetch, KIND_NAMES } from "../api/client.ts";
 import { Button } from "../components/ui/button.tsx";
 import { EditorModal } from "../features/editor/EditorModal.tsx";
-import { initials, type WorkspacePage } from "../lib/ui.ts";
+import { type WorkspacePage } from "../lib/ui.ts";
 import { Palette } from "./Palette.tsx";
 import { Related } from "../features/planner/Related.tsx";
-import { ICONS, WORKSPACE_PAGES } from "./navigation.ts";
+import { AppSidebar } from "./Sidebar.tsx";
+import { ICONS } from "./navigation.ts";
 import {
   WorkspaceContext,
   type WorkspaceContextValue,
@@ -27,11 +33,9 @@ export function RootLayout() {
     query,
     setQuery,
     draft,
-    setDraft,
     quickTitle,
     setQuickTitle,
     quickBusy,
-    toast,
     profileName,
     dark,
     err,
@@ -77,10 +81,12 @@ export function RootLayout() {
   const nav = (p: WorkspacePage) => {
     const Icon = ICONS[p];
     return (
-      <button
+      <Button
+        variant="ghost"
+        className="flex-col gap-1 text-xs px-1"
         type="button"
         key={p}
-        className={page === p ? "active" : ""}
+        aria-current={page === p ? "page" : undefined}
         onClick={() => go(p)}
       >
         <Icon />
@@ -88,16 +94,16 @@ export function RootLayout() {
         {p === "Inbox" && !!brief.messages.length && (
           <em>{brief.messages.length}</em>
         )}
-      </button>
+      </Button>
     );
   };
 
   const quickAddForm = (
     <form className="quick-add" onSubmit={quickCapture}>
       <Plus />
-      <input
+      <Input
         aria-label="Quick capture task"
-        placeholder="Quick-add a task and press Enter…"
+        placeholder="What needs doing?"
         maxLength={500}
         disabled={quickBusy}
         value={quickTitle}
@@ -108,7 +114,7 @@ export function RootLayout() {
         size="sm"
         disabled={quickBusy || !quickTitle.trim()}
       >
-        {quickBusy ? "Adding…" : "Add"}
+        {quickBusy ? "Adding…" : "Add task"}
       </Button>
     </form>
   );
@@ -152,7 +158,11 @@ export function RootLayout() {
 
   return (
     <WorkspaceContext.Provider value={contextValue}>
-      <div className={"app " + (dark ? "dark" : "")}>
+      <SidebarProvider
+        openMobile={mobileMenu}
+        setOpenMobile={setMobileMenu}
+        className={"app " + (dark ? "dark" : "")}
+      >
         <Palette
           open={palette}
           pages={Object.keys(ICONS)}
@@ -165,99 +175,50 @@ export function RootLayout() {
           syncNow={syncNow}
           close={() => showPalette(false)}
         />
-        {mobileMenu && (
-          <div className="shade" onClick={() => setMobileMenu(false)} />
-        )}
-        <aside className={mobileMenu ? "show" : ""}>
-          <b>
-            <Orbit /> Orbit
-          </b>
-          <small>Workspace</small>
-          {WORKSPACE_PAGES.map(nav)}
-          <small>
-            My projects{" "}
-            <button
-              type="button"
-              aria-label="Add project"
-              onClick={() => {
-                setMobileMenu(false);
-                add("project");
-              }}
-            >
-              <Plus />
-            </button>
-          </small>
-          {projects.map((p, i) => (
-            <button
-              type="button"
-              key={p.id}
-              className={page === p.id ? "active" : ""}
-              onClick={() => go(p.id)}
-            >
-              <i
-                style={{
-                  background: ["#9175ff", "#41bfaa", "#eea052"][i % 3],
-                }}
-              />
-              {p.title}
-            </button>
-          ))}
-          <footer>
-            {nav("Connections")}
-            {nav("Settings")}
-            <div>
-              <span>{initials(profileName)}</span>{" "}
-              {profileName.trim() || "Personal workspace"}
-            </div>
-          </footer>
-        </aside>
+        <AppSidebar page={page} />
         <main>
           <nav>
-            <button
-              type="button"
-              className="hamb"
-              aria-label="Menu"
-              onClick={() => setMobileMenu(true)}
-            >
-              <Menu />
-            </button>
-            <label>
+            <SidebarTrigger mobileMenu />
+            <Label>
               <Search />
-              <input
+              <Input
                 type="search"
                 aria-label="Search workspace"
-                placeholder="Search (Ctrl+K for commands)"
+                placeholder="Search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-            </label>
-            <button
+              <kbd>Ctrl K</kbd>
+            </Label>
+            <Button
+              variant="plain"
               type="button"
               aria-label="Toggle theme"
               onClick={toggleTheme}
             >
               {dark ? <Sun /> : <Moon />}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="plain"
               type="button"
               aria-label="Reminders and settings"
               onClick={() => go("Settings")}
             >
               <Bell />
-            </button>
+            </Button>
             <Button type="button" onClick={() => add(activeKind || "task")}>
               <Plus />
-              New {KIND_NAMES[activeKind || "task"]}
+              <span>New {KIND_NAMES[activeKind || "task"]}</span>
             </Button>
           </nav>
           <article>
             {alertMessage && !draft && <p role="alert">{alertMessage}</p>}
             {workspace.loading ? (
               <div aria-busy="true" aria-label="Loading workspace">
-                <div className="skeleton" style={{ height: 140 }} />
-                <div className="skeleton" style={{ height: 96 }} />
-                <div className="skeleton" />
-                <div className="skeleton" />
+                <Skeleton style={{ height: 140 }} />
+                <Skeleton style={{ height: 96 }} />
+                <Skeleton />
+                <Skeleton />
               </div>
             ) : query ? (
               <>
@@ -289,27 +250,21 @@ export function RootLayout() {
         >
           {(["Today", "Tasks", "Inbox", "Assistants"] as const).map(nav)}
         </div>
-        {toast && (
-          <div className="toast" role="status" aria-live="polite">
-            <span>{toast.message}</span>
-            {toast.undo && (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={toast.undo}
-              >
-                Undo
-              </Button>
-            )}
-          </div>
-        )}
+        <Toaster dark={dark} covered={!!draft || palette || mobileMenu} />
         <EditorModal
+          onArchive={async (item) => {
+            const ok = await optimisticPatch(
+              item,
+              { archived: !item.archived },
+              item.archived ? "Message restored" : "Message archived",
+            );
+            if (ok) closeDraft();
+          }}
           draft={draft}
           items={workspace.items}
           projects={projects}
           alertMessage={alertMessage}
-          onChange={setDraft}
+          onChange={openDraft}
           onClose={closeDraft}
           onSave={saveItem}
           onDelete={(id) =>
@@ -320,7 +275,7 @@ export function RootLayout() {
             })
           }
         />
-      </div>
+      </SidebarProvider>
     </WorkspaceContext.Provider>
   );
 }

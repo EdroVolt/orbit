@@ -1,3 +1,5 @@
+import { Button } from "../../components/ui/button.tsx";
+import { Card, CardTitle } from "../../components/ui/card.tsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import { week } from "../../../shared/focus.ts";
 import { type OrbitRecord } from "../../lib/ui.ts";
@@ -43,15 +45,16 @@ export function Insights({
   }, [limit]);
   return (
     <>
-      <section className="planner">
-        <h2>Weekly review</h2>
+      <Card className="planner">
+        <CardTitle>Weekly review</CardTitle>
         <p>
           Completions and decisions from the last seven days, plus all tasks
           currently overdue.
         </p>
         <div className="metrics" role="group" aria-label="Review activity">
           {metrics.map(({ label, records }, index) => (
-            <button
+            <Button
+              variant="plain"
               type="button"
               key={label}
               aria-pressed={current.label === label}
@@ -62,7 +65,7 @@ export function Insights({
             >
               <b>{records.length}</b>
               {label}
-            </button>
+            </Button>
           ))}
         </div>
         <p>
@@ -75,7 +78,8 @@ export function Insights({
         </h3>
         {!current.records.length && <p>No matching records.</p>}
         {current.records.slice(0, limit).map((i, index) => (
-          <button
+          <Button
+            variant="plain"
             ref={index === limit - 10 ? nextRow : undefined}
             type="button"
             className="row"
@@ -88,28 +92,29 @@ export function Insights({
                 {current.verb} {when(i[current.date])}
               </small>
             </span>
-          </button>
+          </Button>
         ))}
         {current.records.length > limit && (
-          <button
+          <Button
+            variant="plain"
             type="button"
             className="py-3 font-semibold"
             onClick={() => setLimit((n) => n + 10)}
           >
             Show more
-          </button>
+          </Button>
         )}
-      </section>
+      </Card>
       {!Object.keys(feeds).length && (
-        <section>
+        <Card>
           <p>
             GitHub and Trello feeds are optional. See README.md to connect them.
           </p>
-        </section>
+        </Card>
       )}
       {Object.entries(feeds).map(([name, f]) => (
-        <section key={name}>
-          <h2>{name}</h2>
+        <Card key={name}>
+          <CardTitle>{name}</CardTitle>
           <p>
             {f.error
               ? f.limited
@@ -133,7 +138,7 @@ export function Insights({
           {!f.error && !f.partial && !f.limited && !f.rows?.length && (
             <p>No open items</p>
           )}
-        </section>
+        </Card>
       ))}
     </>
   );

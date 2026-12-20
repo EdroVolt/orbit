@@ -23,14 +23,19 @@
     min-width: 0;
   }
   .planner input,
-  .planner select,
-  .palette input {
+  .planner select {
     padding: 10px;
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--bg);
     min-width: 0;
     max-width: 100%;
+  }
+  .planner form {
+    align-items: center;
+  }
+  .planner form > input {
+    margin-top: 0;
   }
   .planner form > input:first-child {
     flex: 1 1 175px;
@@ -90,12 +95,7 @@
   .planner button.row {
     width: 100%;
   }
-  .palette button.palette-item:hover,
-  .palette button.palette-item:focus-visible,
-  .palette button.palette-item.active {
-    background: var(--tint);
-    color: var(--accent);
-  }
+
   .planner,
   .lanes {
     overflow-wrap: anywhere;
@@ -110,36 +110,37 @@
     background: var(--panel);
     overflow-wrap: anywhere;
   }
-  .meeting-prep summary {
+  .meeting-prep [data-slot="collapsible-trigger"] {
     display: flex;
     align-items: center;
     gap: 12px;
-    list-style: none;
+    width: 100%;
+    text-align: left;
     background: var(--tint);
     color: var(--accent);
     border-radius: 15px;
     padding: 14px;
     cursor: pointer;
   }
-  .meeting-prep summary::-webkit-details-marker {
-    display: none;
-  }
-  .meeting-prep summary span {
+
+  .meeting-prep [data-slot="collapsible-trigger"] span {
     min-width: 0;
     flex: 1;
   }
-  .meeting-prep summary strong {
+  .meeting-prep [data-slot="collapsible-trigger"] strong {
     display: block;
     color: var(--ink);
     margin-top: 3px;
   }
-  .meeting-prep summary small {
+  .meeting-prep [data-slot="collapsible-trigger"] small {
     color: inherit;
   }
-  .meeting-prep[open] summary {
+  .meeting-prep[data-state="open"] [data-slot="collapsible-trigger"] {
     border-radius: 15px 15px 0 0;
   }
-  .meeting-prep[open] summary svg:last-child {
+  .meeting-prep[data-state="open"]
+    [data-slot="collapsible-trigger"]
+    svg:last-child {
     transform: rotate(180deg);
   }
   .prep-body {

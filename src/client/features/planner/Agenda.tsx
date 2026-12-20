@@ -1,3 +1,6 @@
+import { Button } from "../../components/ui/button.tsx";
+import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
+import { localDay } from "./daily.ts";
 import { nextMeeting } from "./meeting.ts";
 import { MeetingPrep } from "./MeetingPrep.tsx";
 import { Related } from "./Related.tsx";
@@ -5,7 +8,7 @@ import { useState } from "react";
 import { category, type BriefingSummary } from "../../../shared/brief.ts";
 import { type OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord, FeaturesState } from "../../api/client.ts";
-import { scheduleDays } from "./schedule.ts";
+import { scheduleDays, scheduleRange } from "./schedule.ts";
 import { LinkedRow } from "./LinkedRow.tsx";
 
 export function Agenda({
@@ -36,21 +39,28 @@ export function Agenda({
     }
   });
   const [expanded, setExpanded] = useState(false);
+  const [rolling, setRolling] = useState(false);
+  const range = scheduleRange(now, rolling);
   const meetings = features.calendarError ? [] : features.meetings;
   const upcoming = features.calendarError
     ? undefined
-    : nextMeeting(meetings, now);
+    : nextMeeting(
+        meetings.filter((m) => Date.parse(m.notes || "") < range.end),
+        now,
+      );
   const { groups, count, meetingCount } = scheduleDays(
     meetings,
-    brief.dueToday,
+    brief.open,
     expanded,
+    range,
   );
   const waiting = brief.messages.filter((i) => category(i) === "Waiting");
   return (
-    <section className="planner">
-      <header>
-        <h2>Schedule</h2>
-        <button
+    <Card className="planner schedule">
+      <CardHeader>
+        <CardTitle>Schedule</CardTitle>
+        <Button
+          variant="plain"
           aria-expanded={visible}
           type="button"
           onClick={() => {
@@ -63,10 +73,27 @@ export function Agenda({
           }}
         >
           {visible ? "Hide schedule" : "Show schedule"}
-        </button>
-      </header>
+        </Button>
+      </CardHeader>
       {visible && (
         <>
+          <div
+            className="week"
+            role="group"
+            aria-label={rolling ? "Next 7 days" : "Current week"}
+          >
+            {range.dates.map((date) => (
+              <span
+                key={+date}
+                aria-current={
+                  localDay(+date) === localDay(now) ? "date" : undefined
+                }
+              >
+                {date.toLocaleDateString(undefined, { weekday: "short" })}
+                <b>{date.getDate()}</b>
+              </span>
+            ))}
+          </div>
           <p>
             {features.calendarError
               ? "Calendar unavailable"
@@ -74,7 +101,18 @@ export function Agenda({
                 (meetingCount === 1
                   ? " upcoming meeting"
                   : " upcoming meetings")}{" "}
-            · {waiting.length} waiting
+            · {waiting.length} waiting ·{" "}
+            <Button
+              type="button"
+              variant="plain"
+              className="text-[var(--accent)] underline-offset-2 hover:underline"
+              onClick={() => {
+                setRolling(!rolling);
+                setExpanded(false);
+              }}
+            >
+              {rolling ? "This week" : "Next 7 days"}
+            </Button>
           </p>
           {upcoming && (
             <MeetingPrep
@@ -98,7 +136,7 @@ export function Agenda({
             />
           )}
           {[...groups].map(([day, rows]) => (
-            <div key={day}>
+            <div className="agenda-day" key={day}>
               <h3 className="mt-4 mb-1 font-semibold">
                 {new Date(rows[0].start).toLocaleDateString(undefined, {
                   weekday: "short",
@@ -119,7 +157,8 @@ export function Agenda({
                     {item.title}
                   </LinkedRow>
                 ) : (
-                  <button
+                  <Button
+                    variant="plain"
                     type="button"
                     className="row"
                     key={"task-" + item.id}
@@ -127,14 +166,15 @@ export function Agenda({
                   >
                     <small>Due {time}</small>
                     {item.title}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           ))}
           {!count && <p>No meetings or deadlines to show.</p>}
           {count > 6 && (
-            <button
+            <Button
+              variant="plain"
               type="button"
               className="py-3 font-semibold"
               aria-expanded={expanded}
@@ -143,10 +183,37 @@ export function Agenda({
               {expanded
                 ? "Show fewer entries"
                 : "Show all " + count + " entries"}
-            </button>
+            </Button>
           )}
+          <div className="horizon">
+            <svg className="art" viewBox="0 0 400 115" aria-hidden="true">
+              <defs>
+                <linearGradient id="sky" x2="0" y2="1">
+                  <stop stopColor="var(--bg)" />
+                  <stop offset="1" stopColor="#98c6be" />
+                </linearGradient>
+              </defs>
+              <path fill="url(#sky)" d="M0 0H400V115H0Z" />
+              <circle cx="294" cy="63" r="37" fill="#ffb476" />
+              <g
+                fill="none"
+                stroke="#fff"
+                opacity=".85"
+                transform="rotate(-17 294 63)"
+              >
+                <ellipse cx="294" cy="63" rx="116" ry="23" />
+                <ellipse cx="294" cy="63" rx="145" ry="36" />
+              </g>
+              <path
+                fill="#6badab"
+                d="M0 56L62 75 128 47 214 83 267 70 312 84 400 42V115H0"
+              />
+              <path fill="#337879" d="M0 87L93 65 200 91 331 73 400 95V115H0" />
+              <path fill="#164851" d="M0 72Q154 132 400 70V115H0" />
+            </svg>
+          </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }

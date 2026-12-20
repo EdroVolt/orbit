@@ -13,7 +13,6 @@ export function useWorkspaceActions({
   setQuickTitle,
   quickBusy,
   setQuickBusy,
-  setToast,
   setProfileName,
   dark,
   setDark,
@@ -77,18 +76,21 @@ export function useWorkspaceActions({
         const revertPatch = buildRevertPatch(item, patch);
         await patchMutation.mutateAsync({ id: item.id, patch });
         if (undoLabel) {
-          showToast(undoLabel, () => {
-            setToast(null);
-            void run(async () => {
-              await patchMutation.mutateAsync({
-                id: item.id,
-                patch: revertPatch,
+          showToast(
+            undoLabel,
+            () => {
+              void run(async () => {
+                await patchMutation.mutateAsync({
+                  id: item.id,
+                  patch: revertPatch,
+                });
               });
-            });
-          });
+            },
+            item.id,
+          );
         }
       }),
-    [patchMutation, run, showToast, setToast],
+    [patchMutation, run, showToast],
   );
 
   const quickCapture = (e: FormEvent) => {

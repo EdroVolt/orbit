@@ -1,3 +1,10 @@
+import { Input } from "../../components/ui/input.tsx";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "../../components/ui/native-select.tsx";
+import { Label } from "../../components/ui/label.tsx";
+import { Card, CardTitle } from "../../components/ui/card.tsx";
 import { useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button.tsx";
 import type { PlanState } from "../../api/client.ts";
@@ -28,14 +35,14 @@ export function Controls({
     }
   };
   return (
-    <section className="planner">
-      <h2>Recurring tasks</h2>
+    <Card className="planner">
+      <CardTitle>Recurring tasks</CardTitle>
       <p>
         Created at the selected time on the host PC. Missed runs catch up the
         same day.
       </p>
       <form onSubmit={submit("rules")}>
-        <input
+        <Input
           required
           pattern=".*\S.*"
           maxLength={200}
@@ -44,12 +51,12 @@ export function Controls({
           title="Enter a task name with at least one non-space character."
           placeholder="Plan the day"
         />
-        <select name="days" aria-label="Repeat">
-          <option>Weekdays</option>
-          <option>Daily</option>
-          <option>Monday</option>
-        </select>
-        <input
+        <NativeSelect name="days" aria-label="Repeat">
+          <NativeSelectOption>Weekdays</NativeSelectOption>
+          <NativeSelectOption>Daily</NativeSelectOption>
+          <NativeSelectOption>Monday</NativeSelectOption>
+        </NativeSelect>
+        <Input
           name="time"
           aria-label="At"
           type="time"
@@ -68,7 +75,8 @@ export function Controls({
               {r.days} · {r.time}
             </small>
           </div>
-          <button
+          <Button
+            variant="plain"
             aria-label={[
               "Stop routine",
               r.title,
@@ -82,23 +90,23 @@ export function Controls({
             }
           >
             Stop routine
-          </button>
+          </Button>
         </div>
       ))}
-      <h2>Quiet hours</h2>
+      <CardTitle>Quiet hours</CardTitle>
       <p>Use equal times to turn off. Alerts over an hour old expire.</p>
       <form key={plan.hours.start + plan.hours.end} onSubmit={submit("quiet")}>
         {(["start", "end"] as const).map((k) => (
-          <label key={k}>
+          <Label key={k}>
             {k}{" "}
-            <input type="time" required name={k} defaultValue={plan.hours[k]} />
-          </label>
+            <Input type="time" required name={k} defaultValue={plan.hours[k]} />
+          </Label>
         ))}
         <Button type="submit" disabled={posting}>
           Save hours
         </Button>
       </form>
-      <h2>Latest local snapshot</h2>
+      <CardTitle>Latest local snapshot</CardTitle>
       <p>{plan.backup} · Recovery steps in README.md</p>
       {plan.retentionError && (
         <p role="alert">
@@ -106,6 +114,6 @@ export function Controls({
           permissions.
         </p>
       )}
-    </section>
+    </Card>
   );
 }

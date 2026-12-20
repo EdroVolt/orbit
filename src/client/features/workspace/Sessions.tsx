@@ -1,3 +1,9 @@
+import { Button } from "../../components/ui/button.tsx";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "../../components/ui/native-select.tsx";
+import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
 import { useState } from "react";
 import { Radio, Clock3, ArrowUpRight, ChevronRight } from "lucide-react";
 import type { OrbitRecord } from "../../lib/ui.ts";
@@ -28,48 +34,51 @@ export function Sessions({
   const filtered = !!(scope || assistant);
   return (
     <>
-      <section>
-        <header>
+      <Card>
+        <CardHeader>
           <Radio />
-          <h2>Assistant activity</h2>
-        </header>
+          <CardTitle>Assistant activity</CardTitle>
+        </CardHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          <select
-            className="min-w-0 rounded-xl border bg-transparent p-3"
+          <NativeSelect
+            className="min-w-0 rounded-xl border p-3"
             aria-label="Filter projects"
             value={scope}
             onChange={(e) => setScope(e.target.value)}
           >
-            <option value="">All projects</option>
+            <NativeSelectOption value="">All projects</NativeSelectOption>
             {scope && !projects.some((p) => p.id === scope) && (
-              <option value={scope}>Unavailable project</option>
+              <NativeSelectOption value={scope}>
+                Unavailable project
+              </NativeSelectOption>
             )}
             {projects.map((p) => (
-              <option key={p.id} value={p.id}>
+              <NativeSelectOption key={p.id} value={p.id}>
                 {p.title}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-          <select
-            className="min-w-0 rounded-xl border bg-transparent p-3"
+          </NativeSelect>
+          <NativeSelect
+            className="min-w-0 rounded-xl border p-3"
             aria-label="Filter assistants"
             value={assistant}
             onChange={(e) => setAssistant(e.target.value)}
           >
-            <option value="">All assistants</option>
+            <NativeSelectOption value="">All assistants</NativeSelectOption>
             {ACTIVITY_SOURCES.map((a) => (
-              <option key={a} value={a}>
+              <NativeSelectOption key={a} value={a}>
                 {a}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 my-3">
           <span role="status">
             {events.length} {events.length === 1 ? "session" : "sessions"} ·{" "}
             Handoffs and decisions ({records.length})
           </span>
-          <button
+          <Button
+            variant="plain"
             type="button"
             className="font-semibold p-2 disabled:opacity-50"
             disabled={!filtered}
@@ -79,7 +88,7 @@ export function Sessions({
             }}
           >
             Clear filters
-          </button>
+          </Button>
         </div>
         {agents.map((a) => {
           const last = events.find((x) => x.source === a);
@@ -106,9 +115,13 @@ export function Sessions({
                 {sessionCount} {sessionCount === 1 ? "session" : "sessions"}
               </span>
               {update && (
-                <button type="button" onClick={() => edit(update)}>
+                <Button
+                  variant="plain"
+                  type="button"
+                  onClick={() => edit(update)}
+                >
                   Latest note <ArrowUpRight />
-                </button>
+                </Button>
               )}
             </div>
           );
@@ -117,12 +130,12 @@ export function Sessions({
           Project hooks record session timing only. Use orbit_record for a
           decision or handoff. See docs/MCP.md to enable another folder.
         </p>
-      </section>
-      <section>
-        <header>
+      </Card>
+      <Card>
+        <CardHeader>
           <Clock3 />
-          <h2>Recent sessions</h2>
-        </header>
+          <CardTitle>Recent sessions</CardTitle>
+        </CardHeader>
         {events.map((s) => (
           <div className="row" key={s.session}>
             <div className="label">
@@ -144,14 +157,15 @@ export function Sessions({
               : "Start a new assistant session in a configured project to see its activity."}
           </p>
         )}
-      </section>
-      <section>
-        <header>
+      </Card>
+      <Card>
+        <CardHeader>
           <Radio />
-          <h2>Handoffs and decisions</h2>
-        </header>
+          <CardTitle>Handoffs and decisions</CardTitle>
+        </CardHeader>
         {records.map((i) => (
-          <button
+          <Button
+            variant="plain"
             type="button"
             className="row handoff"
             key={i.id}
@@ -164,7 +178,7 @@ export function Sessions({
               </small>
             </span>
             <ChevronRight />
-          </button>
+          </Button>
         ))}
         {!records.length && (
           <p>
@@ -173,7 +187,7 @@ export function Sessions({
               : "No handoffs yet."}
           </p>
         )}
-      </section>
+      </Card>
     </>
   );
 }

@@ -1,3 +1,5 @@
+import { Textarea } from "../../components/ui/textarea.tsx";
+import { Card } from "../../components/ui/card.tsx";
 import { useRef, useState } from "react";
 import { Button } from "../../components/ui/button.tsx";
 import { useWorkspace } from "../../app/WorkspaceContext.ts";
@@ -15,7 +17,7 @@ export function HandoffPreview({ project }: { project: OrbitRecord }) {
     setStatus(await copyHandoff(preview, field.current));
   }
   return (
-    <section>
+    <Card>
       <Button
         type="button"
         variant="outline"
@@ -34,9 +36,9 @@ export function HandoffPreview({ project }: { project: OrbitRecord }) {
             Review before sharing. This snapshot includes up to five recently
             changed titles per section. Reopen to refresh.
           </p>
-          <textarea
+          <Textarea
             ref={field}
-            className="w-full rounded-xl border bg-transparent p-3 font-mono text-sm"
+            className="w-full rounded-xl border p-3 font-mono text-sm"
             aria-label="Handoff text"
             readOnly
             rows={10}
@@ -48,6 +50,6 @@ export function HandoffPreview({ project }: { project: OrbitRecord }) {
           <span role="status">{status}</span>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

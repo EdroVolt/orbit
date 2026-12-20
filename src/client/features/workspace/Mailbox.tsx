@@ -1,3 +1,14 @@
+import { Button } from "../../components/ui/button.tsx";
+import { Input } from "../../components/ui/input.tsx";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "../../components/ui/native-select.tsx";
+import { Card } from "../../components/ui/card.tsx";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "../../components/ui/toggle-group.tsx";
 import { INBOX_LANES } from "../../../shared/constants.ts";
 import { useState } from "react";
 import { Archive, Inbox, Undo2 } from "lucide-react";
@@ -40,46 +51,47 @@ export function Mailbox({
     .sort((a, b) => Date.parse(b.created || "") - Date.parse(a.created || ""));
 
   return (
-    <section className="mail">
+    <Card className="mail">
       <div className="filters">
-        <input
+        <Input
           type="search"
           value={term}
           aria-label="Search inbox"
           placeholder="Search subject or sender"
           onChange={(e) => setTerm(e.target.value)}
         />
-        <select
+        <NativeSelect
           aria-label="Filter by source"
           value={source}
           onChange={(e) => setSource(e.target.value)}
         >
-          <option value="">All sources</option>
+          <NativeSelectOption value="">All sources</NativeSelectOption>
           {sources.map((k) => (
-            <option key={k} value={k}>
+            <NativeSelectOption key={k} value={k}>
               {k}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </div>
-      <div className="tabs">
+      <ToggleGroup type="single" value={filter} aria-label="Inbox category">
         {["Inbox", ...INBOX_LANES].map((k) => (
-          <button
+          <ToggleGroupItem
+            value={k}
             type="button"
             key={k}
-            aria-pressed={filter === k}
             onClick={() => {
               setConfirmPurge(false);
               setFilter(k);
             }}
           >
             {k} <b>{rows.filter((x) => matches(x, k)).length}</b>
-          </button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       {onPurge && (
         <div className="mail-bulk">
-          <button
+          <Button
+            variant="plain"
             type="button"
             disabled={purging}
             onClick={async () => {
@@ -93,10 +105,11 @@ export function Mailbox({
             }}
           >
             Archive all FYI
-          </button>
+          </Button>
           {confirmPurge ? (
             <>
-              <button
+              <Button
+                variant="plain"
                 type="button"
                 className="danger"
                 disabled={purging}
@@ -112,36 +125,43 @@ export function Mailbox({
                 }}
               >
                 {purging ? "Purging…" : "Confirm purge (>30d)"}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="plain"
                 type="button"
                 disabled={purging}
                 onClick={() => setConfirmPurge(false)}
               >
                 Cancel
-              </button>
+              </Button>
             </>
           ) : (
-            <button
+            <Button
+              variant="plain"
               type="button"
               disabled={purging}
               onClick={() => setConfirmPurge(true)}
             >
               Purge archived (&gt;30d)
-            </button>
+            </Button>
           )}
         </div>
       )}
       {visible.map((m) => (
         <div className="row" key={m.id}>
-          <button type="button" className="label" onClick={() => edit(m)}>
+          <Button
+            variant="plain"
+            type="button"
+            className="label"
+            onClick={() => edit(m)}
+          >
             <small>
               {m.source} · {formatDate(m.created)} · imported
             </small>
             <strong>{m.title}</strong>
             <small>{m.notes}</small>
-          </button>
-          <select
+          </Button>
+          <NativeSelect
             aria-label={"Category for " + m.title}
             value={m.triage || "Automatic"}
             onChange={(e) =>
@@ -151,21 +171,22 @@ export function Mailbox({
               })
             }
           >
-            <option value="Automatic">
+            <NativeSelectOption value="Automatic">
               {category({ ...m, triage: "Automatic" })} · auto
-            </option>
+            </NativeSelectOption>
             {categories.map((c) => (
-              <option key={c}>{c}</option>
+              <NativeSelectOption key={c}>{c}</NativeSelectOption>
             ))}
-          </select>
-          <button
+          </NativeSelect>
+          <Button
+            variant="plain"
             type="button"
             title={m.archived ? "Restore" : "Archive"}
             aria-label={m.archived ? "Restore" : "Archive"}
             onClick={() => save({ ...m, archived: !m.archived })}
           >
             {m.archived ? <Undo2 /> : <Archive />}
-          </button>
+          </Button>
         </div>
       ))}
       {!visible.length && (
@@ -177,6 +198,6 @@ export function Mailbox({
       <p>
         Automatic labels use subject keywords. Archiving only changes Orbit.
       </p>
-    </section>
+    </Card>
   );
 }
