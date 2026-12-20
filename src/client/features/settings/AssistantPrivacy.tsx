@@ -1,3 +1,4 @@
+import { PrivacyReview } from "./PrivacyReview.tsx";
 import { useState, useEffect } from "react";
 import { ShieldCheck } from "lucide-react";
 import { useWorkspace } from "../../app/WorkspaceContext.ts";
@@ -113,6 +114,7 @@ export function AssistantPrivacy() {
         Linked work follows its project unless you make it private. Inbox
         messages stay private.
       </p>
+      <PrivacyReview />
       <p>
         Preview what Orbit’s assistant tools can read and edit. This check runs
         locally and sends nothing to assistants.

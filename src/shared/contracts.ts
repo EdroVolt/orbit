@@ -256,3 +256,25 @@ export interface FeedEntry {
 }
 
 export type FeedMap = Record<string, FeedEntry>;
+export type ReviewDecision = "private" | "inherit" | "unrelated";
+export interface ReviewEntry {
+  id: string;
+  title: string;
+  evidence: "strong" | "moderate";
+  reason: string;
+  visible: boolean;
+  reviewed: boolean;
+  restricted: boolean;
+  decision?: ReviewDecision;
+  revision: string;
+}
+export interface ReviewState {
+  ready: boolean;
+  revision?: string;
+  entries: ReviewEntry[];
+}
+export interface DecisionPreview {
+  confirmation: string;
+  visible: boolean;
+  task: OrbitRecord;
+}

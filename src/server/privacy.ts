@@ -76,18 +76,41 @@ export function previewPrivacy(db: DatabaseSync) {
         link,
       });
   }
+  // Approval must also cover the project permissions that will resume.
+  for (const row of db
+    .prepare(
+      "SELECT id,data FROM items WHERE json_extract(data,'$.kind')='project' ORDER BY id",
+    )
+    .iterate())
+    hash.update(JSON.stringify(["project", row.id, row.data]));
+  if (
+    db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='item_privacy'",
+      )
+      .get()
+  ) {
+    for (const row of db
+      .prepare(
+        "SELECT id,restricted,evidence,reviewed FROM item_privacy ORDER BY id",
+      )
+      .iterate())
+      hash.update(JSON.stringify(["access", row]));
+  }
   return { revision: hash.digest("hex"), matches };
 }
 
-// Internal only. Owner workflow supplies the revision after preview and backup.
+// The owner confirms the backup and the exact local preview before applying.
+export class StalePreview extends Error {}
 export function applyPrivacy(db: DatabaseSync, revision: string) {
   db.exec("BEGIN IMMEDIATE");
   try {
     if (!privacyReady(db)) {
       const preview = previewPrivacy(db);
-      if (preview.revision !== revision) throw Error("Refresh privacy preview");
+      if (preview.revision !== revision)
+        throw new StalePreview("Refresh privacy preview");
       const save = db.prepare(
-        "INSERT INTO item_privacy(id,evidence) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET evidence=excluded.evidence WHERE reviewed=0",
+        "INSERT INTO item_privacy(id,evidence) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET evidence=excluded.evidence WHERE reviewed=0 AND item_privacy.evidence IS NOT 'strong'",
       );
       for (const { id, evidence } of preview.matches) save.run(id, evidence);
       if (

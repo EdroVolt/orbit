@@ -212,6 +212,20 @@ export function RootLayout() {
             </Button>
           </nav>
           <article>
+            {page !== "Settings" &&
+              workspace.items.some((item) => item.access?.paused) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--tint)] p-3 text-sm">
+                  <span>Assistant access is paused for a privacy review.</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => go("Settings")}
+                  >
+                    Review privacy
+                  </Button>
+                </div>
+              )}
             {alertMessage && !draft && <p role="alert">{alertMessage}</p>}
             {workspace.loading ? (
               <div aria-busy="true" aria-label="Loading workspace">
