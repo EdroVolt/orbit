@@ -40,8 +40,8 @@ export function iconAssets(svg = readAsset("orbit.svg")) {
   return { files, rewrite };
 }
 
-export function orbitIcons() {
-  let assets = iconAssets();
+export function orbitIcons(loadAssets = iconAssets) {
+  let assets = loadAssets();
   return {
     name: "orbit-icons",
 
@@ -54,8 +54,16 @@ export function orbitIcons() {
           /[/\\]public[/\\](orbit\.svg|manifest\.webmanifest|sw\.js)$/.test(
             path,
           )
-        )
-          assets = iconAssets();
+        ) {
+          try {
+            assets = loadAssets();
+          } catch (error) {
+            server.config.logger.error(
+              "Keeping previous Orbit icons after failed refresh: " +
+                error.message,
+            );
+          }
+        }
       });
       server.middlewares.use((req, res, next) => {
         const name = req.url?.split("?")[0].slice(1);

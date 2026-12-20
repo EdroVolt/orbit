@@ -1,4 +1,9 @@
-import { renderIcons } from "../scripts/orbit-icons.mjs";
+import { EventEmitter } from "node:events";
+import {
+  renderIcons,
+  iconAssets,
+  orbitIcons,
+} from "../scripts/orbit-icons.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,8 +49,7 @@ test("browser, install and reminder icons use the Orbit assets", () => {
   }
 });
 
-test("icon URLs follow image bytes while app identity stays stable", async () => {
-  const { iconAssets } = await import("../scripts/orbit-icons.mjs");
+test("icon URLs follow image bytes while app identity stays stable", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   function versions(svg) {
     const { files, rewrite } = iconAssets(svg);
@@ -78,4 +82,25 @@ test("icon URLs follow image bytes while app identity stays stable", async () =>
     ),
   );
   changed.forEach((url, i) => assert.notEqual(url, before[i]));
+});
+
+test("invalid artwork keeps the previous preview until the next valid save", () => {
+  const watcher = new EventEmitter();
+  const errors = [];
+  let svg = asset("orbit.svg");
+  const plugin = orbitIcons(() => iconAssets(svg));
+  plugin.configureServer({
+    watcher,
+    config: { logger: { error: (message) => errors.push(message) } },
+    middlewares: { use() {} },
+  });
+  const preview = () => plugin.transformIndexHtml('"/orbit.svg"');
+  const original = preview();
+  svg = Buffer.from("<svg>");
+  watcher.emit("change", "/public/orbit.svg");
+  assert.equal(errors.length, 1);
+  assert.equal(preview(), original);
+  svg = Buffer.concat([asset("orbit.svg"), Buffer.from(" ")]);
+  watcher.emit("change", "/public/orbit.svg");
+  assert.notEqual(preview(), original);
 });
