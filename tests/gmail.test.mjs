@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { sync } from "../src/server/providers.mjs";
-import { migrate } from "../src/server/db/migrations.mjs";
+import { migrate, SCHEMA_VERSION } from "../src/server/db/migrations.mjs";
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "orbit-gmail-"));
@@ -27,7 +27,7 @@ function fixture(t) {
     key,
     JSON.stringify({ archived: true, triage: "Waiting" }),
   );
-  assert.equal(migrate(db), 3);
+  assert.equal(migrate(db), SCHEMA_VERSION);
   const f = {
     address: "first@example.test",
     head: "90071992547409931",

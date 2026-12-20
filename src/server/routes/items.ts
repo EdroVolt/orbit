@@ -1,14 +1,17 @@
 import type { Request, Response, Router } from "express";
+import { z } from "zod";
+import { accessPolicy, privacyReady, restrict, workView } from "../privacy.ts";
 import { WORK_KINDS } from "../../shared/constants.ts";
 import {
   captureSchema,
+  mcpRecordInputShape,
   itemInputSchema,
   workPatchSchema,
   type OrbitRecord,
 } from "../../shared/contracts.ts";
 import type { ItemStore } from "../store.ts";
 
-const workKindSet = new Set<string>(WORK_KINDS);
+const workCreate = z.strictObject(mcpRecordInputShape);
 
 export function registerItemRoutes(api: Router, store: ItemStore): void {
   const { db, get, save } = store;
@@ -22,16 +25,56 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     ),
   );
 
-  api.get("/work", (_req, res) =>
-    res.json(
+  // Keep authorization and persistence in the same SQLite snapshot.
+  function guarded(
+    assistant: boolean,
+    handler: (
+      req: Request,
+      res: Response,
+      policy: ReturnType<typeof accessPolicy>,
+    ) => OrbitRecord | OrbitRecord[] | Response,
+  ) {
+    return (req: Request, res: Response) => {
+      db.exec(
+        req.method === "GET" || req.method === "HEAD"
+          ? "BEGIN"
+          : "BEGIN IMMEDIATE",
+      );
+      try {
+        if (assistant && !privacyReady(db)) {
+          db.exec("ROLLBACK");
+          return res.sendStatus(503);
+        }
+        const result = handler(req, res, accessPolicy(store));
+        if (res.headersSent) {
+          db.exec("ROLLBACK");
+          return;
+        }
+        db.exec("COMMIT");
+        return res.json(result);
+      } catch (error) {
+        if (db.isTransaction) db.exec("ROLLBACK");
+        throw error;
+      }
+    };
+  }
+
+  api.get(
+    "/work",
+    guarded(true, (_req, _res, policy) =>
       db
         .prepare(
-          "SELECT data FROM items WHERE json_extract(data,'$.kind') IN (" +
+          "SELECT id,data FROM items WHERE json_extract(data,'$.kind') IN (" +
             WORK_KINDS.map(() => "?").join(",") +
             ") ORDER BY rowid DESC",
         )
         .all(...WORK_KINDS)
-        .map((r) => JSON.parse(String(r.data)) as OrbitRecord),
+        .flatMap((row) => {
+          const item = JSON.parse(String(row.data)) as OrbitRecord;
+          return row.id === item.id && policy.visible(item)
+            ? [workView(item)]
+            : [];
+        }),
     ),
   );
 
@@ -68,12 +111,29 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     res.json({ id });
   });
 
-  function write(req: Request, res: Response) {
+  function write(
+    req: Request,
+    res: Response,
+    policy: ReturnType<typeof accessPolicy>,
+    assistant = false,
+  ) {
     const id = req.params.id;
     const old = id ? get(id) : null;
     if (id && !old) return res.sendStatus(404);
     if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
       return res.status(400).send("Check the title, date and notes.");
+    }
+    if (assistant) {
+      const input = workCreate.safeParse(req.body);
+      if (
+        !input.success ||
+        (input.data.kind === "project" && input.data.project) ||
+        (input.data.kind !== "task" && input.data.due)
+      )
+        return res.sendStatus(400);
+      if (input.data.project && !policy.allowedProject(input.data.project))
+        return res.sendStatus(404);
+      req.body = input.data;
     }
     const parsed = itemInputSchema.safeParse({
       ...old,
@@ -95,75 +155,85 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     ) {
       return res.status(400).send("Invalid project");
     }
-    res.json(
-      save({
-        ...v,
-        completedAt:
-          v.kind === "task" && v.done
-            ? old?.done
-              ? old.completedAt
-              : new Date().toISOString()
-            : undefined,
-        id: old?.id || crypto.randomUUID(),
-        created: old?.created || new Date().toISOString(),
-        updated: new Date().toISOString(),
-      }),
-    );
+    const saved = save({
+      ...v,
+      completedAt:
+        v.kind === "task" && v.done
+          ? old?.done
+            ? old.completedAt
+            : new Date().toISOString()
+          : undefined,
+      id: old?.id || crypto.randomUUID(),
+      created: old?.created || new Date().toISOString(),
+      updated: new Date().toISOString(),
+    });
+    // Existing owner clients cannot confirm a privacy expansion.
+    if (old && !policy.visible(old) && policy.visible(saved))
+      restrict(db, saved.id);
+    return assistant ? workView(saved) : saved;
   }
 
-  api.post("/items", write);
-  api.patch("/items/:id", write);
+  api.post("/items", guarded(false, write));
+  api.patch("/items/:id", guarded(false, write));
+  api.post(
+    "/work",
+    guarded(true, (req, res, policy) => write(req, res, policy, true)),
+  );
 
-  api.patch("/work/:id", (req, res) => {
-    const id = req.params.id;
-    const old = id ? get(id) : null;
-    if (!old || !workKindSet.has(old.kind)) return res.sendStatus(404);
-    const parsed = workPatchSchema.safeParse(req.body);
-    if (!parsed.success || !Object.keys(parsed.data).length) {
-      return res.status(400).send("Check the title, date and notes.");
-    }
-    const patch = parsed.data;
-    if (
-      old.kind !== "task" &&
-      (patch.done !== undefined ||
-        patch.due !== undefined ||
-        patch.priority !== undefined)
-    ) {
-      return res
-        .status(400)
-        .send("Only tasks support completion, due dates or priority.");
-    }
-    if (old.kind === "project" && patch.project) {
-      return res.status(400).send("Invalid project");
-    }
-    if (patch.project && get(patch.project)?.kind !== "project") {
-      return res.status(400).send("Invalid project");
-    }
-    const merged = itemInputSchema.safeParse({
-      ...old,
-      ...patch,
-      kind: old.kind,
-    });
-    if (!merged.success) {
-      return res.status(400).send("Check the title, date and notes.");
-    }
-    const v = merged.data;
-    if (v.kind === "project") v.project = "";
-    res.json(
-      save({
-        ...v,
-        completedAt:
-          v.kind === "task" && v.done
-            ? old.done
-              ? old.completedAt
-              : new Date().toISOString()
-            : undefined,
-        id: old.id,
-        created: old.created || new Date().toISOString(),
-        updated: new Date().toISOString(),
-      }),
-    );
-  });
+  api.patch(
+    "/work/:id",
+    guarded(true, (req, res, policy) => {
+      const id = req.params.id;
+      const old = id ? get(id) : null;
+      if (!old || old.id !== id || !policy.visible(old))
+        return res.sendStatus(404);
+      const parsed = workPatchSchema.safeParse(req.body);
+      if (!parsed.success || !Object.keys(parsed.data).length) {
+        return res.status(400).send("Check the title, date and notes.");
+      }
+      const patch = parsed.data;
+      if (
+        old.kind !== "task" &&
+        (patch.done !== undefined ||
+          patch.due !== undefined ||
+          patch.priority !== undefined)
+      ) {
+        return res
+          .status(400)
+          .send("Only tasks support completion, due dates or priority.");
+      }
+      if (old.kind === "project" && patch.project) {
+        return res.status(400).send("Invalid project");
+      }
+      if (patch.project && !policy.allowedProject(patch.project)) {
+        return res.sendStatus(404);
+      }
+      const merged = itemInputSchema.safeParse({
+        ...old,
+        ...patch,
+        kind: old.kind,
+      });
+      if (!merged.success) {
+        return res.status(400).send("Check the title, date and notes.");
+      }
+      const v = merged.data;
+      if (v.kind === "project") v.project = "";
+      return workView(
+        save({
+          ...v,
+          completedAt:
+            v.kind === "task" && v.done
+              ? old.done
+                ? old.completedAt
+                : new Date().toISOString()
+              : undefined,
+          id: old.id,
+          created: old.created || new Date().toISOString(),
+          updated: new Date().toISOString(),
+        }),
+      );
+    }),
+  );
 
   api.delete("/items/:id", (req, res) => {
     const id = req.params.id || "";
@@ -175,6 +245,7 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
       return res.status(409).send("Move linked records first.");
     }
     db.prepare("DELETE FROM items WHERE id=?").run(id);
+    db.prepare("DELETE FROM item_privacy WHERE id=?").run(id);
     db.prepare("DELETE FROM activity WHERE project=?").run(id);
     res.json({ ok: true });
   });

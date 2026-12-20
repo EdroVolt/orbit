@@ -192,6 +192,24 @@ test("Full-stack workflow: API, routines, quiet hours, triage conversion, securi
   assert.equal(promoted.archived, false);
   assert.equal(promoted.done, false);
 
+  for (const [name, args] of [
+    ["orbit_list", { kind: "task" }],
+    ["orbit_search", { query: "Redacted" }],
+    ["orbit_brief", {}],
+  ]) {
+    const result = await client.callTool({ name, arguments: args });
+    assert.notEqual(result.isError, true);
+    assert.doesNotMatch(
+      result.content[0].text,
+      /Redacted follow-up|SECRET_INBOX_TOKEN/,
+    );
+  }
+  const denied = await client.callTool({
+    name: "orbit_complete",
+    arguments: { id: promoted.id, done: true },
+  });
+  assert.equal(denied.isError, true);
+
   // Health endpoint reports status without secrets or paths
   const health = await (await call("health")).json();
   assert.equal(health.ok, true);

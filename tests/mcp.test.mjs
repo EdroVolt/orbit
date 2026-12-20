@@ -26,7 +26,7 @@ test("stdio MCP tools read /api/work, search, record, complete, update, and isol
         JSON.stringify(items.filter((item) => item.kind !== "message")),
       );
     }
-    if (req.url === "/api/items" && req.method === "POST") {
+    if (req.url === "/api/work" && req.method === "POST") {
       let data = "";
       for await (const chunk of req) data += chunk;
       const body = JSON.parse(data);
