@@ -1,3 +1,4 @@
+import { renderIcons } from "../scripts/orbit-icons.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,9 +34,11 @@ test("browser, install and reminder icons use the Orbit assets", () => {
   );
   const reminder = manifest.icons.find((icon) => icon.sizes === "192x192");
   assert.ok(asset("sw.js").toString().includes(JSON.stringify(reminder.src)));
+  const icons = renderIcons();
   for (const { src, sizes } of [...links, ...manifest.icons]) {
     if (sizes === "any") continue;
-    const png = asset(src.slice(1));
+    const png = icons.get(src.slice(1).split("?")[0]);
+    assert.ok(png, src);
     assert.equal(png.toString("ascii", 1, 4), "PNG");
     assert.equal(png.readUInt32BE(16) + "x" + png.readUInt32BE(20), sizes);
   }

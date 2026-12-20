@@ -23,7 +23,7 @@ Read [AGENTS.md](AGENTS.md) for the shared workflow. Use one branch per task and
 - `npm run verify` runs the tests, type check and an in-memory client build. It leaves the running app’s `dist/` alone.
 - `npm run check` runs review and verification. [Orbit checks](.github/workflows/verify.yml) runs them on pull requests targeting main and after changes land on main. Findings appear in the Actions summary and file annotations. Human approval and deployment remain separate.
 
-Use `npm run build` when you intend to replace the served client.
+Use `npm run build` when you intend to replace the served client. Vite generates the installed app and notification PNGs from `public/orbit.svg` using `scripts/orbit-icons.mjs`, replacing legacy public PNGs in the build output.
 
 ### Review and branch safeguards
 
