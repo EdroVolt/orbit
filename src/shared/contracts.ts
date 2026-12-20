@@ -219,6 +219,7 @@ export interface HealthResponse {
 }
 
 export interface FeaturesState {
+  releaseMaintenance?: boolean;
   ai?: boolean;
   meetings: OrbitRecord[];
   calendar?: boolean;

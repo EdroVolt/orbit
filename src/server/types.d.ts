@@ -40,7 +40,7 @@ declare module "node:sqlite" {
   }
 
   export class DatabaseSync {
-    constructor(path: string);
+    constructor(path: string, options?: { readOnly: boolean });
     readonly isTransaction: boolean;
     prepare(sql: string): StatementSync;
     exec(sql: string): void;

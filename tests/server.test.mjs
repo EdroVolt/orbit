@@ -1,3 +1,8 @@
+import {
+  checkReleaseTarget,
+  releaseMaintenance,
+} from "../src/server/maintenance.ts";
+import { existsSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -21,7 +26,7 @@ test("CRUD, project links, origin protection and restart", async () => {
   const base = "http://127.0.0.1:" + port;
   const dir = mkdtempSync(join(tmpdir(), "orbit-db-"));
   let child;
-  async function start(onRetry) {
+  async function start(onRetry, release = "0", pause = "0") {
     child = spawn(
       process.execPath,
       [
@@ -32,6 +37,8 @@ test("CRUD, project links, origin protection and restart", async () => {
       {
         env: {
           PORT: port,
+          ORBIT_RELEASE_MAINTENANCE: release,
+          ORBIT_ASSISTANT_PAUSE: pause,
           ORBIT_ORIGIN: "https://orbit.test/",
           ORBIT_TAILSCALE_USER: "owner@example.com",
           ORBIT_DATA: dir,
@@ -226,7 +233,81 @@ test("CRUD, project links, origin protection and restart", async () => {
     } finally {
       checkDb.close();
     }
+    await start(undefined, "1");
+    const api = (path, method = "GET", body = {}) =>
+      fetch(base + "/api/" + path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: method === "GET" ? undefined : JSON.stringify(body),
+      });
+    assert.equal(
+      (await (await api("features")).json()).releaseMaintenance,
+      true,
+    );
+    for (const path of [
+      "plan",
+      "items",
+      "activity",
+      "privacy/review",
+      "status",
+      "watch",
+      "accounts",
+    ])
+      assert.equal((await api(path)).status, 200);
+    for (const path of [
+      "sync",
+      "capture",
+      "items",
+      "activity",
+      "inbox/tasks",
+      "inbox/purge",
+      "quiet",
+      "rules",
+      "work",
+      "push/test",
+    ])
+      assert.equal((await api(path, "POST")).status, 503);
+    assert.equal((await api("work")).status, 503);
+    assert.equal((await request("DELETE", "/" + task.id)).status, 503);
+    const preview = await (await api("privacy/review")).json();
+    if (!preview.ready)
+      assert.equal(
+        (
+          await api("privacy/review/apply", "POST", {
+            backupVerified: true,
+            revision: preview.revision,
+          })
+        ).status,
+        200,
+      );
+    const find = async () =>
+      (await (await request("GET")).json()).find((i) => i.id === project.id);
+    const before = await find();
+    const privacyChange = { mode: "private", revision: before.access.revision };
+    assert.equal(
+      (
+        await request("PATCH", "/" + project.id, {
+          title: "changed",
+          privacyChange,
+        })
+      ).status,
+      503,
+    );
+    assert.equal(
+      (await request("PATCH", "/" + project.id, { privacyChange })).status,
+      200,
+    );
+    const after = await find();
+    assert.equal(after.access.mode, "private");
+    assert.deepEqual({ ...after, access: before.access }, before);
+    await stop();
+    await start(undefined, "0", "1");
+    assert.equal((await api("work")).status, 503);
+    assert.equal((await api("activity", "POST")).status, 503);
+    assert.ok(!(await (await api("features")).json()).releaseMaintenance);
+    await stop();
     await start();
+    assert.equal((await api("work")).status, 200);
     assert.equal((await capture(payload)).status, 200);
     assert.equal(
       (await (await request("GET")).json()).filter(
@@ -244,4 +325,16 @@ test("CRUD, project links, origin protection and restart", async () => {
     await stop();
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
+});
+test("release maintenance rejects invalid flags and missing, empty or unexpected databases", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-target-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.throws(() => releaseMaintenance(null, "true"), /must be 0 or 1/);
+  assert.throws(() => checkReleaseTarget(undefined), /ORBIT_DATA/);
+  assert.throws(() => checkReleaseTarget(dir));
+  const file = join(dir, "orbit.db");
+  assert.equal(existsSync(file), false);
+  const db = new DatabaseSync(file);
+  db.close();
+  assert.throws(() => checkReleaseTarget(dir), /schema/);
 });

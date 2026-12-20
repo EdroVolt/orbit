@@ -1,3 +1,5 @@
+import { restore } from "../src/cli/restore.mjs";
+import { applyPrivacy, previewPrivacy } from "../src/server/privacy.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -127,4 +129,72 @@ test("CLI stops without leaking paths, SQL or data and has no default database",
     );
   }
   assert.equal(readFileSync(damaged, "utf8"), "synthetic invalid file");
+});
+test("large release rehearsal, interrupted approval, recovery and independent read-only checks", async (t) => {
+  const { dir, file, target, db } = fixture(t);
+  db.exec(`BEGIN;
+ INSERT INTO activity VALUES('one','fixture','p','2026','2026','done');
+ INSERT INTO preferences VALUES('quiet','{"start":"21:00","end":"06:00"}');
+ INSERT INTO routines VALUES('rule','{"title":"Review","time":"09:00","days":"Daily"}','2026-01-01');
+ INSERT INTO devices VALUES('second','{}');
+ INSERT INTO reminders VALUES('second','delivered');
+ INSERT INTO vapid VALUES(1,'{}');`);
+  const { save } = createItemStore(db);
+  save({ id: "p2", kind: "project", title: "المشروع" });
+  for (let n = 0; n < 3000; n++)
+    save({
+      id: "t" + n,
+      kind: "task",
+      project: n % 2 ? "p" : "p2",
+      title: "مراجعة Review " + n,
+      done: n % 5 === 0,
+      archived: n % 7 === 0,
+      source: n % 3 ? "You" : "Gmail",
+      url: n % 6 ? "" : "https://mail.google.com/mail/#all/" + n,
+    });
+  db.exec("COMMIT");
+  const report = await rehearse(file, target);
+  assert.equal(report.status, "rehearsal passed");
+  assert.equal(report.counts.items, 3005);
+  assert.ok(Object.values(report.counts).every((n) => n > 0));
+  const snapshot = join(target, "pre-phase-1.db");
+  const recovery = join(dir, "clean-recovery");
+  restore(snapshot, recovery);
+  const path = join(recovery, "orbit.db");
+  const copy = new DatabaseSync(path);
+  function verify(stage) {
+    const result = spawnSync(
+      process.execPath,
+      ["src/cli/reconcile.mjs", snapshot, path],
+      { encoding: "utf8", env: { NODE_NO_WARNINGS: "1" } },
+    );
+    assert.equal(result.status, stage ? 1 : 0, result.stderr + result.stdout);
+    const output = JSON.parse(result.stdout);
+    if (stage) assert.deepEqual(output, { status: "stop", stage });
+    else
+      assert.deepEqual(output, {
+        status: "reconciled",
+        counts: report.counts,
+        pendingStrong: 501,
+        pendingModerate: 501,
+      });
+  }
+  try {
+    migrate(copy);
+    const { revision } = previewPrivacy(copy);
+    copy.exec(
+      "CREATE TEMP TRIGGER interrupt BEFORE UPDATE ON privacy_state BEGIN SELECT RAISE(ABORT,'interrupted'); END",
+    );
+    assert.throws(() => applyPrivacy(copy, revision), /interrupted/);
+    verify("privacy");
+    copy.exec("DROP TRIGGER interrupt");
+    applyPrivacy(copy, revision);
+    verify();
+    copy.exec("UPDATE item_privacy SET evidence='moderate' WHERE id='a'");
+    verify("privacy");
+    copy.exec("UPDATE reminders SET tag='different'");
+    verify("records");
+  } finally {
+    copy.close();
+  }
 });
