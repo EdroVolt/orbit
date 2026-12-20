@@ -1,3 +1,4 @@
+import { Button } from "../../components/ui/button.tsx";
 import { ArrowLeft, X } from "lucide-react";
 import {
   DialogHeader,
@@ -21,9 +22,14 @@ export function EditorHeader({
     <DialogHeader>
       {panel && (
         <DialogClose asChild>
-          <button type="button" aria-label="Back" disabled={busy}>
+          <Button
+            variant="plain"
+            type="button"
+            aria-label="Back"
+            disabled={busy}
+          >
             <ArrowLeft />
-          </button>
+          </Button>
         </DialogClose>
       )}
       <div>
@@ -44,9 +50,14 @@ export function EditorHeader({
       </div>
       {!panel && (
         <DialogClose asChild>
-          <button type="button" aria-label="Close" disabled={busy}>
+          <Button
+            variant="plain"
+            type="button"
+            aria-label="Close"
+            disabled={busy}
+          >
             <X />
-          </button>
+          </Button>
         </DialogClose>
       )}
     </DialogHeader>

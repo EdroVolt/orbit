@@ -213,6 +213,35 @@ test("shared modules do not depend on client code and CSS styles are layered", (
   );
 });
 
+test("Orbit routes and features use shared shadcn controls", () => {
+  const rootDir = new URL("src/client/", root);
+  const controls = new Set([
+    "button",
+    "textarea",
+    "input",
+    "select",
+    "label",
+    "details",
+  ]);
+  for (const path of readdirSync(rootDir, { recursive: true })) {
+    const file = path.replaceAll("\\", "/");
+    if (!file.endsWith(".tsx") || file.startsWith("components/ui/")) continue;
+    const tree = ts.createSourceFile(
+      file,
+      read("src/client/" + file),
+      ts.ScriptTarget.Latest,
+    );
+    function visit(node) {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const tag = node.tagName.getText(tree);
+        assert.ok(!controls.has(tag), file + " uses a raw " + tag);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+  }
+});
+
 test("client modules stay focused and use direct imports", () => {
   const client = new URL("src/client/", root);
   const files = readdirSync(client, { recursive: true })

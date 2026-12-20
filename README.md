@@ -54,7 +54,7 @@ Orbit runs locally on Node 24. After reboot double-click **Start Orbit.cmd** and
 
 Run npm ci, npm test, npm run build and npm start from this directory. After editing the client rebuild and refresh. After server or .env changes restart the process. Tests use fake providers and a temporary database. The local API trusts other processes on the same computer. Only deploy on a trusted single-user host. Keep data/orbit.db and .env private. They contain plaintext personal data and secrets. Stop the process and copy data and .env to encrypted storage before upgrades. Restore with the process stopped. Never commit backups. The UI needs a connection to the server. Offline launches at / offer capture and retry only after the service worker has cached both the capture form and its script online. Installation alone does not guarantee availability.
 
-The button component is adapted from the [shadcn registry](https://ui.shadcn.com/r/styles/new-york-v4/button.json). See [license](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md).
+Orbit uses the [shadcn/ui New York registry](https://ui.shadcn.com/) with Radix primitives. [components.json](components.json) points to the [local components](src/client/components/ui/) and [MIT license](src/client/components/ui/LICENSE.md). Run `npm ci` after updating dependencies. The command palette uses cmdk with Orbit’s search results and Sonner handles notifications. NativeSelect and native date and time inputs keep browser form behavior. Review registry updates against the local styles, explicit import extensions, sidebar preference, and sheet focus handling before applying them. The service worker’s standalone offline capture page stays independent of React.
 
 ## Everyday use
 

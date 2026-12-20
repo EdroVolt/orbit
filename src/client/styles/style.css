@@ -3,6 +3,13 @@
 @import "./base.css";
 @import "./layout.css";
 @import "./content.css";
+@theme inline {
+  --color-card-foreground: var(--ink);
+  --color-muted-foreground: var(--sub);
+  --color-foreground: var(--ink);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--ink);
+}
 @theme {
   --color-primary: #00695f;
   --color-primary-foreground: white;
@@ -102,6 +109,7 @@
     font-size: 13px;
     color: var(--sub);
   }
+  .tabs button[data-state="on"],
   .tabs button[aria-pressed="true"] {
     background: var(--tint);
     color: var(--accent);

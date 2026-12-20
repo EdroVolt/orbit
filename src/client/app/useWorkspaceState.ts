@@ -1,3 +1,4 @@
+import { showToast } from "../components/ui/sonner.tsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { briefing } from "../../shared/brief.ts";
@@ -28,10 +29,6 @@ export function useWorkspaceState() {
   const [draft, setDraft] = useState<DraftRecord | null>(null);
   const [quickTitle, setQuickTitle] = useState("");
   const [quickBusy, setQuickBusy] = useState(false);
-  const [toast, setToast] = useState<{
-    message: string;
-    undo?: () => void;
-  } | null>(null);
   const [profileName, setProfileName] = useState(() => {
     try {
       return localStorage.orbitName || "";
@@ -53,7 +50,6 @@ export function useWorkspaceState() {
   const [testTime, setTestTime] = useState("");
   const [nowTick, setNowTick] = useState(() => Date.now());
 
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncInFlight = useRef(false);
   const page = activePageForPath(location.pathname);
 
@@ -85,19 +81,6 @@ export function useWorkspaceState() {
     setErr("");
     setDraft(null);
   }, []);
-  const showToast = useCallback((message: string, undo?: () => void) => {
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToast({ message, undo });
-    toastTimer.current = setTimeout(() => setToast(null), 5000);
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-    },
-    [],
-  );
-
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -213,8 +196,6 @@ export function useWorkspaceState() {
     setQuickTitle,
     quickBusy,
     setQuickBusy,
-    toast,
-    setToast,
     profileName,
     setProfileName,
     dark,

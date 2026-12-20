@@ -36,7 +36,7 @@
     padding-bottom: 12px;
   }
   .focus-list > div > button,
-  .completed > button {
+  .completed [data-slot="collapsible-content"] > button {
     color: var(--accent);
     min-height: 42px;
   }
@@ -50,7 +50,7 @@
     font-size: 14px;
     margin-top: 10px;
   }
-  .completed summary {
+  .completed [data-slot="collapsible-trigger"] {
     cursor: pointer;
     padding: 12px 0;
   }
@@ -173,5 +173,14 @@
     .focus-list > div {
       gap: 4px;
     }
+  }
+}
+
+@layer components {
+  .completed [data-slot="collapsible-trigger"]::before {
+    content: "▸";
+  }
+  .completed [data-state="open"][data-slot="collapsible-trigger"]::before {
+    content: "▾";
   }
 }

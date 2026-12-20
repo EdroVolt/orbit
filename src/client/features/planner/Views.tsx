@@ -1,3 +1,8 @@
+import { Card, CardTitle } from "../../components/ui/card.tsx";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "../../components/ui/toggle-group.tsx";
 import { useState, type ReactNode } from "react";
 import { type OrbitRecord } from "../../lib/ui.ts";
 import { withoutNextTask } from "./projectReview.ts";
@@ -21,22 +26,22 @@ export function Views({
   const review = withoutNextTask(items);
   return (
     <>
-      <div className="tabs">
+      <ToggleGroup type="single" value={mode} aria-label="Project view">
         {modes.map((k) => (
-          <button
+          <ToggleGroupItem
+            value={k}
             type="button"
             key={k}
-            aria-pressed={k === mode}
             onClick={() => setMode(k)}
           >
             {k}
             {k === "Review" && <b> {review.length}</b>}
-          </button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       {mode === "Review" ? (
-        <section>
-          <h2>Projects without an open task</h2>
+        <Card>
+          <CardTitle>Projects without an open task</CardTitle>
           {review.length ? (
             <p>Choose a next step for each project.</p>
           ) : (
@@ -47,13 +52,14 @@ export function Views({
               key={p.id}
               className="flex flex-wrap items-center gap-3 border-t py-3"
             >
-              <button
+              <Button
+                variant="plain"
                 type="button"
                 className="min-w-0 flex-1 text-left font-semibold [overflow-wrap:anywhere]"
                 onClick={() => go(p.id)}
               >
                 {p.title} ↗
-              </button>
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -64,31 +70,31 @@ export function Views({
               </Button>
             </div>
           ))}
-        </section>
+        </Card>
       ) : mode === "List" ? (
-        <section>{projects.map(row)}</section>
+        <Card>{projects.map(row)}</Card>
       ) : mode === "Timeline" ? (
-        <section>
-          <h2>Project deadlines</h2>
+        <Card>
+          <CardTitle>Project deadlines</CardTitle>
           {items
             .filter((i) => i.project && i.kind === "task" && i.due && !i.done)
             .sort((a, b) => Date.parse(a.due || "") - Date.parse(b.due || ""))
             .map(row)}
           <p>Only open project tasks with dates appear here.</p>
-        </section>
+        </Card>
       ) : (
         <div className="lanes">
           {projects.map((p) => (
-            <section key={p.id}>
-              <button type="button" onClick={() => go(p.id)}>
+            <Card key={p.id}>
+              <Button variant="plain" type="button" onClick={() => go(p.id)}>
                 <strong>{p.title} ↗</strong>
-              </button>
+              </Button>
               {items
                 .filter(
                   (i) => i.project === p.id && i.kind === "task" && !i.done,
                 )
                 .map(row)}
-            </section>
+            </Card>
           ))}
         </div>
       )}

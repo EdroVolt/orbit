@@ -126,7 +126,10 @@ test("palette guards composition before navigation and keeps status outside the 
   const palette = client("app/Palette");
   assert.match(
     palette,
-    /isComposing[\s\S]*?return;[\s\S]*?ArrowDown[\s\S]*?Enter/,
+    /<CommandInput[\s\S]*?onKeyDown=[\s\S]*?isComposing[\s\S]*?keyCode === 229[\s\S]*?event\.stopPropagation\(\)/,
   );
-  assert.match(palette, /role="listbox"[\s\S]*?<\/div>\s*<p role="status"/);
+  assert.match(
+    palette,
+    /<CommandList[\s\S]*?<\/CommandList>\s*<p role="status"/,
+  );
 });

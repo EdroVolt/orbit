@@ -71,7 +71,7 @@
   .gridview > div {
     min-width: 0;
   }
-  section,
+  :where([data-slot="card"]),
   form,
   .connect {
     background: var(--panel);
@@ -151,7 +151,7 @@
   nav label:focus-within {
     outline: 2px solid var(--accent);
   }
-  nav > button:not([data-slot]) {
+  nav > button:not([data-slot="button"]) {
     justify-content: center;
     min-width: 32px;
     min-height: 42px;
@@ -191,7 +191,7 @@
     nav label svg {
       display: none;
     }
-    nav button[data-slot] {
+    nav button[data-slot="button"] {
       padding-inline: 10px;
     }
     .tabs,
@@ -224,14 +224,14 @@
     nav kbd {
       display: none;
     }
-    nav button[data-slot] span {
+    nav button[data-slot="button"] span {
       position: absolute;
       width: 1px;
       height: 1px;
       overflow: hidden;
       clip-path: inset(50%);
     }
-    nav button[data-slot] {
+    nav button[data-slot="button"] {
       width: 42px;
     }
   }

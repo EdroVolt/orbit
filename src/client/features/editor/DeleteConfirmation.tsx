@@ -1,8 +1,9 @@
 import {
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "../../components/ui/dialog.tsx";
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogTitle,
+  AlertDialogDescription,
+} from "../../components/ui/alert-dialog.tsx";
 import { Button } from "../../components/ui/button.tsx";
 export function DeleteConfirmation({
   id,
@@ -22,11 +23,11 @@ export function DeleteConfirmation({
   displayAlert: string;
 }) {
   return (
-    <DialogContent>
-      <DialogTitle>Delete this item?</DialogTitle>
-      <DialogDescription>
+    <AlertDialogContent>
+      <AlertDialogTitle>Delete this item?</AlertDialogTitle>
+      <AlertDialogDescription>
         This permanently deletes the saved item from Orbit.
-      </DialogDescription>
+      </AlertDialogDescription>
       {displayAlert && <p role="alert">{displayAlert}</p>}
       <div className="editor-actions">
         <Button
@@ -47,17 +48,10 @@ export function DeleteConfirmation({
         >
           {deleting ? "Deleting…" : "Confirm delete"}
         </Button>
-        <Button
-          type="button"
-          autoFocus
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => cancel()}
-        >
+        <AlertDialogCancel disabled={busy} size="sm">
           Cancel
-        </Button>
+        </AlertDialogCancel>
       </div>
-    </DialogContent>
+    </AlertDialogContent>
   );
 }

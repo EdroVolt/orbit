@@ -1,3 +1,13 @@
+import { MessageReader } from "./MessageReader.tsx";
+import { Input } from "../../components/ui/input.tsx";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "../../components/ui/native-select.tsx";
+import { Label } from "../../components/ui/label.tsx";
+import { Textarea } from "../../components/ui/textarea.tsx";
+import { Sheet, SheetContent } from "../../components/ui/sheet.tsx";
+import { AlertDialog } from "../../components/ui/alert-dialog.tsx";
 import { detailView, PRESETS } from "./details.ts";
 import { EditorHeader } from "./EditorHeader.tsx";
 import { DeleteConfirmation } from "./DeleteConfirmation.tsx";
@@ -41,6 +51,8 @@ export function EditorModal({
   const trigger = useRef<HTMLElement | null>(null);
   const view = detailView(draft, editing);
   const panel = view !== "dialog";
+  const Surface = panel ? Sheet : Dialog;
+  const Content = panel ? SheetContent : DialogContent;
   const reading = view === "reader";
   const original =
     reading && draft
@@ -75,14 +87,14 @@ export function EditorModal({
   const displayAlert = [localError, alertMessage].filter(Boolean).join(" · ");
 
   return (
-    <Dialog
+    <Surface
       open={!!draft}
       onOpenChange={(open) => {
         if (!open) close();
       }}
     >
-      <DialogContent
-        panel={panel}
+      <Content
+        data-panel={panel || undefined}
         onCloseAutoFocus={(event) => {
           if (trigger.current?.isConnected) {
             event.preventDefault();
@@ -138,20 +150,12 @@ export function EditorModal({
                 </p>
               )}
             {reading ? (
-              <div className="message-reading">
-                <h2>{draft.title}</h2>
-                {draft.project && (
-                  <small>
-                    {projects.find((p) => p.id === draft.project)?.title}
-                  </small>
-                )}
-                <p>{draft.notes || "No additional notes."}</p>
-              </div>
+              <MessageReader draft={draft} projects={projects} />
             ) : (
               <>
-                <label>
+                <Label>
                   Title
-                  <input
+                  <Input
                     autoFocus={!panel || editing}
                     required
                     disabled={busy}
@@ -159,27 +163,29 @@ export function EditorModal({
                     value={draft.title}
                     onChange={(e) => field("title", e.target.value)}
                   />
-                </label>
+                </Label>
                 {draft.kind !== "project" && (
-                  <label>
+                  <Label>
                     Project
-                    <select
+                    <NativeSelect
                       disabled={busy}
                       value={draft.project || ""}
                       onChange={(e) => field("project", e.target.value)}
                     >
-                      <option value="">No project</option>
+                      <NativeSelectOption value="">
+                        No project
+                      </NativeSelectOption>
                       {projects.map((p) => (
-                        <option value={p.id} key={p.id}>
+                        <NativeSelectOption value={p.id} key={p.id}>
                           {p.title}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
-                  </label>
+                    </NativeSelect>
+                  </Label>
                 )}
-                <label>
+                <Label>
                   {draft.kind === "decision" ? "Rationale" : "Notes"}
-                  <textarea
+                  <Textarea
                     rows={4}
                     disabled={busy}
                     maxLength={20000}
@@ -189,11 +195,11 @@ export function EditorModal({
                   <span className="char-count">
                     {(draft.notes || "").length.toLocaleString()} / 20,000
                   </span>
-                </label>
+                </Label>
                 {draft.kind === "task" && (
-                  <label>
+                  <Label>
                     Priority
-                    <select
+                    <NativeSelect
                       disabled={busy}
                       value={draft.priority || "Normal"}
                       onChange={(e) =>
@@ -203,31 +209,32 @@ export function EditorModal({
                         )
                       }
                     >
-                      <option>Normal</option>
-                      <option>High</option>
-                    </select>
-                  </label>
+                      <NativeSelectOption>Normal</NativeSelectOption>
+                      <NativeSelectOption>High</NativeSelectOption>
+                    </NativeSelect>
+                  </Label>
                 )}
                 {draft.kind === "task" && (
                   <div className="field-block">
-                    <label htmlFor="orbit-remind-at">Remind me</label>
+                    <Label htmlFor="orbit-remind-at">Remind me</Label>
                     <div
                       className="presets"
                       role="group"
                       aria-label="Reminder presets"
                     >
                       {PRESETS.map(([preset, label]) => (
-                        <button
+                        <Button
+                          variant="plain"
                           type="button"
                           key={preset}
                           disabled={busy}
                           onClick={() => field("due", reminderPreset(preset))}
                         >
                           {label}
-                        </button>
+                        </Button>
                       ))}
                     </div>
-                    <input
+                    <Input
                       id="orbit-remind-at"
                       type="datetime-local"
                       disabled={busy}
@@ -315,7 +322,7 @@ export function EditorModal({
               )}
             </div>
             {draft.id && (
-              <Dialog
+              <AlertDialog
                 open={confirmDelete}
                 onOpenChange={(open) => {
                   if (!busy) setConfirmDelete(open);
@@ -330,11 +337,11 @@ export function EditorModal({
                   cancel={() => setConfirmDelete(false)}
                   displayAlert={displayAlert}
                 />
-              </Dialog>
+              </AlertDialog>
             )}
           </form>
         )}
-      </DialogContent>
-    </Dialog>
+      </Content>
+    </Surface>
   );
 }

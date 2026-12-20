@@ -1,3 +1,4 @@
+import { Button } from "../components/ui/button.tsx";
 import { useSearch } from "@tanstack/react-router";
 import { ChevronRight, Plug } from "lucide-react";
 import { apiFetch, formatDate } from "../api/client.ts";
@@ -42,23 +43,25 @@ export function TodayPage() {
           <h1>{schedule ? "Schedule" : "Today"}</h1>
         </div>
         <div className="tabs" role="group" aria-label="Daily views">
-          <button
+          <Button
+            variant="plain"
             type="button"
             aria-pressed={!schedule}
             onClick={() => go("Today")}
           >
             Today
-          </button>
-          <button type="button" onClick={() => go("Tasks")}>
+          </Button>
+          <Button variant="plain" type="button" onClick={() => go("Tasks")}>
             Tasks
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="plain"
             type="button"
             aria-pressed={schedule}
             onClick={() => go("Today", { view: "schedule" })}
           >
             Schedule
-          </button>
+          </Button>
         </div>
       </div>
       <div className={schedule ? "schedule-only" : "day-plan"}>
@@ -106,13 +109,14 @@ export function TodayPage() {
               null,
               "Inbox",
             )}
-            <button
+            <Button
+              variant="plain"
               type="button"
               className="connect"
               onClick={() => go("Connections")}
             >
               <Plug /> Manage connections <ChevronRight />
-            </button>
+            </Button>
           </div>
         </div>
       </div>

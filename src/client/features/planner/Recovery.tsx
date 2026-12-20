@@ -1,3 +1,5 @@
+import { Input } from "../../components/ui/input.tsx";
+import { Card, CardTitle } from "../../components/ui/card.tsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { refreshRecoveredItems } from "../../api/queries.ts";
 import { useReducer, useState } from "react";
@@ -39,8 +41,8 @@ export function Recovery() {
         const id = k.slice("orbit.rejected.".length);
         const source = "orbit.capture." + id;
         return (
-          <section className="planner" key={k}>
-            <h2>Recover offline task</h2>
+          <Card className="planner" key={k}>
+            <CardTitle>Recover offline task</CardTitle>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -63,7 +65,7 @@ export function Recovery() {
                 }
               }}
             >
-              <input
+              <Input
                 aria-label="Recover task"
                 required
                 pattern=".*\S.*"
@@ -78,7 +80,7 @@ export function Recovery() {
                 </p>
               )}
             </form>
-          </section>
+          </Card>
         );
       })}
     </>

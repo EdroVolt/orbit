@@ -1,3 +1,5 @@
+import { Input } from "../../components/ui/input.tsx";
+import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
 import { useEffect, useState, type ReactNode } from "react";
 import { Bell } from "lucide-react";
 import { Button } from "../../components/ui/button.tsx";
@@ -36,8 +38,8 @@ export function SettingsView({
   return (
     <>
       {recovery}
-      <section className="planner">
-        <h2>Workspace profile</h2>
+      <Card className="planner">
+        <CardTitle>Workspace profile</CardTitle>
         <p>
           Stored only in this browser to personalize your greeting and sidebar
           label.
@@ -50,7 +52,7 @@ export function SettingsView({
             onSaveProfile(trimmed);
           }}
         >
-          <input
+          <Input
             name="displayName"
             aria-label="Display name"
             placeholder="Personal workspace"
@@ -60,12 +62,13 @@ export function SettingsView({
           />
           <Button type="submit">Save name</Button>
         </form>
-      </section>
-      <section>
-        <header>
+      </Card>
+      <Card>
+        <CardHeader>
           <Bell />
-          <h2>Task reminders</h2>
-          <button
+          <CardTitle>Task reminders</CardTitle>
+          <Button
+            variant="plain"
             type="button"
             disabled={reminderBusy}
             onClick={async () => {
@@ -83,8 +86,8 @@ export function SettingsView({
               : pushEnabled
                 ? "Disable"
                 : "Enable"}
-          </button>
-        </header>
+          </Button>
+        </CardHeader>
         <p>
           Set a reminder when editing a task. On iPhone, add Orbit to your Home
           Screen first.
@@ -117,7 +120,7 @@ export function SettingsView({
             )}
           </p>
         )}
-      </section>
+      </Card>
       {controls}
     </>
   );

@@ -1,5 +1,10 @@
+import { Input } from "../components/ui/input.tsx";
+import { Label } from "../components/ui/label.tsx";
+import { Toaster } from "../components/ui/sonner.tsx";
+import { SidebarProvider, SidebarTrigger } from "../components/ui/sidebar.tsx";
+import { Skeleton } from "../components/ui/skeleton.tsx";
 import { Outlet } from "@tanstack/react-router";
-import { Bell, Menu, Moon, Plus, Search, Sun } from "lucide-react";
+import { Bell, Moon, Plus, Search, Sun } from "lucide-react";
 import { search } from "../../shared/focus.ts";
 import { apiFetch, KIND_NAMES } from "../api/client.ts";
 import { Button } from "../components/ui/button.tsx";
@@ -7,7 +12,7 @@ import { EditorModal } from "../features/editor/EditorModal.tsx";
 import { type WorkspacePage } from "../lib/ui.ts";
 import { Palette } from "./Palette.tsx";
 import { Related } from "../features/planner/Related.tsx";
-import { Sidebar } from "./Sidebar.tsx";
+import { AppSidebar } from "./Sidebar.tsx";
 import { ICONS } from "./navigation.ts";
 import {
   WorkspaceContext,
@@ -32,7 +37,6 @@ export function RootLayout() {
     quickTitle,
     setQuickTitle,
     quickBusy,
-    toast,
     profileName,
     dark,
     err,
@@ -78,7 +82,8 @@ export function RootLayout() {
   const nav = (p: WorkspacePage) => {
     const Icon = ICONS[p];
     return (
-      <button
+      <Button
+        variant="plain"
         type="button"
         key={p}
         aria-current={page === p ? "page" : undefined}
@@ -90,14 +95,14 @@ export function RootLayout() {
         {p === "Inbox" && !!brief.messages.length && (
           <em>{brief.messages.length}</em>
         )}
-      </button>
+      </Button>
     );
   };
 
   const quickAddForm = (
     <form className="quick-add" onSubmit={quickCapture}>
       <Plus />
-      <input
+      <Input
         aria-label="Quick capture task"
         placeholder="What needs doing?"
         maxLength={500}
@@ -154,7 +159,11 @@ export function RootLayout() {
 
   return (
     <WorkspaceContext.Provider value={contextValue}>
-      <div className={"app " + (dark ? "dark" : "")}>
+      <SidebarProvider
+        openMobile={mobileMenu}
+        setOpenMobile={setMobileMenu}
+        className={"app " + (dark ? "dark" : "")}
+      >
         <Palette
           open={palette}
           pages={Object.keys(ICONS)}
@@ -167,21 +176,13 @@ export function RootLayout() {
           syncNow={syncNow}
           close={() => showPalette(false)}
         />
-        <Sidebar page={page} open={mobileMenu} setOpen={setMobileMenu} />
+        <AppSidebar page={page} />
         <main>
           <nav>
-            <button
-              type="button"
-              className="hamb"
-              aria-label="Menu"
-              aria-expanded={mobileMenu}
-              onClick={() => setMobileMenu(true)}
-            >
-              <Menu />
-            </button>
-            <label>
+            <SidebarTrigger mobileMenu />
+            <Label>
               <Search />
-              <input
+              <Input
                 type="search"
                 aria-label="Search workspace"
                 placeholder="Search"
@@ -189,21 +190,23 @@ export function RootLayout() {
                 onChange={(e) => setQuery(e.target.value)}
               />
               <kbd>Ctrl K</kbd>
-            </label>
-            <button
+            </Label>
+            <Button
+              variant="plain"
               type="button"
               aria-label="Toggle theme"
               onClick={toggleTheme}
             >
               {dark ? <Sun /> : <Moon />}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="plain"
               type="button"
               aria-label="Reminders and settings"
               onClick={() => go("Settings")}
             >
               <Bell />
-            </button>
+            </Button>
             <Button type="button" onClick={() => add(activeKind || "task")}>
               <Plus />
               <span>New {KIND_NAMES[activeKind || "task"]}</span>
@@ -213,10 +216,10 @@ export function RootLayout() {
             {alertMessage && !draft && <p role="alert">{alertMessage}</p>}
             {workspace.loading ? (
               <div aria-busy="true" aria-label="Loading workspace">
-                <div className="skeleton" style={{ height: 140 }} />
-                <div className="skeleton" style={{ height: 96 }} />
-                <div className="skeleton" />
-                <div className="skeleton" />
+                <Skeleton style={{ height: 140 }} />
+                <Skeleton style={{ height: 96 }} />
+                <Skeleton />
+                <Skeleton />
               </div>
             ) : query ? (
               <>
@@ -248,21 +251,7 @@ export function RootLayout() {
         >
           {(["Today", "Tasks", "Inbox", "Assistants"] as const).map(nav)}
         </div>
-        {toast && (
-          <div className="toast" role="status" aria-live="polite">
-            <span>{toast.message}</span>
-            {toast.undo && (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={toast.undo}
-              >
-                Undo
-              </Button>
-            )}
-          </div>
-        )}
+        <Toaster dark={dark} />
         <EditorModal
           onArchive={async (item) => {
             const ok = await optimisticPatch(
@@ -287,7 +276,7 @@ export function RootLayout() {
             })
           }
         />
-      </div>
+      </SidebarProvider>
     </WorkspaceContext.Provider>
   );
 }

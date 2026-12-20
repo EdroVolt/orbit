@@ -158,30 +158,6 @@
     opacity: 0.55;
     animation: pulse 1.4s ease-in-out infinite;
   }
-  .toast {
-    position: fixed;
-    right: 20px;
-    bottom: 22px;
-    z-index: 40;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--panel);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 10px 14px;
-    box-shadow: 0 8px 24px #10112729;
-    font-size: 13px;
-  }
-  @media (max-width: 700px) {
-    .toast {
-      left: 14px;
-      right: 14px;
-      bottom: calc(74px + env(safe-area-inset-bottom));
-      justify-content: space-between;
-    }
-  }
   .hamb {
     display: none;
   }
@@ -211,7 +187,7 @@
     article {
       padding-top: 18px;
     }
-    section,
+    :where([data-slot="card"]),
     .connect {
       margin-top: 15px;
       padding-inline: 16px;
@@ -287,5 +263,12 @@
   }
   article :is(input, select, textarea).border {
     background-color: var(--bg);
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace-toaster[data-sonner-toaster] {
+    --offset-bottom: calc(78px + env(safe-area-inset-bottom));
+    bottom: calc(78px + env(safe-area-inset-bottom));
   }
 }

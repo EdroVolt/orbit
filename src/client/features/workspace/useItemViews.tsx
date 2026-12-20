@@ -1,13 +1,8 @@
+import { Button } from "../../components/ui/button.tsx";
+import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
+import { Checkbox } from "../../components/ui/checkbox.tsx";
 import { useCallback } from "react";
-import {
-  ArrowUpRight,
-  CheckCircle2,
-  ChevronRight,
-  Circle,
-  Clock3,
-  Orbit,
-  Plus,
-} from "lucide-react";
+import { ArrowUpRight, ChevronRight, Clock3, Orbit, Plus } from "lucide-react";
 import {
   formatDate,
   KIND_LABELS,
@@ -36,25 +31,24 @@ export function useItemViews({
       return (
         <div className="row" key={i.id}>
           {i.kind === "task" ? (
-            <button
-              type="button"
+            <Checkbox
+              checked={!!i.done}
               aria-label={i.done ? "Reopen" : "Complete"}
-              onClick={() =>
+              onCheckedChange={() =>
                 void optimisticPatch(
                   i,
                   { done: !i.done },
                   i.done ? "Task reopened" : "Task completed",
                 )
               }
-            >
-              {i.done ? <CheckCircle2 /> : <Circle />}
-            </button>
+            />
           ) : (
             <span className={"badge " + i.kind}>
               <Icon />
             </span>
           )}
-          <button
+          <Button
+            variant="plain"
             type="button"
             className="label"
             onClick={() => (i.kind === "project" ? go(i.id) : openDraft(i))}
@@ -78,13 +72,18 @@ export function useItemViews({
                 .filter(Boolean)
                 .join("  ·  ")}
             </small>
-          </button>
+          </Button>
           {i.due && !i.done && (
             <Clock3 className={Date.parse(i.due) < nowTick ? "late" : ""} />
           )}
-          <button type="button" aria-label="Edit" onClick={() => openDraft(i)}>
+          <Button
+            variant="plain"
+            type="button"
+            aria-label="Edit"
+            onClick={() => openDraft(i)}
+          >
             {i.kind === "project" ? "Edit" : <ChevronRight />}
-          </button>
+          </Button>
         </div>
       );
     },
@@ -102,22 +101,22 @@ export function useItemViews({
       const targetKey = link || (isWorkspacePage(name) ? name : undefined);
       const Icon = (targetKey && ICONS[targetKey]) || Orbit;
       return (
-        <section>
-          <header>
+        <Card>
+          <CardHeader>
             <Icon />
-            <h2>{name}</h2>
+            <CardTitle>{name}</CardTitle>
             {link ? (
-              <button type="button" onClick={() => go(link)}>
+              <Button variant="plain" type="button" onClick={() => go(link)}>
                 View all <ArrowUpRight />
-              </button>
+              </Button>
             ) : (
               k && (
-                <button type="button" onClick={() => add(k)}>
+                <Button variant="plain" type="button" onClick={() => add(k)}>
                   <Plus /> Add
-                </button>
+                </Button>
               )
             )}
-          </header>
+          </CardHeader>
           {list.length ? (
             list.map(row)
           ) : (
@@ -125,13 +124,13 @@ export function useItemViews({
               <Icon />
               <p>{empty}</p>
               {k && (
-                <button type="button" onClick={() => add(k)}>
+                <Button variant="plain" type="button" onClick={() => add(k)}>
                   + New {KIND_NAMES[k]}
-                </button>
+                </Button>
               )}
             </div>
           )}
-        </section>
+        </Card>
       );
     },
     [add, go, row],

@@ -1,3 +1,5 @@
+import { Button } from "../../components/ui/button.tsx";
+import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
 import { currentWeek, localDay } from "./daily.ts";
 import { nextMeeting } from "./meeting.ts";
 import { MeetingPrep } from "./MeetingPrep.tsx";
@@ -48,10 +50,11 @@ export function Agenda({
   );
   const waiting = brief.messages.filter((i) => category(i) === "Waiting");
   return (
-    <section className="planner schedule">
-      <header>
-        <h2>Schedule</h2>
-        <button
+    <Card className="planner schedule">
+      <CardHeader>
+        <CardTitle>Schedule</CardTitle>
+        <Button
+          variant="plain"
           aria-expanded={visible}
           type="button"
           onClick={() => {
@@ -64,8 +67,8 @@ export function Agenda({
           }}
         >
           {visible ? "Hide schedule" : "Show schedule"}
-        </button>
-      </header>
+        </Button>
+      </CardHeader>
       {visible && (
         <>
           <div className="week" role="group" aria-label="Current week">
@@ -133,7 +136,8 @@ export function Agenda({
                     {item.title}
                   </LinkedRow>
                 ) : (
-                  <button
+                  <Button
+                    variant="plain"
                     type="button"
                     className="row"
                     key={"task-" + item.id}
@@ -141,14 +145,15 @@ export function Agenda({
                   >
                     <small>Due {time}</small>
                     {item.title}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           ))}
           {!count && <p>No meetings or deadlines to show.</p>}
           {count > 6 && (
-            <button
+            <Button
+              variant="plain"
               type="button"
               className="py-3 font-semibold"
               aria-expanded={expanded}
@@ -157,7 +162,7 @@ export function Agenda({
               {expanded
                 ? "Show fewer entries"
                 : "Show all " + count + " entries"}
-            </button>
+            </Button>
           )}
           <div className="horizon">
             <svg className="art" viewBox="0 0 400 115" aria-hidden="true">
@@ -188,6 +193,6 @@ export function Agenda({
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }

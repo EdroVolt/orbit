@@ -1,3 +1,5 @@
+import { Button } from "../../components/ui/button.tsx";
+import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
 import { useId, useState } from "react";
 import {
   Sunrise,
@@ -39,18 +41,19 @@ export function Digest({
   const panelId = useId();
   const selected = stats.find((x) => x[1] === view);
   return (
-    <section className="digest">
-      <header>
+    <Card className="digest">
+      <CardHeader>
         <Sunrise />
-        <h2>Daily briefing</h2>
-        <button type="button" onClick={() => go("Assistants")}>
+        <CardTitle>Daily briefing</CardTitle>
+        <Button variant="plain" type="button" onClick={() => go("Assistants")}>
           {sessions.length} {sessions.length === 1 ? "session" : "sessions"}{" "}
           today <ArrowUpRight />
-        </button>
-      </header>
+        </Button>
+      </CardHeader>
       <div className="stats">
         {stats.map(([Icon, label, rows, color]) => (
-          <button
+          <Button
+            variant="plain"
             type="button"
             key={label}
             className={color}
@@ -61,17 +64,22 @@ export function Digest({
             <Icon />
             <b>{rows.length}</b>
             <span>{label}</span>
-          </button>
+          </Button>
         ))}
       </div>
       {selected ? (
         <div className="peek" id={panelId}>
           {selected[2].length ? (
             selected[2].map((i) => (
-              <button type="button" key={i.id} onClick={() => edit(i)}>
+              <Button
+                variant="plain"
+                type="button"
+                key={i.id}
+                onClick={() => edit(i)}
+              >
                 {i.title}
                 <ChevronRight />
-              </button>
+              </Button>
             ))
           ) : (
             <p>Nothing in this group today.</p>
@@ -80,7 +88,7 @@ export function Digest({
       ) : (
         <div className="focusline">
           {focus ? (
-            <button type="button" onClick={() => edit(focus)}>
+            <Button variant="plain" type="button" onClick={() => edit(focus)}>
               <Star />
               <span>
                 <strong>
@@ -95,12 +103,12 @@ export function Digest({
                 {focus.title}
               </span>
               <ChevronRight />
-            </button>
+            </Button>
           ) : (
             <span>You’re caught up on tasks.</span>
           )}
           {actions.length > 0 && (
-            <button type="button" onClick={review}>
+            <Button variant="plain" type="button" onClick={review}>
               <Inbox />
               <span>
                 Review {actions.length}{" "}
@@ -108,19 +116,23 @@ export function Digest({
                 action
               </span>
               <ChevronRight />
-            </button>
+            </Button>
           )}
           {changes.length > 0 && (
-            <button type="button" onClick={() => edit(changes[0])}>
+            <Button
+              variant="plain"
+              type="button"
+              onClick={() => edit(changes[0])}
+            >
               <Radio />
               <span>
                 <strong>Latest · {changes[0].source}</strong> {changes[0].title}
               </span>
               <ChevronRight />
-            </button>
+            </Button>
           )}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

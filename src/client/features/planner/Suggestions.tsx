@@ -1,3 +1,5 @@
+import { Button } from "../../components/ui/button.tsx";
+import { Card, CardTitle } from "../../components/ui/card.tsx";
 import { blocked } from "../../../shared/focus.ts";
 import { type OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord } from "../../api/client.ts";
@@ -11,15 +13,21 @@ export function Suggestions({
 }) {
   const rows = items.filter(blocked).slice(0, 5);
   return rows.length ? (
-    <section>
-      <h2>Possible blockers</h2>
+    <Card>
+      <CardTitle>Possible blockers</CardTitle>
       {rows.map((i) => (
         <div key={i.id} className="row">
-          <button type="button" className="label" onClick={() => edit(i)}>
+          <Button
+            variant="plain"
+            type="button"
+            className="label"
+            onClick={() => edit(i)}
+          >
             {i.title}
-          </button>
+          </Button>
           {i.kind === "update" && (
-            <button
+            <Button
+              variant="plain"
               type="button"
               onClick={() =>
                 edit({
@@ -32,10 +40,10 @@ export function Suggestions({
               }
             >
               Draft task
-            </button>
+            </Button>
           )}
         </div>
       ))}
-    </section>
+    </Card>
   ) : null;
 }

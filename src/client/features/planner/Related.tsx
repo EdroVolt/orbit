@@ -81,7 +81,8 @@ export function Related({
         {state || (ids && !matches.length ? "No close matches" : "")}
       </p>
       {matches.map((i) => (
-        <button
+        <Button
+          variant="plain"
           type="button"
           key={i.id}
           className="row"
@@ -93,7 +94,7 @@ export function Related({
               {i.source} · {i.notes?.slice(0, 140)}
             </small>
           </span>
-        </button>
+        </Button>
       ))}
     </div>
   );

@@ -1,3 +1,7 @@
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "../components/ui/toggle-group.tsx";
 import { useState } from "react";
 import { taskDates } from "../features/planner/taskDates.ts";
 import { useWorkspace } from "../app/WorkspaceContext.ts";
@@ -11,22 +15,22 @@ export function TasksPage() {
     <>
       <h1>Tasks</h1>
       {quickAddForm}
-      <div
-        className="tabs"
-        role="group"
+      <ToggleGroup
+        type="single"
+        value={view}
         aria-label="Filter open tasks by deadline"
       >
         {(Object.keys(groups) as View[]).map((name) => (
-          <button
+          <ToggleGroupItem
+            value={name}
             type="button"
             key={name}
-            aria-pressed={view === name}
             onClick={() => select(name)}
           >
             {name} <b>{groups[name].length}</b>
-          </button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       <p role="status" className="text-sm my-3">
         {view === "Next 7 days"
           ? "Tomorrow through the following six days."

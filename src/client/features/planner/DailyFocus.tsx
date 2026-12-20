@@ -1,3 +1,14 @@
+import { Button } from "../../components/ui/button.tsx";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "../../components/ui/native-select.tsx";
+import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "../../components/ui/collapsible.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext.ts";
 import {
@@ -63,13 +74,13 @@ function FocusList({ day }: { day: string }) {
   }, [state]);
   return (
     <>
-      <section className="focus-list" aria-label="Daily focus">
-        <header>
-          <h2>Daily focus</h2>
+      <Card className="focus-list" aria-label="Daily focus">
+        <CardHeader>
+          <CardTitle>Daily focus</CardTitle>
           <span role="status">
             {ids.length} of {focusLimit}
           </span>
-        </header>
+        </CardHeader>
         <p className="text-sm">
           {state.temporary
             ? "Storage unavailable. Picks may disappear when you leave this page."
@@ -78,7 +89,8 @@ function FocusList({ day }: { day: string }) {
         {selected.map((t) => (
           <div key={t.id} className="flex items-center gap-2">
             <div className="min-w-0 flex-1">{row(t)}</div>
-            <button
+            <Button
+              variant="plain"
               type="button"
               className="text-sm p-2"
               ref={restoreFocus(t.id)}
@@ -91,12 +103,12 @@ function FocusList({ day }: { day: string }) {
               }
             >
               Unfocus
-            </button>
+            </Button>
           </div>
         ))}
         {ids.length < focusLimit &&
           (available.length ? (
-            <select
+            <NativeSelect
               ref={picker}
               className="w-full min-w-0 rounded-xl border p-3 bg-transparent"
               aria-label="Add an open task to daily focus"
@@ -106,33 +118,34 @@ function FocusList({ day }: { day: string }) {
                   save([...ids, e.target.value], e.target.value);
               }}
             >
-              <option value="" disabled>
+              <NativeSelectOption value="" disabled>
                 Choose an open task…
-              </option>
+              </NativeSelectOption>
               {available.map((t) => (
-                <option key={t.id} value={t.id}>
+                <NativeSelectOption key={t.id} value={t.id}>
                   {[t.title, names.get(t.project ?? "")]
                     .filter(Boolean)
                     .join(" · ")}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           ) : (
             !ids.length && <p>Add a task to start planning your day.</p>
           ))}
-      </section>
-      <section className="focus-list" aria-label="Up next">
-        <header>
-          <h2>Up next</h2>
-          <button type="button" onClick={() => go("Tasks")}>
+      </Card>
+      <Card className="focus-list" aria-label="Up next">
+        <CardHeader>
+          <CardTitle>Up next</CardTitle>
+          <Button variant="plain" type="button" onClick={() => go("Tasks")}>
             View all
-          </button>
-        </header>
+          </Button>
+        </CardHeader>
         {available.slice(0, 6).map((t) => (
           <div key={t.id} className="flex items-center gap-2">
             <div className="min-w-0 flex-1">{row(t)}</div>
             {ids.length < focusLimit && (
-              <button
+              <Button
+                variant="plain"
                 type="button"
                 className="text-sm p-2"
                 ref={restoreFocus(t.id)}
@@ -140,7 +153,7 @@ function FocusList({ day }: { day: string }) {
                 onClick={() => save([...ids, t.id], t.id)}
               >
                 Focus
-              </button>
+              </Button>
             )}
           </div>
         ))}
@@ -151,22 +164,25 @@ function FocusList({ day }: { day: string }) {
                 ? "All open tasks are in focus."
                 : "Your task list is clear."}
             </p>
-            <button type="button" onClick={() => add("task")}>
+            <Button variant="plain" type="button" onClick={() => add("task")}>
               + New task
-            </button>
+            </Button>
           </div>
         )}
-      </section>
-      <details
+      </Card>
+      <Collapsible
         className="completed"
-        onToggle={(event) => setShowCompleted(event.currentTarget.open)}
+        open={showCompleted}
+        onOpenChange={setShowCompleted}
       >
-        <summary>Completed ({completed.length})</summary>
-        {showCompleted && completed.map(row)}
-        <button type="button" onClick={() => go("Tasks")}>
-          View all tasks
-        </button>
-      </details>
+        <CollapsibleTrigger>Completed ({completed.length})</CollapsibleTrigger>
+        <CollapsibleContent>
+          {showCompleted && completed.map(row)}
+          <Button variant="plain" type="button" onClick={() => go("Tasks")}>
+            View all tasks
+          </Button>
+        </CollapsibleContent>
+      </Collapsible>
     </>
   );
 }

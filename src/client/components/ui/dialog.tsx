@@ -25,17 +25,15 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
-  panel = false,
+
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { panel?: boolean }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay
-        className={panel ? "bg-black/10 backdrop-blur-none" : undefined}
-      />
+      <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        data-panel={panel || undefined}
+
         className={cn(
           "radix-dialog fixed top-1/2 left-1/2 z-50 w-[min(480px,94vw)] max-h-[92dvh] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5 text-[var(--ink)] shadow-xl outline-none",
           className,

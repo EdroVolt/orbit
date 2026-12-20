@@ -1,3 +1,4 @@
+import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
 import { useEffect, useState } from "react";
 import {
   ChevronRight,
@@ -75,8 +76,8 @@ export function ConnectionsView({
   return (
     <>
       {accounts.google?.ready && features.calendarDisabled === false && (
-        <section>
-          <h2>Google Calendar</h2>
+        <Card>
+          <CardTitle>Google Calendar</CardTitle>
           <p>
             {features.calendar
               ? "Reconnect with Gmail only to stop reading events in Orbit. Revoke previous grants in your Google account settings."
@@ -93,17 +94,22 @@ export function ConnectionsView({
                 ? "Switch to Gmail only"
                 : "Connect Gmail + Calendar"}
           </Button>
-        </section>
+        </Card>
       )}
-      <section>
-        <header>
+      <Card>
+        <CardHeader>
           <Plug />
-          <h2>Read-only feeds</h2>
-          <button type="button" disabled={locked} onClick={onSyncNow}>
+          <CardTitle>Read-only feeds</CardTitle>
+          <Button
+            variant="plain"
+            type="button"
+            disabled={locked}
+            onClick={onSyncNow}
+          >
             <RefreshCw />
             {busy ? "Syncing" : "Sync now"}
-          </button>
-        </header>
+          </Button>
+        </CardHeader>
         {oauthNotice === "cancelled" && (
           <p>Sign-in cancelled. You can try again below.</p>
         )}
@@ -137,7 +143,8 @@ export function ConnectionsView({
                 </small>
               </div>
               {id && accounts[id]?.ready && (
-                <button
+                <Button
+                  variant="plain"
                   type="button"
                   disabled={locked}
                   onClick={() => startConnect(id, () => onConnectProvider(id))}
@@ -146,7 +153,7 @@ export function ConnectionsView({
                     ? "Connecting…"
                     : (accounts[id].connected ? "Reconnect " : "Connect ") +
                       (id === "google" ? "Gmail" : "Microsoft")}
-                </button>
+                </Button>
               )}
             </div>
           );
@@ -156,21 +163,26 @@ export function ConnectionsView({
           Microsoft covers Outlook and selected Teams chats. Slack requires an
           approved workspace app.
         </p>
-      </section>
-      <section>
-        <header>
+      </Card>
+      <Card>
+        <CardHeader>
           <Orbit />
-          <h2>AI assistants</h2>
-        </header>
+          <CardTitle>AI assistants</CardTitle>
+        </CardHeader>
         <p>
           Use the Orbit MCP tools in Codex, Claude Code or Antigravity. Try
           “Record a short decision in Orbit with the trade-off we discussed.”
           See docs/MCP.md for setup.
         </p>
-      </section>
-      <button type="button" className="connect" onClick={onOpenSettings}>
+      </Card>
+      <Button
+        variant="plain"
+        type="button"
+        className="connect"
+        onClick={onOpenSettings}
+      >
         <SlidersHorizontal /> Reminders, quiet hours & routines <ChevronRight />
-      </button>
+      </Button>
     </>
   );
 }
