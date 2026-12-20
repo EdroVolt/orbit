@@ -43,3 +43,39 @@ test("browser, install and reminder icons use the Orbit assets", () => {
     assert.equal(png.readUInt32BE(16) + "x" + png.readUInt32BE(20), sizes);
   }
 });
+
+test("icon URLs follow image bytes while app identity stays stable", async () => {
+  const { iconAssets } = await import("../scripts/orbit-icons.mjs");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  function versions(svg) {
+    const { files, rewrite } = iconAssets(svg);
+    const manifest = JSON.parse(files.get("manifest.webmanifest"));
+    const original = JSON.parse(asset("manifest.webmanifest"));
+    const urls = manifest.icons.map((icon) => icon.src);
+    assert.ok(files.get("sw.js").includes(JSON.stringify(urls[0])));
+    for (const icon of manifest.icons) icon.src = icon.src.split("?")[0];
+    assert.deepEqual(manifest, original);
+    const page = rewrite(html);
+    assert.ok(page.includes('href="/manifest.webmanifest"'));
+    for (const [, url] of page.matchAll(
+      /rel="(?:apple-touch-)?icon"[^>]+href="([^"]+)"/g,
+    ))
+      urls.push(url);
+    assert.equal(urls.length, 6);
+    for (const url of urls) {
+      assert.match(url, /\?v=[a-f0-9]{16}$/);
+      assert.ok(files.has(url.slice(1).split("?")[0]));
+    }
+    return urls;
+  }
+  const before = versions();
+  assert.deepEqual(versions(), before);
+  const changed = versions(
+    Buffer.from(
+      asset("orbit.svg")
+        .toString()
+        .replace(/fill="#[a-f0-9]+"/i, 'fill="#ff0055"'),
+    ),
+  );
+  changed.forEach((url, i) => assert.notEqual(url, before[i]));
+});

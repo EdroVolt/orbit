@@ -1,11 +1,8 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Resvg } from "@resvg/resvg-js";
 
-export function renderIcons() {
-  const svg = readFileSync(
-    new URL("../public/orbit.svg", import.meta.url),
-    "utf8",
-  );
+export function renderIcons(svg = readAsset("orbit.svg").toString()) {
   const square = svg.replace('rx="10"', 'rx="0"');
   if (square === svg) throw Error("Expected rounded Orbit tile");
   const icons = new Map();
@@ -20,20 +17,62 @@ export function renderIcons() {
   return icons;
 }
 
+const readAsset = (name) =>
+  readFileSync(new URL("../public/" + name, import.meta.url));
+
+export function iconAssets(svg = readAsset("orbit.svg")) {
+  const files = renderIcons(svg.toString());
+  files.set("orbit.svg", svg);
+  const urls = new Map();
+  for (const [name, bytes] of files) {
+    const version = createHash("sha256")
+      .update(bytes)
+      .digest("hex")
+      .slice(0, 16);
+    urls.set("/" + name, "/" + name + "?v=" + version);
+  }
+  const rewrite = (text) =>
+    text.replace(/"(\/[^"\s]+)"/g, (match, path) =>
+      urls.has(path) ? JSON.stringify(urls.get(path)) : match,
+    );
+  for (const name of ["manifest.webmanifest", "sw.js"])
+    files.set(name, rewrite(readAsset(name).toString()));
+  return { files, rewrite };
+}
+
 export function orbitIcons() {
+  let assets = iconAssets();
   return {
     name: "orbit-icons",
+
+    transformIndexHtml(html) {
+      return assets.rewrite(html);
+    },
     configureServer(server) {
-      const icons = renderIcons();
+      server.watcher.on("change", (path) => {
+        if (
+          /[/\\]public[/\\](orbit\.svg|manifest\.webmanifest|sw\.js)$/.test(
+            path,
+          )
+        )
+          assets = iconAssets();
+      });
       server.middlewares.use((req, res, next) => {
-        const png = icons.get(req.url?.split("?")[0].slice(1));
-        if (!png || !["GET", "HEAD"].includes(req.method)) return next();
-        res.setHeader("Content-Type", "image/png");
-        res.end(png);
+        const name = req.url?.split("?")[0].slice(1);
+        const file = assets.files.get(name);
+        if (!file || !["GET", "HEAD"].includes(req.method)) return next();
+        const types = new Map([
+          ["orbit.svg", "image/svg+xml"],
+          ["manifest.webmanifest", "application/manifest+json"],
+          ["sw.js", "text/javascript"],
+        ]);
+        res.setHeader("Content-Type", types.get(name) ?? "image/png");
+        res.setHeader("Cache-Control", "no-cache");
+        res.end(file);
       });
     },
     generateBundle() {
-      for (const [fileName, source] of renderIcons())
+      for (const [fileName, source] of assets.files)
         this.emitFile({ type: "asset", fileName, source });
     },
   };

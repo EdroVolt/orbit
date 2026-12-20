@@ -136,7 +136,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification("Orbit", {
       body: "You have a task due. Open Orbit to review it.",
-      icon: "/icon-192.png?v=2",
+      icon: "/icon-192.png",
       tag,
     }),
   );
