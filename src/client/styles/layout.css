@@ -1,18 +1,4 @@
 @layer components {
-  aside {
-    background: var(--bg);
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: 228px;
-    padding: 26px 16px 18px;
-    border-right: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    overflow: auto;
-    z-index: 3;
-  }
-  aside b,
-  footer div,
   nav,
   nav label,
   header,
@@ -22,68 +8,11 @@
     align-items: center;
     gap: 12px;
   }
-  aside b {
-    font-size: 24px;
-    letter-spacing: -1px;
-    padding: 0 12px 14px;
-  }
-  aside b svg:not(.art) {
-    width: 32px;
-    height: 32px;
-    color: var(--accent);
-    stroke-width: 2.5;
-  }
-  aside small {
-    font-size: 14px;
-    font-weight: 650;
-  }
-  aside small {
-    display: flex;
-    justify-content: space-between;
-    margin: 28px 12px 10px;
-    color: var(--sub);
-  }
-  aside > button,
-  footer button {
-    padding: 11px 13px;
-    gap: 12px;
-    color: var(--sub);
-    font-weight: 520;
-    border-radius: 9px;
-    margin: 1px 0;
-    overflow-wrap: anywhere;
-    text-align: left;
-    width: 100%;
-  }
   .active,
-  aside > button:hover,
-  footer button:hover,
   .badge {
     background: var(--tint);
     color: var(--accent);
   }
-  i {
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
-    margin: 4px;
-    flex: none;
-  }
-  em {
-    margin-left: auto;
-  }
-  footer {
-    overflow-wrap: anywhere;
-    margin-top: auto;
-    padding-top: 32px;
-  }
-  footer div {
-    border-top: 1px solid var(--line);
-    margin-top: 14px;
-    padding: 18px 6px 0;
-    font-weight: 600;
-  }
-  footer span,
   .badge {
     display: grid;
     place-items: center;
@@ -91,15 +20,6 @@
     height: 34px;
     border-radius: 10px;
     flex: none;
-  }
-  footer span {
-    border-radius: 50%;
-    background: var(--tint);
-    color: var(--accent);
-    font-size: 13px;
-  }
-  main {
-    margin-left: 228px;
   }
   nav {
     height: 76px;
@@ -236,10 +156,7 @@
     min-width: 32px;
     min-height: 42px;
   }
-  aside > button.active,
-  footer button.active {
-    font-weight: 650;
-  }
+
   article > section:not(.digest),
   .gridview section {
     border: 0;

@@ -186,12 +186,6 @@
     display: none;
   }
   @media (max-width: 960px) {
-    aside {
-      display: none;
-    }
-    .show {
-      display: flex;
-    }
     .hamb {
       display: flex;
     }

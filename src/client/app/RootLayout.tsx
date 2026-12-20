@@ -1,13 +1,14 @@
 import { Outlet } from "@tanstack/react-router";
-import { Bell, Menu, Moon, Orbit, Plus, Search, Sun } from "lucide-react";
+import { Bell, Menu, Moon, Plus, Search, Sun } from "lucide-react";
 import { search } from "../../shared/focus.ts";
 import { apiFetch, KIND_NAMES } from "../api/client.ts";
 import { Button } from "../components/ui/button.tsx";
 import { EditorModal } from "../features/editor/EditorModal.tsx";
-import { initials, type WorkspacePage } from "../lib/ui.ts";
+import { type WorkspacePage } from "../lib/ui.ts";
 import { Palette } from "./Palette.tsx";
 import { Related } from "../features/planner/Related.tsx";
-import { ICONS, WORKSPACE_PAGES } from "./navigation.ts";
+import { Sidebar } from "./Sidebar.tsx";
+import { ICONS } from "./navigation.ts";
 import {
   WorkspaceContext,
   type WorkspaceContextValue,
@@ -166,59 +167,14 @@ export function RootLayout() {
           syncNow={syncNow}
           close={() => showPalette(false)}
         />
-        {mobileMenu && (
-          <div className="shade" onClick={() => setMobileMenu(false)} />
-        )}
-        <aside className={mobileMenu ? "show" : ""}>
-          <b>
-            <Orbit /> Orbit
-          </b>
-          <small>Workspace</small>
-          {WORKSPACE_PAGES.map(nav)}
-          <small>
-            My projects{" "}
-            <button
-              type="button"
-              aria-label="Add project"
-              onClick={() => {
-                setMobileMenu(false);
-                add("project");
-              }}
-            >
-              <Plus />
-            </button>
-          </small>
-          {projects.map((p, i) => (
-            <button
-              type="button"
-              key={p.id}
-              aria-current={page === p.id ? "page" : undefined}
-              className={page === p.id ? "active" : ""}
-              onClick={() => go(p.id)}
-            >
-              <i
-                style={{
-                  background: ["#368782", "#41bfaa", "#eea052"][i % 3],
-                }}
-              />
-              {p.title}
-            </button>
-          ))}
-          <footer>
-            {nav("Connections")}
-            {nav("Settings")}
-            <div>
-              <span>{initials(profileName)}</span>{" "}
-              {profileName.trim() || "Personal workspace"}
-            </div>
-          </footer>
-        </aside>
+        <Sidebar page={page} open={mobileMenu} setOpen={setMobileMenu} />
         <main>
           <nav>
             <button
               type="button"
               className="hamb"
               aria-label="Menu"
+              aria-expanded={mobileMenu}
               onClick={() => setMobileMenu(true)}
             >
               <Menu />

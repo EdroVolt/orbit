@@ -1,0 +1,208 @@
+@layer components {
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 244px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    background: var(--bg);
+    border-right: 1px solid var(--line);
+    color: var(--ink);
+    padding: 0 14px;
+  }
+  .sidebar.compact {
+    width: 76px;
+    padding: 0 11px;
+  }
+  .side-head,
+  .side-projects,
+  .side-profile,
+  .wordmark {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .side-head,
+  .side-projects {
+    justify-content: space-between;
+  }
+  .side-head {
+    min-height: 76px;
+    padding-left: 10px;
+  }
+  .wordmark {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.8px;
+  }
+  .wordmark svg:not(.art) {
+    width: 30px;
+    height: 30px;
+    color: var(--accent);
+    stroke-width: 2.3;
+  }
+  .side-head button,
+  .side-projects button {
+    height: 36px;
+    width: 36px;
+    justify-content: center;
+    color: var(--sub);
+    border-radius: 10px;
+  }
+  .side-scroll {
+    overflow: auto;
+    min-height: 140px;
+    flex: 1;
+    padding: 4px 3px;
+    scrollbar-width: thin;
+  }
+  .side-link {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 43px;
+    padding: 9px 12px;
+    margin: 2px 0;
+    gap: 12px;
+    border-radius: 12px;
+    color: var(--sub);
+    font-weight: 510;
+    font-size: 14px;
+    text-align: left;
+    position: relative;
+  }
+  .side-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .side-link:hover,
+  .side-head button:hover,
+  .side-projects button:hover {
+    background: var(--panel);
+    color: var(--ink);
+  }
+  .side-link[aria-current] {
+    color: var(--accent);
+    background: var(--tint);
+    font-weight: 650;
+  }
+  .side-link[aria-current]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    height: 18px;
+    width: 3px;
+    border-radius: 4px;
+    background: currentColor;
+  }
+  .side-link em {
+    font-size: 12px;
+    font-weight: 650;
+    margin-left: auto;
+    font-style: normal;
+    color: var(--accent);
+  }
+  .side-projects {
+    margin: 16px 0 2px;
+    padding: 12px 0 0 12px;
+    border-top: 1px solid var(--line);
+    color: var(--sub);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .project-key {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 21px;
+    height: 21px;
+    font-size: 12px;
+    border-radius: 6px;
+    font-weight: 650;
+  }
+  .tone-0 {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .tone-1 {
+    background: #fdebcf;
+    color: #824b13;
+  }
+  .tone-2 {
+    background: #deebfc;
+    color: #33577f;
+  }
+  .side-foot {
+    border-top: 1px solid var(--line);
+    padding: 10px 3px calc(16px + env(safe-area-inset-bottom));
+  }
+  .side-profile {
+    margin-top: 12px;
+    padding: 0 6px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .side-profile span {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--ink);
+    color: var(--panel);
+    font-size: 12px;
+  }
+  .compact :is(.side-link, .side-head, .side-projects, .side-profile) {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .compact .side-link em {
+    position: absolute;
+    top: 1px;
+    right: 0;
+    background: var(--accent);
+    color: var(--panel);
+    padding: 0 4px;
+    border-radius: 8px;
+    font-size: 10px;
+  }
+  .side-tip {
+    background: var(--ink);
+    color: var(--panel);
+    font-size: 13px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    max-width: 240px;
+    overflow-wrap: anywhere;
+    z-index: 10;
+  }
+  @media (min-width: 961px) {
+    main {
+      margin-left: 244px;
+    }
+    .compact ~ main {
+      margin-left: 76px;
+    }
+  }
+  @media (max-width: 960px) {
+    aside.sidebar {
+      display: none;
+    }
+  }
+}
+.radix-dialog.mobile-sidebar {
+  inset: 0 auto 0 0;
+  translate: none;
+  display: flex;
+  width: min(300px, 90vw);
+  height: 100dvh;
+  max-height: none;
+  background: var(--bg);
+  padding: env(safe-area-inset-top) 14px 0;
+  border: 0;
+  border-radius: 0;
+}
