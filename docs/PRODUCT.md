@@ -1,6 +1,6 @@
 # Orbit product strategy and audit
 
-**20 December 2026 · Five product decisions agreed · Implementation pending review · O-40**
+**20 December 2026 · Five product directions and six defaults agreed · Implementation pending review · O-40**
 
 Baseline [fcbd0e7](https://github.com/EdroVolt/orbit/tree/fcbd0e759187f75dc6ce91d097a0f29b8f27745d) · [Proposed roadmap](ROADMAP.md)
 
@@ -14,9 +14,9 @@ The strongest reason to keep using Orbit alongside email, calendars and code hos
 
 ## Five agreed decisions
 
-The owner chose Option C for each finding. P1–P5 identify product decisions throughout both documents. Numbers are identifiers, not release dates. These describe the intended experience. The audit below records what exists today.
+The owner chose Option C for each finding. P1–P5 identify product decisions throughout both documents. D1–D6 specify the [six operating decisions](#six-operating-decisions) for those features. These describe the intended experience. The audit below records what exists today.
 
-### P1 · Project-based privacy
+### P1 Project-based privacy
 
 The owner can see their work on their own devices. Project privacy controls what connected assistants can see and change.
 
@@ -25,30 +25,30 @@ The owner can see their work on their own devices. Project privacy controls what
 | Original inbox message | Always private, including sender, original notes and source link. Keep the original when creating a linked task. Offer to archive it. |
 | New inbox-derived task | Start with clean fields and an optional copy-subject action. Keep the private reference separate. Unassigned tasks from the inbox default to private. Preview visibility before saving. |
 | Tasks, decisions and updates | Inherit the project's setting. A record may be more restrictive. A private project always wins. Regular standalone tasks retain assistant access unless marked private. |
-| Move or change of visibility | Warn before expanding access. Preserve individual restrictions. Review existing records separately without automatically reclassifying them. |
+| Move or change of visibility | Warn before expanding access. Preserve individual restrictions. Apply temporary privacy protection to strongly suspected historical conversions under D3. |
 | Assistant tools and handoffs | Enforce access on the server before searching, ranking, counting, summarizing or writing. Exclude restricted records from assistant-facing exports, including indirect clues such as hidden focus positions. |
 
-### P2 · Independent dates and reminders
+### P2 Independent dates and reminders
 
-**Planned for** means when to work. **Deadline** means when delivery is due. **Reminders** mean when to send an alert. Each is optional. Missing a planned day prompts rescheduling. Only a missed deadline creates overdue work. Date-only deadlines run through the end of the local day.
+**Planned for** means when to work. **Deadline** means when delivery is due. **Reminders** mean when to send an alert. Each is optional. Missing a planned day prompts rescheduling. Only a missed deadline creates overdue work. Date-only deadlines run through the end of the workspace day.
 
 Support multiple fixed alerts, deadline-relative alerts and snoozing. Moving a deadline moves only relative alerts. Completing a task cancels pending notifications. Reopening restores only future ones. Preserve quiet hours and deduplication. A title alone must still be enough to capture a task.
 
 For example, plan a report for Wednesday, request a Wednesday morning nudge and keep Friday at 5 pm as the deadline. Thursday's briefing can suggest replanning without reporting a missed delivery.
 
-### P3 · Reliable calendar planning
+### P3 Reliable calendar planning
 
 Read selected calendars over 7, 14 or 30 days. Retrieve additional pages within safe limits, retain start and end times and distinguish complete, partial, stale, refreshing, disconnected and unconfigured states. Show last success and manual refresh. Retain clearly marked previous results through temporary failures and clear affected data on disconnect or loss of access.
 
 Offer day, week and agenda views, local time blocks, conflict warnings and optional task estimates. Use working hours, breaks and merged busy intervals for capacity. Flag missing estimates and unknown coverage. Each meeting can open project preparation and lead to a manually created task, decision or update. Calendar details stay private. Sharing even derived availability with assistants requires opt-in. Keep provider access read-only and leave rescheduling to the owner.
 
-### P4 · One Daily Focus across devices
+### P4 One Daily Focus across devices
 
 Share up to three active priorities in owner-selected order. Show completed picks and retain their history when replacements are added. Distinguish chosen priorities, other planned work and suggested next tasks. Keep urgent warnings visible without duplicating rows. Selecting a task never moves a deadline.
 
 Support offline edits with visible pending status and safe conflict handling. Offer an optional morning review of unfinished picks with carry forward, reschedule and skip actions. Never move them automatically. Show capacity when supported by P3. Assistants may suggest and read permitted picks. Changing the plan requires explicit instruction.
 
-### P5 · A weekly review that leads to decisions
+### P5 A weekly review that leads to decisions
 
 Keep one Insights destination with **Overview**, **Weekly review**, **Trends** and **Activity**. Preserve detailed assistant sessions and existing feed links. Each metric should open its supporting records. The optional review should take about 5–10 minutes and resume after an interruption.
 
@@ -59,6 +59,75 @@ Keep one Insights destination with **Overview**, **Weekly review**, **Trends** a
 5. **Plan** next week's outcomes against known commitments and capacity. Weekly outcomes can span several tasks. They do not replace the three daily picks.
 
 Allow a configurable week start and optional review reminder. Preserve completed reviews, actions, selected highlights, priorities and historical metrics. Show comparisons only with adequate history. Keep personal reflections private. Optional assistant summaries must cite authorized records. The whole review works without AI, productivity scores or tracking conversations.
+
+## Six operating decisions
+
+The owner selected Option C for all six decisions. These defaults apply to the planned experience. The [roadmap](ROADMAP.md) proposes how to deliver them.
+
+### D1 Workspace time and travel
+
+Start with **Africa/Cairo**. Use one named workspace zone for Today, date-only deadlines, Daily Focus, weekly boundaries, reporting and assistant interpretation of relative dates. Preserve exact instants for timed deadlines, reminders and meetings. Display those in device time by default with a workspace reference when different. Allow workspace display instead.
+
+Detect device zone changes without GPS. Offer reversible travel mode with an optional return date. Only selected personal routines, quiet hours and reminder presets follow the temporary zone. Sync the choice through the server so it works with the phone closed. Never move existing appointments, change the working week or reset focus just because a device travels. Preview permanent zone changes.
+
+### D2 Working week and availability
+
+**Sunday starts the week. Sunday through Thursday are working days. Friday and Saturday are days off.** A reporting week includes all seven days through Saturday. Thursday is the default review day. Keep the reminder optional. Use one shared schedule, with configurable hours by day, split periods, breaks, temporary schedules, holidays and vacations. The owner has not set exact working hours or a review time. Do not infer available hours until configured.
+
+Tomorrow means the next calendar day. Next working day skips days off and exceptions. Next week suggests the first working day of the following week. Explicit dates and weekday rules always stand. Preserve existing Monday–Friday routines until the owner chooses to convert them. Keep real meetings and deadlines visible on days off. Offer this week, last week, rolling 7 and 30 days, this month, last month and custom reporting ranges.
+
+### D3 Guided review of existing conversions
+
+Run detection locally on the owner server. Preview counts and explain each match before the migration. A recognized provider plus a matching original provider link is strong evidence, not proof. **Temporarily restrict strong matches to the owner until individually reviewed**, including completed and archived tasks. Flag weaker matches without changing access. Preserve unrelated records and stronger privacy restrictions. Dismissing the notice does not remove protection.
+
+Offer a resumable review in Settings with assistant visibility previews, edit, keep private, inherit project access, mark unrelated and review later. Bulk actions may restrict access. Expanding access requires an individual preview and confirmation. Preserve task IDs, content, dates, history and links. Never invent an original message, send data for AI classification or imply that previous access can be revoked retroactively.
+
+### D4 Removing a deadline
+
+Keep independent alerts. If pending reminders depend on the removed deadline, preselect **Remove dependent reminders** and offer **Keep as fixed reminders** with exact future times. Include pending dependent snoozes. No prompt is needed when no pending alert depends on the removed date. Apply the same rule to planned-start alerts when removing a planned time.
+
+Confirming updates the draft. Save commits the change. Cancel leaves stored data untouched. After saving, offer Undo unless a newer edit conflicts. Moving a date recalculates only its relative alerts. Offer removal or a new time for alerts moved into the past. Never replay expired or delivered notifications. Enforce the same rules in assistant tools, accepting an explicit instruction that already resolves the choice.
+
+### D5 Calendar fallback and privacy
+
+Enable an encrypted server cache separate from permanent work records, ordinary backups and credentials. On trusted devices, offline caching is **off by default**. If enabled, start with busy intervals only, allow titles by explicit choice and expire the copy within **24 hours** of the last successful source refresh. Never cache attendees, full descriptions, credentials or meeting links on devices. Keep raw calendar information unavailable to assistants.
+
+| Last successful refresh per calendar | Owner experience |
+| --- | --- |
+| Up to 15 minutes | Normal display after complete success. A failed refresh or missing page triggers an immediate warning at any age. |
+| Over 15 minutes to 1 hour | Show the age and mark estimates uncertain. |
+| Over 1 hour to under 6 hours | Keep a visible warning and offer retry. |
+| 6 to under 24 hours | Show stale events with a strong warning. Stop automatic planning from that source. |
+| 24 to under 72 hours | Manual viewing of the authorized server copy only. |
+| 72 hours or more | Purge cached event details. Require refresh. |
+
+Never claim confirmed availability from incomplete or outdated coverage. Retry temporary failures after 1, 5, 15 and then 30 minutes, respecting provider instructions. Refresh on reconnection. Stop retries on revoked access, clear affected server data immediately and invalidate device copies on their next connection. Offline expiry applies independently. Provide manual cache clearing.
+
+### D6 Focus completion and review history
+
+Keep **three active slots** and unlimited unique daily commitments. Collapse completed picks without losing them. Today shows overall completion. Insights also shows original plan completion. Freeze the original set when morning planning ends or immediately before the first focus completion if planning was skipped. Until then the original plan is provisional.
+
+| Measure | Calculation |
+| --- | --- |
+| Overall daily completion | Unique selected tasks completed that workspace day divided by all unique tasks selected that day, including replacements. |
+| Original plan completion | Completed original picks divided by original picks. Later additions do not enlarge this denominator. |
+| Weekly focus completion | Sum daily completed commitments and divide by summed daily commitments. A carried task counts once on each day selected. |
+
+Count repeated selection once. Keep removed commitments in history unless an immediate Undo corrects a mistake. Completion elsewhere counts. Unselected work contributes only to general task counts. Same-day reopening reverses completion. Later reopening leaves prior outcomes intact. No selections means no rate. For example, finishing three original picks and one of two additions gives **100% original and 80% overall**.
+
+Offer an optional daily wrap-up and manual carry-forward to the next working day, normally Sunday after Thursday. Preserve deadlines. Keep optional daily and weekly reflections owner-only. Save review-time metrics, selected outcomes, period, time zone and schedule alongside links to current details. Preserve revisions. Show activity after Thursday's review separately and close weekly totals at the end of Saturday. A later rename, reopening or schedule change must not rewrite prior outcomes.
+
+On deletion remove identifying content from retained history. Keep permitted aggregates. Recheck current permissions for all assistant history and exclude mixed totals that could reveal private work. Do not reconstruct missing history. Offer owner-controlled deletion and Markdown and JSON exports with a privacy preview.
+
+| History | Default retention |
+| --- | --- |
+| Daily Focus history | 12 months |
+| Detailed focus changes | 90 days |
+| Weekly reviews, weekly priorities and personal reflections | Until manually deleted |
+| Aggregate productivity metrics | 24 months |
+| Reminder delivery history | 90 days, preserving the minimum deduplication state necessary to prevent repeats |
+
+Retention is configurable. Explain that backup copies may persist until rotation. Keep review snapshots free of raw inbox messages, calendar details and assistant transcripts. D5 governs cache expiry independently.
 
 ## Evidence and limits
 
@@ -103,7 +172,7 @@ Each recommendation keeps the current visual design and interaction model as the
 
 **Removal decision.** No evidence supports removing a route. The first candidate to retire is the competing start suggestion when a manual focus exists. Keep it when focus is empty. Remove it only if a comparison shows faster selection without more missed urgent work.
 
-## Three constraints that change the roadmap
+## Three constraints behind the roadmap
 
 1. **Visibility follows record type.** [Conversion](../src/client/features/editor/EditorModal.tsx) changes the draft kind. The [write and work routes](../src/server/routes/items.ts) preserve fields and select work by kind. [MCP summaries](../src/mcp/mcp.ts) can include up to 800 characters of notes. A saved converted task can therefore be eligible for a later assistant read. This does not establish that any content was transmitted. Use a synthetic marker to test the boundary.
 2. **One timestamp has two jobs.** [Remind me](../src/client/features/editor/ReminderField.tsx) edits the value used in [briefing rank](../src/shared/brief.ts), [task filters](../src/client/features/planner/taskDates.ts) and [push eligibility](../src/server/push.mjs). Relabeling alone can clarify current behavior but cannot express two different times. Preserve existing alerts through migration.
@@ -130,4 +199,4 @@ Proposed primary measure is the **share of sampled workdays with a clear first a
 
 Use a private five-day baseline and five comparable trial days. Record elapsed time, whether another source was needed, false overdue flags and unexpected visibility. Use no names, titles, message content or background telemetry. A gain bought with a missed real deadline, a duplicate alert or unintended disclosure fails. Small samples guide a personal decision, not a population claim.
 
-**Next review.** Check the proposed [implementation order and release criteria](ROADMAP.md), especially migration defaults, how a shared day is defined and what should happen to historical reviews after privacy changes.
+**Next review.** Review the [phase sequence and acceptance checks](ROADMAP.md). All six operating decisions are settled. Implementation remains on hold.
