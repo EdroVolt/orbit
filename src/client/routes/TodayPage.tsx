@@ -1,3 +1,4 @@
+import { defaults, zoned } from "../../shared/time.ts";
 import { Button } from "../components/ui/button.tsx";
 import { useSearch } from "@tanstack/react-router";
 import { ChevronRight, Plug } from "lucide-react";
@@ -10,6 +11,7 @@ import { useWorkspace } from "../app/WorkspaceContext.ts";
 export function TodayPage() {
   const {
     nowTick,
+    plan,
     brief,
     features,
     items,
@@ -22,7 +24,8 @@ export function TodayPage() {
   } = useWorkspace();
 
   const schedule = useSearch({ from: "/" }).view === "schedule";
-  const hour = new Date(nowTick).getHours();
+  const zone = plan?.time?.zone ?? defaults.zone;
+  const hour = zoned(nowTick, zone).hour;
   return (
     <>
       <div className="day-title">
@@ -36,6 +39,7 @@ export function TodayPage() {
           </span>
           <time>
             {formatDate(nowTick, {
+              timeZone: zone,
               weekday: "long",
               month: "long",
               day: "numeric",

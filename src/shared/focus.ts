@@ -1,3 +1,4 @@
+import { firstDay, midnight, type WorkspaceTime } from "./time.ts";
 // Shared workspace search, blocker detection, and weekly metrics.
 import type { OrbitRecord, SessionRecord } from "./contracts.ts";
 
@@ -79,10 +80,14 @@ export function week(
   items: OrbitRecord[],
   sessions: SessionRecord[],
   now: number = Date.now(),
+  time?: WorkspaceTime,
 ): WeeklySummary {
+  const from = time
+    ? midnight(firstDay(now, time), time.zone)
+    : now - 7 * 86400000;
   const recent = (t: string | undefined) => {
     const parsed = Date.parse(t || "");
-    return parsed >= now - 7 * 86400000 && parsed <= now;
+    return parsed >= from && parsed <= now;
   };
   const counts = new Map<string, number>();
   for (const s of sessions.filter((x) => recent(x.last))) {

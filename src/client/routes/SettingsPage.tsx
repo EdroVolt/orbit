@@ -1,3 +1,4 @@
+import { WorkspaceTimeCard } from "../features/settings/WorkspaceTimeCard.tsx";
 import { AssistantPrivacy } from "../features/settings/AssistantPrivacy.tsx";
 import { SettingsView } from "../features/settings/SettingsView.tsx";
 import { Controls } from "../features/planner/Controls.tsx";
@@ -18,6 +19,7 @@ export function SettingsPage() {
   return (
     <>
       <h1>Settings</h1>
+      <WorkspaceTimeCard />
       <AssistantPrivacy />
       <SettingsView
         profileName={profileName}

@@ -88,3 +88,7 @@ To disable, remove just the hook.mjs commands in each local config or the orbit-
 Set `ORBIT_ASSISTANT_PAUSE=1` on the server and restart to return HTTP 503 for all work requests and activity submissions. Owner review and activity history remain available. Approval cannot clear this switch. Restart with the variable removed or set to `0` after verification. Other values abort startup before opening storage. Normal privacy checks still apply. This switch leaves provider sync, routines, push, and owner routes active. Use the [offline rehearsal](PHASE-1.md) for copies.
 
 For a full release freeze set `ORBIT_RELEASE_MAINTENANCE=1` with explicit `ORBIT_DATA`. This suppresses provider startup, scheduled work, ordinary writes and assistant traffic. Keep `ORBIT_ASSISTANT_PAUSE=1` independently through the first normal service restart. Follow the [staged verification procedure](PHASE-1.md#controlled-maintenance-and-restart).
+
+## Workspace dates
+
+The authorized work response supplies `X-Orbit-Time-Zone`. The assistant uses this zone for `orbit_brief` fields `workspaceZone`, `today` and `dueTodayCount`. Older servers without the header default to Africa/Cairo. Project scope and privacy filters still apply.

@@ -1,3 +1,4 @@
+import { formatInstant, defaults } from "../../../shared/time.ts";
 import { AccessBadge } from "../editor/AccessField.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
@@ -15,6 +16,7 @@ import { ICONS, isWorkspacePage } from "../../app/navigation.ts";
 import type { WorkspaceContextValue } from "../../app/WorkspaceContext.ts";
 
 export function useItemViews({
+  plan,
   go,
   nowTick,
   openDraft,
@@ -23,7 +25,13 @@ export function useItemViews({
   add,
 }: Pick<
   WorkspaceContextValue,
-  "go" | "nowTick" | "openDraft" | "optimisticPatch" | "projects" | "add"
+  | "plan"
+  | "go"
+  | "nowTick"
+  | "openDraft"
+  | "optimisticPatch"
+  | "projects"
+  | "add"
 >) {
   const row = useCallback(
     (i: OrbitRecord) => {
@@ -66,9 +74,13 @@ export function useItemViews({
                 i.source,
                 i.kind === "task"
                   ? i.due
-                    ? formatDate(i.due)
+                    ? formatInstant(i.due, plan?.time ?? defaults)
                     : "No reminder"
-                  : formatDate(i.updated, { day: "numeric", month: "short" }),
+                  : formatDate(i.updated, {
+                      timeZone: plan?.time?.zone ?? defaults.zone,
+                      day: "numeric",
+                      month: "short",
+                    }),
               ]
                 .filter(Boolean)
                 .join("  ·  ")}
@@ -91,7 +103,7 @@ export function useItemViews({
         </div>
       );
     },
-    [go, nowTick, openDraft, optimisticPatch, projects],
+    [plan, go, nowTick, openDraft, optimisticPatch, projects],
   );
 
   const card = useCallback(

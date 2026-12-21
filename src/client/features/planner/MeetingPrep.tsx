@@ -14,7 +14,8 @@ import { ChevronDown, NotebookTabs, ArrowUpRight } from "lucide-react";
 import type { OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord } from "../../api/client.ts";
 import { meetingRecords, meetingProjects } from "./meeting.ts";
-import { when } from "./when.ts";
+import { useWorkspace } from "../../app/WorkspaceContext.ts";
+import { defaults, formatInstant } from "../../../shared/time.ts";
 
 export function MeetingPrep({
   meeting,
@@ -25,6 +26,7 @@ export function MeetingPrep({
   items: OrbitRecord[];
   edit: (item: DraftRecord) => void;
 }) {
+  const time = useWorkspace().plan?.time ?? defaults;
   const [choice, choose] = useState<string | null>(null);
   const {
     suggested,
@@ -45,7 +47,9 @@ export function MeetingPrep({
       <CollapsibleTrigger>
         <NotebookTabs size={20} aria-hidden="true" />
         <span>
-          <small>Prepare for next meeting · {when(meeting.notes)}</small>
+          <small>
+            Prepare for next meeting · {formatInstant(meeting.notes, time)}
+          </small>
           <strong>{meeting.title}</strong>
         </span>
         <ChevronDown size={18} aria-hidden="true" />

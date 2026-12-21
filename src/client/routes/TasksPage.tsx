@@ -7,8 +7,8 @@ import { taskDates } from "../features/planner/taskDates.ts";
 import { useWorkspace } from "../app/WorkspaceContext.ts";
 
 export function TasksPage() {
-  const { brief, tasks, quickAddForm, card, nowTick } = useWorkspace();
-  const groups = taskDates(brief, nowTick);
+  const { brief, plan, tasks, quickAddForm, card, nowTick } = useWorkspace();
+  const groups = taskDates(brief, nowTick, plan?.time?.zone);
   type View = keyof typeof groups;
   const [view, select] = useState<View>("All open");
   return (

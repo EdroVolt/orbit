@@ -159,6 +159,7 @@ export function useWorkspaceState() {
     workspace.items,
     workspace.sessions,
     new Date(nowTick),
+    workspace.plan?.time?.zone,
   );
   const activeKind = (Object.keys(KIND_LABELS) as ItemKind[]).find(
     (k) => KIND_LABELS[k] === page,

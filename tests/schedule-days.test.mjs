@@ -7,8 +7,11 @@ import {
 const event = (notes) => ({ kind: "message", source: "Calendar", notes });
 test("schedule groups all-day dates locally and preserves due task ordering across midnight", () => {
   const a = event("2026-12-31");
-  const b = event(new Date(2027, 0, 1, 1).toISOString());
-  const t = { kind: "task", due: new Date(2026, 11, 31, 23).toISOString() };
+  const b = event(new Date("2027-01-01T01:00+02:00").toISOString());
+  const t = {
+    kind: "task",
+    due: new Date("2026-12-31T23:00+02:00").toISOString(),
+  };
   const { groups, count } = scheduleDays(
     [b, a, event("bad"), { ...b, status: "cancelled" }],
     [t],
@@ -59,8 +62,14 @@ test("agenda includes later-week deadlines and switches to a rolling week withou
     due: new Date(2027, 0, 3, 23, 59).toISOString(),
   };
   const monday = event("2027-01-04");
-  const week = scheduleRange(now, false);
-  const rolling = scheduleRange(now, true);
+  const week = scheduleRange(now, false, {
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    weekStart: 1,
+  });
+  const rolling = scheduleRange(now, true, {
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    weekStart: 1,
+  });
   assert.equal(week.dates[0].getDay(), 1);
   assert.equal(rolling.dates[0].getDate(), 31);
   assert.equal(scheduleDays([monday], [sunday], true, week).count, 1);

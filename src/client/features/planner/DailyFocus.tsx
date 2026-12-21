@@ -1,3 +1,4 @@
+import { defaults, deviceZone } from "../../../shared/time.ts";
 import { Button } from "../../components/ui/button.tsx";
 import {
   NativeSelect,
@@ -13,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWorkspace } from "../../app/WorkspaceContext.ts";
 import {
   activeFocus,
+  focusDayAfterChange,
   dailyKey,
   focusLimit,
   localDay,
@@ -20,16 +22,45 @@ import {
 } from "./daily.ts";
 
 export function DailyFocus() {
-  const { nowTick } = useWorkspace();
-  const day = localDay(nowTick);
-  return <FocusList day={day} key={day} />;
+  const { nowTick, plan } = useWorkspace();
+  const zone = plan?.time?.zone ?? defaults.zone;
+  const day = localDay(nowTick, zone);
+  return <FocusList day={day} key={zone + day} />;
 }
 
 function FocusList({ day }: { day: string }) {
-  const { brief, row, projects, go, add, tasks } = useWorkspace();
-  const [state, setState] = useState(() =>
-    readFocus(day, () => localStorage.getItem(dailyKey)),
-  );
+  const { plan, brief, row, projects, go, add, tasks } = useWorkspace();
+  const zone = plan?.time?.zone ?? defaults.zone;
+  const [state, setState] = useState(() => {
+    const read = () => localStorage.getItem(dailyKey);
+    const current = readFocus(day, read);
+    try {
+      const old = JSON.parse(read() || "null");
+      if (old && old.zone !== zone) {
+        return focusDayAfterChange(old, zone, Date.now(), deviceZone()) === day
+          ? readFocus(old.day, read)
+          : { ids: [], temporary: false };
+      }
+    } catch {
+      /* readFocus already handles unavailable storage. */
+    }
+    return current;
+  });
+  useEffect(() => {
+    try {
+      const old = JSON.parse(localStorage.getItem(dailyKey) || "null");
+      if (
+        plan?.time &&
+        old &&
+        old.zone !== zone &&
+        focusDayAfterChange(old, zone, Date.now(), deviceZone()) === day
+      ) {
+        localStorage.setItem(dailyKey, JSON.stringify({ ...old, day, zone }));
+      }
+    } catch {
+      /* keep existing selections in memory */
+    }
+  }, [plan?.time, day, zone]);
   useEffect(() => {
     const refresh = (e: StorageEvent) => {
       if (e.key === dailyKey || e.key === null)
@@ -49,10 +80,10 @@ function FocusList({ day }: { day: string }) {
   const completed = tasks.filter((t) => t.done);
   const names = new Map(projects.map((p) => [p.id, p.title]));
   function save(next: string[], changed: string) {
-    if (localDay(Date.now()) !== day) return;
+    if (localDay(Date.now(), zone) !== day) return;
     pendingFocus.current = changed;
     try {
-      localStorage.setItem(dailyKey, JSON.stringify({ day, ids: next }));
+      localStorage.setItem(dailyKey, JSON.stringify({ day, zone, ids: next }));
       setState({ ids: next, temporary: false });
     } catch {
       setState({ ids: next, temporary: true });
@@ -84,7 +115,9 @@ function FocusList({ day }: { day: string }) {
         <p className="text-sm">
           {state.temporary
             ? "Storage unavailable. Picks may disappear when you leave this page."
-            : "On this device until midnight. Deadlines stay unchanged."}
+            : "On this device until midnight in " +
+              zone +
+              ". Deadlines stay unchanged."}
         </p>
         {selected.map((t) => (
           <div key={t.id} className="flex items-center">
