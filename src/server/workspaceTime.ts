@@ -1,3 +1,5 @@
+import { scheduleSchema } from "../shared/scheduleSchema.ts";
+import { regular } from "../shared/schedule.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { Router } from "express";
 import { z } from "zod";
@@ -18,7 +20,37 @@ export function readTime(db: DatabaseSync) {
   return row ? settings.parse(JSON.parse(String(row.value))) : defaults;
 }
 
+export function readSchedule(db: DatabaseSync) {
+  const row = db
+    .prepare("SELECT value FROM preferences WHERE name='workingSchedule'")
+    .get();
+  return row ? scheduleSchema.parse(JSON.parse(String(row.value))) : regular;
+}
+
 export function registerTime(api: Router, db: DatabaseSync) {
+  api.post("/working-schedule", (req, res) => {
+    const parsed = scheduleSchema.safeParse(req.body);
+    if (!parsed.success)
+      return res.status(400).send("Invalid working schedule.");
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const current = readSchedule(db);
+      if (parsed.data.revision !== current.revision)
+        return res
+          .status(409)
+          .send(
+            "Schedule changed elsewhere. Load the latest schedule before saving.",
+          );
+      const next = { ...parsed.data, revision: current.revision + 1 };
+      db.prepare(
+        "INSERT OR REPLACE INTO preferences(name,value) VALUES('workingSchedule',?)",
+      ).run(JSON.stringify(next));
+      db.exec("COMMIT");
+      return res.json(next);
+    } finally {
+      if (db.isTransaction) db.exec("ROLLBACK");
+    }
+  });
   api.post("/workspace-time", (req, res) => {
     const parsed = settings
       .extend({ confirmZone: z.string().optional() })

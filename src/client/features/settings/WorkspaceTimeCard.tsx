@@ -74,7 +74,7 @@ export function WorkspaceTimeCard() {
   }
   return (
     <Card className="planner">
-      <CardTitle>Time &amp; workweek</CardTitle>
+      <CardTitle>Workspace time</CardTitle>
       {!saved || !current ? (
         <p role="status">
           Workspace time unavailable. Reconnect to update settings.
@@ -157,11 +157,7 @@ export function WorkspaceTimeCard() {
               />
               Show workspace time when different
             </Label>
-            <small>
-              Working days · Sunday–Thursday
-              <br />
-              Weekly review · Thursday
-            </small>
+
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
