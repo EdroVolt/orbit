@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   copyHandoff,
+  verifyAndCopy,
   handoff,
 } from "../src/client/features/planner/handoff.ts";
 
@@ -70,4 +71,30 @@ test("handoff shows five newest tasks and discloses omissions", () => {
   assert.match(result, /Open tasks \(6\)\n- "Task 5"/);
   assert.doesNotMatch(result, /Task 0/);
   assert.match(result, /1 more in Orbit/);
+});
+test("clipboard starts during the click but receives only the unchanged verified handoff", async () => {
+  for (const value of ["original", "changed", "", null]) {
+    const check = Promise.withResolvers();
+    const writes = [];
+    let active = true;
+    const pending = verifyAndCopy("original", check.promise, async (data) => {
+      assert.equal(active, true);
+      writes.push(await (await data).text());
+    });
+    active = false;
+    assert.deepEqual(writes, []);
+    if (value === null) check.reject(Error("offline"));
+    else check.resolve(value);
+    if (value === null) await assert.rejects(pending, /offline/);
+    else assert.equal(await pending, value === "original");
+    assert.deepEqual(writes, value === "original" ? ["original"] : []);
+  }
+});
+test("early clipboard rejection waits for verification before offering manual copy", async () => {
+  const check = Promise.withResolvers();
+  const result = verifyAndCopy("original", check.promise, () => {
+    throw Error("denied");
+  });
+  check.resolve("original");
+  assert.equal(await result, false);
 });

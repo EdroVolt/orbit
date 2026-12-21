@@ -1,5 +1,30 @@
 import type { OrbitRecord } from "../../lib/ui.ts";
 
+// Begin the clipboard operation inside the click. Its data stays unavailable
+// until the work endpoint confirms the exact text the owner reviewed.
+export async function verifyAndCopy(
+  preview: string,
+  current: Promise<string>,
+  write: (data: Promise<Blob>) => Promise<void> = (data) =>
+    navigator.clipboard.write([new ClipboardItem({ "text/plain": data })]),
+) {
+  const data = current.then((text) => {
+    if (!text || text !== preview)
+      throw Error("Handoff unavailable or changed");
+    return new Blob([text], { type: "text/plain" });
+  });
+  // A browser may reject write() before consuming the data promise.
+  void data.catch(() => undefined);
+  try {
+    await write(data);
+    await data;
+    return true;
+  } catch {
+    await current;
+    return false;
+  }
+}
+
 export async function copyHandoff(
   preview: string,
   field: Pick<HTMLTextAreaElement, "focus" | "select"> | null,
