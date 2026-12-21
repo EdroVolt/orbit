@@ -76,6 +76,14 @@ Detect device zone changes without GPS. Offer reversible travel mode with an opt
 
 Tomorrow means the next calendar day. Next working day skips days off and exceptions. Next week suggests the first working day of the following week. Explicit dates and weekday rules always stand. Preserve existing Monday–Friday routines until the owner chooses to convert them. Keep real meetings and deadlines visible on days off. Offer this week, last week, rolling 7 and 30 days, this month, last month and custom reporting ranges.
 
+#### Phase 2B operating rules
+
+1. **Regular schedules.** Save named weekly templates with per-day overrides. A working day with no hours has unknown capacity. Gaps between periods are breaks.
+2. **Holidays.** Support manual holidays, personal days, company closures and vacations first. Later suggest Egyptian holidays from a verified source. Require approval, allow bulk acceptance, editing and ignoring, and review changed dates before applying them. Keep these details private.
+3. **Temporary schedules.** Preview affected dates, warn on overlaps, allow edits or early termination and restore automatically. An explicit date override wins over holidays and vacations, which win over temporary schedules, then regular days. Preserve historical schedules. Never move commitments automatically.
+4. **Travel.** Confirm activation and avoid duplicate prompts across devices. Default selected personal routines, quiet hours and new presets to travel time. Keep existing alerts fixed. Workdays, Focus and reports follow workspace time. Allow extension or cancellation and restore automatically on an optional return date. Keep travel details private.
+5. **Weekly review.** Default reminders off with no time assumed. On a day off, prefer the previous working day. Offer next working day, skip or keep original. Skip during vacations by default or remind on return. Respect postponement and completion, deduplicate across devices and follow workspace time. Keep reviews private and count all seven reporting days.
+
 ### D3 Guided review of existing conversions
 
 Run detection locally on the owner server. Preview counts and explain each match before the migration. A recognized provider plus a matching original provider link is strong evidence, not proof. **Temporarily restrict strong matches to the owner until individually reviewed**, including completed and archived tasks. Flag weaker matches without changing access. Preserve unrelated records and stronger privacy restrictions. Dismissing the notice does not remove protection.

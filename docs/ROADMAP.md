@@ -36,6 +36,50 @@ Each numbered step is a proposed work package. Split it into smaller pull reques
 
 **Exit check.** Test a Cairo desktop and travelling phone across midnight, daylight saving gaps and overlaps, quiet hours and a return date. Thursday's next workday is normally Sunday. Tomorrow remains Friday. Verify that date-only deadlines use workspace time and timed appointments retain their instant. A Wednesday nudge must leave Friday's deadline intact. Test changes and removal with mixed, expired, delivered and snoozed alerts, concurrent edits, reopening, migration and a real closed-app phone alert.
 
+### Phase 2B delivery order
+
+Follow the [approved operating rules](PRODUCT.md#phase-2b-operating-rules) after 2A.
+
+- **2B.1** delivers shared weekly templates, per-day hours, breaks and review preferences.
+- **2B.2** adds manual exceptions, temporary schedules and date suggestions on 2B.1. Defer country suggestions until a reliable source is verified.
+- **2B.3** adds confirmed travel mode and automatic restoration on 2B.1.
+- **2B.4** combines schedule exceptions and travel behavior with weekly reminder delivery. Detailed reflections and history remain in Phase 5.
+
+### Phase 2B acceptance criteria
+
+- [ ] 1. Default to Sunday through Thursday for work.
+- [ ] 2. Default Friday and Saturday to days off.
+- [ ] 3. Allow changing working days and switching named templates.
+- [ ] 4. Leave hours unset until configured.
+- [ ] 5. Allow different hours by day.
+- [ ] 6. Support split periods and breaks.
+- [ ] 7. Reject overlapping or invalid periods.
+- [ ] 8. Copy hours to other working days.
+- [ ] 9. Default review to Thursday.
+- [ ] 10. Keep review reminders optional and off until configured.
+- [ ] 11. Apply accepted holidays over regular days.
+- [ ] 12. Support vacation ranges.
+- [ ] 13. Allow extra working days.
+- [ ] 14. Expire temporary schedules automatically and retain history.
+- [ ] 15. Skip days off and exceptions for next working day.
+- [ ] 16. Keep tomorrow as the next calendar day.
+- [ ] 17. Honor explicit dates.
+- [ ] 18. Preserve existing routines, deadlines and meetings.
+- [ ] 19. Detect zone differences without GPS.
+- [ ] 20. Require travel confirmation.
+- [ ] 21. Sync temporary preferences across devices.
+- [ ] 22. Apply travel time only to selected routines, quiet hours and presets.
+- [ ] 23. Preserve existing commitments and Daily Focus during travel.
+- [ ] 24. Support automatic return and manual cancellation.
+- [ ] 25. Handle daylight saving gaps and overlaps.
+- [ ] 26. Reject stale simultaneous edits.
+- [ ] 27. Verify keyboard access and both themes on desktop and mobile.
+- [ ] 28. Upgrade an existing synthetic database safely.
+- [ ] 29. Restore schedule preferences from backup.
+- [ ] 30. Pass regression tests and hosted CI.
+
+Exercise Thursday holidays, full-week vacations, postponement, completion suppression and duplicate prevention across devices before enabling weekly delivery.
+
 ## Phase 3 · Make calendar coverage explicit
 
 1. Fetch bounded pages per selected calendar and window. Retain event starts, ends, busy status, all-day spans and recurrence identity. Handle cancellations, rescheduling and partial pages without treating missing rows as deletions. Record last complete success separately for each calendar.
