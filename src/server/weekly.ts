@@ -1,3 +1,4 @@
+import { readLedger, saveLedger, type Ledger } from "./reviewLedger.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { Router } from "express";
 import { Temporal } from "@js-temporal/polyfill";
@@ -7,15 +8,8 @@ import { readExceptions } from "./exceptions.ts";
 import { firstDay, localChoices } from "../shared/time.ts";
 import { reviewTime, type WeeklyRow } from "../shared/weekly.ts";
 
-type Ledger = Record<
-  string,
-  { revision: number; completed?: boolean; postponed?: number; sent?: boolean }
->;
 function read(db: DatabaseSync): Ledger {
-  const row = db
-    .prepare("SELECT value FROM preferences WHERE name='weeklyReviews'")
-    .get();
-  return row ? JSON.parse(String(row.value)) : {};
+  return readLedger(db, readSchedule(db).review.day, readTime(db).weekStart);
 }
 function write(db: DatabaseSync, state: Ledger, now: number) {
   for (const [key, value] of Object.entries(state)) {
@@ -25,9 +19,7 @@ function write(db: DatabaseSync, state: Ledger, now: number) {
     )
       delete state[key];
   }
-  db.prepare(
-    "INSERT OR REPLACE INTO preferences(name,value) VALUES('weeklyReviews',?)",
-  ).run(JSON.stringify(state));
+  saveLedger(db, state);
 }
 export function weeklyRows(db: DatabaseSync, now = Date.now()): WeeklyRow[] {
   const schedule = readSchedule(db);
@@ -35,7 +27,7 @@ export function weeklyRows(db: DatabaseSync, now = Date.now()): WeeklyRow[] {
   const time = readTime(db),
     current = firstDay(now, time),
     items = readExceptions(db).items;
-  const ledger = read(db);
+  const ledger = readLedger(db, schedule.review.day, time.weekStart);
   const weeks = new Set([
     current.toString(),
     current.subtract({ days: 7 }).toString(),
@@ -154,35 +146,37 @@ export function claimWeekly(db: DatabaseSync, now: number) {
     );
     if (!rows.length) return;
     const ledger = read(db);
+    const claim = crypto.randomUUID();
     for (const row of rows)
       ledger[row.week] = {
         ...ledger[row.week],
         revision: row.revision + 1,
         sent: true,
+        claim,
       };
     write(db, ledger, now);
     db.exec("COMMIT");
-    return rows;
+    return rows.map((row) => ({ ...row, claim }));
   } finally {
     if (db.isTransaction) db.exec("ROLLBACK");
   }
 }
 export function releaseWeekly(
   db: DatabaseSync,
-  rows: WeeklyRow[],
+  rows: (WeeklyRow & { claim: string })[],
   now: number,
 ) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const ledger = read(db);
-    for (const row of rows) {
-      const entry = ledger[row.week];
-      if (entry?.sent && entry.revision === row.revision + 1)
-        ledger[row.week] = {
-          ...entry,
-          revision: entry.revision + 1,
-          sent: false,
-        };
+    // A week-start edit may have moved the reservation during delivery.
+    const claims = new Set(rows.map((row) => row.claim));
+    for (const entry of Object.values(ledger)) {
+      if (entry.sent && entry.claim && claims.has(entry.claim)) {
+        entry.revision++;
+        entry.sent = false;
+        delete entry.claim;
+      }
     }
     write(db, ledger, now);
     db.exec("COMMIT");

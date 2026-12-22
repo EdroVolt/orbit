@@ -1,3 +1,4 @@
+import { readLedger, saveLedger } from "./reviewLedger.ts";
 import { registerTravel } from "./travel.ts";
 import { registerExceptions } from "./exceptions.ts";
 import { scheduleSchema } from "../shared/scheduleSchema.ts";
@@ -97,6 +98,14 @@ export function registerTime(api: Router, db: DatabaseSync) {
           );
       if (input.zone !== current.zone && confirmZone !== input.zone)
         return res.status(409).send("Preview the new time zone before saving.");
+      if (input.weekStart !== current.weekStart) {
+        const ledger = readLedger(
+          db,
+          readSchedule(db).review.day,
+          input.weekStart,
+        );
+        if (Object.keys(ledger).length) saveLedger(db, ledger);
+      }
       const next = { ...input, revision: current.revision + 1 };
       db.prepare(
         "INSERT OR REPLACE INTO preferences(name,value) VALUES('workspaceTime',?)",

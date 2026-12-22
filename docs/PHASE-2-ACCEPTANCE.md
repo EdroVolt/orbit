@@ -1,6 +1,17 @@
 # Phase 2A–2B acceptance and release safety review
 
-**O-52 · HOLD weekly delivery and the combined release.** Reviewed #48 at af6fa8f60b938a0384959d55024aea8005ae3689, including #44–47. This review adds tests and a release probe only. All fixtures were synthetic. No production access, delivery, backup, migration or deployment took place.
+## O-53 · Phase 2B.5 verification
+
+**The continuity blocker is resolved in the synthetic candidate. Release approval remains pending.** The O-52 evidence below describes the original failure. Its 2A check 4 and all three additional weekly scenarios now pass. The original 2A wording remains unavailable. This rerun uses the reconstructed scope.
+
+- Changing the reporting boundary now moves each record with its nominal review weekday in the same transaction as the setting. Closure adjustments and postponements do not change its identity. No schema upgrade is required. Older conflicting entries favor completion, then the furthest postponement, retaining reservations for the same target. Legacy keys are interpreted using the configured review weekday because they lack historical weekday metadata.
+- The three standalone cases now report zero duplicate claims and run during the standard test suite. review-continuity also exercises all seven starts, reverse edits, stale settings and review actions, two database connections, delayed rejection, a subsequent independent week, mixed legacy records, backup and reopening, and forced transaction rollback. A private reservation identifier lets a definite rejection release its own batch after a settings edit.
+- Repeated the synthetic upgrade, two backup checks, isolated restore and baseline rollback. Repeated the Chrome reproduction with Enter. The completed status survived the Sunday to Monday change while the reporting end moved from December 26 to 27. Desktop and mobile widths (1224, 375 and 390 px) retained completion in both themes including a mobile reload. Other UI evidence below comes from prior feature checks.
+- Keep the rollout and recovery precautions below. Before reverting to older software, pause delivery, preserve a verified snapshot and reconcile any intervening claims. The older candidate still has the week-change bug. The activation visibility observation remains separate. Physical push delivery, Neon and final integrated release approval remain outstanding.
+
+## Original O-52 review
+
+**O-52 · Historical release hold.** Reviewed #48 at af6fa8f60b938a0384959d55024aea8005ae3689, including #44–47. This review adds tests and a release probe only. All fixtures were synthetic. No production access, delivery, backup, migration or deployment took place.
 
 ## Release blocker — a week-start edit can repeat a review
 

@@ -1,4 +1,4 @@
-// Synthetic only. This command deliberately fails until all release checks hold.
+// Synthetic only. Exit nonzero if any continuity check fails.
 import { DatabaseSync } from "node:sqlite";
 import { regular } from "../src/shared/schedule.ts";
 import { defaults } from "../src/shared/time.ts";
