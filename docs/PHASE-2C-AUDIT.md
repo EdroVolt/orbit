@@ -1,6 +1,8 @@
 # Phase 2C.1 — When to work, when work is due and when to notify
 
-**Research only · O-55 · 22 December 2026.** This audit compares [main at fcbd0e7](https://github.com/EdroVolt/orbit/tree/fcbd0e759187f75dc6ce91d097a0f29b8f27745d) with [the integrated candidate at 6ef4b5d](https://github.com/EdroVolt/orbit/tree/6ef4b5d8aaec5c9cd9fff136602a54c1edba7d2f). The running installation was not inspected. Findings describe source and synthetic observations. No migration, design change or release action is included.
+**Research and decisions · O-55 · 22 December 2026.** This audit compares [main at fcbd0e7](https://github.com/EdroVolt/orbit/tree/fcbd0e759187f75dc6ce91d097a0f29b8f27745d) with [the integrated candidate at 6ef4b5d](https://github.com/EdroVolt/orbit/tree/6ef4b5d8aaec5c9cd9fff136602a54c1edba7d2f). The running installation was not inspected. Findings describe source and synthetic observations. No migration, design change or release action is included.
+
+See the [Phase 2C.2 decisions and acceptance checks](PHASE-2C-DECISIONS.md) for the follow-up to this audit.
 
 ## The user problem
 
@@ -70,7 +72,7 @@ The [roadmap](https://github.com/EdroVolt/orbit/blob/063169d0a5f8b8fb3f820694fc2
 3. On removing an anchor with pending dependents, preselect **Remove dependent reminders** and offer **Keep as fixed reminders** with exact future times. Include pending dependent snoozes. Keep independent reminders. Skip the dialog when nothing depends on that date.
 4. Confirmation changes the draft. Save commits. Cancel leaves stored data alone. Undo must guard against newer edits. Preserve expired and delivered history without replay. Apply the same rules to assistant commands and planned-time removal.
 
-### Recommendations still requiring review
+### Recommendations at the time of the audit
 
 | Priority | Decision | Proposed starting point |
 | --- | --- | --- |
@@ -82,4 +84,4 @@ The [roadmap](https://github.com/EdroVolt/orbit/blob/063169d0a5f8b8fb3f820694fc2
 
 **First review scenario.** Plan a proposal for Sunday, remind on Wednesday and set a Friday deadline. Snooze Wednesday, move only the plan, then remove the deadline. The snoozed independent alert must survive. Repeat with a deadline-relative alert to verify the agreed removal choice. Check the editor, Today, project view, assistant summary and delivery history after each operation.
 
-The next deliverable is a decision review. Prototyping, implementation, production measurements and physical phone testing remain separate.
+The decision brief records the subsequent review. Prototyping, implementation, production measurements and physical phone testing remain separate.
