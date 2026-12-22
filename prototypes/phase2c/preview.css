@@ -1,0 +1,494 @@
+body {
+  background: var(--panel);
+  color: var(--ink);
+}
+.workspace57 {
+  margin-left: 244px;
+  min-width: 0;
+}
+.compact ~ .workspace57 {
+  margin-left: 76px;
+}
+.workspace57 article {
+  max-width: 1240px;
+  padding: 32px 5% 88px;
+  margin: auto;
+}
+.workspace57 nav {
+  gap: 12px;
+  height: 66px;
+}
+.workspace57 nav label {
+  padding: 9px 14px;
+}
+.workspace57 nav input {
+  flex: 1;
+}
+.workspace57 .tabs button {
+  border-radius: 8px;
+  color: var(--sub);
+  padding: 8px 13px;
+}
+.workspace57 .tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.grid57 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  gap: 5%;
+}
+.between57,
+.capture57,
+.review57,
+.task57,
+.line57,
+.wrap57,
+.foot57,
+.event57,
+.clock57,
+.field57 h3,
+.meta57,
+.meta57 > span,
+.event57 small,
+.toast57 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.between57,
+.line57,
+.event57,
+.review57 {
+  justify-content: space-between;
+}
+.capture57 {
+  border: 1px solid var(--line);
+  padding: 9px 10px 9px 16px;
+  border-radius: 12px;
+  color: var(--accent);
+}
+.capture57 input {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  outline: none;
+}
+.capture57:focus-within {
+  border-color: var(--accent);
+}
+.block57 {
+  border: none;
+  padding: 0;
+  margin-top: 27px;
+}
+.block57 h2,
+.agenda57 h2 {
+  font-size: 19px;
+  letter-spacing: -0.5px;
+}
+small,
+.projectline,
+.legend57,
+.meta57 {
+  font-size: 13px;
+  color: var(--sub);
+}
+.task57,
+.event57,
+.review57 {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.review57 {
+  justify-content: flex-start;
+  font-size: 14px;
+  padding: 13px 0;
+  overflow-wrap: anywhere;
+}
+.review57 > span {
+  margin-left: auto;
+  color: var(--sub);
+  text-align: right;
+}
+.review57 > svg:last-child,
+.task57 > button:last-child {
+  color: var(--sub);
+}
+.task57 > button[aria-pressed="true"]:last-child,
+.task57 [role="checkbox"],
+.add57,
+.agenda57 .between57 > svg {
+  color: var(--accent);
+}
+.tasktext57,
+.event57 > span {
+  display: block;
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+strong {
+  font-weight: 560;
+  letter-spacing: -0.2px;
+}
+.meta57 {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.meta57 > span,
+.event57 small {
+  gap: 4px;
+}
+.meta57 svg:not(.art),
+.event57 small svg:not(.art),
+.clock57 svg:not(.art) {
+  width: 14px;
+  height: 14px;
+}
+.done57 strong {
+  text-decoration: line-through;
+  color: var(--sub);
+}
+.warn57 {
+  color: var(--danger);
+}
+.add57 {
+  padding: 12px 0;
+  font-size: 14px;
+}
+.agenda57 {
+  margin: 0;
+  padding: 20px 21px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.event57 {
+  padding: 17px 0;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+}
+.event57:last-child {
+  border: none;
+}
+.event57 > span {
+  border-left: 3px solid var(--tint);
+  padding-left: 12px;
+}
+.event57 time {
+  font-size: 13px;
+  width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+.event57 small {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.meeting57 > span {
+  border-color: var(--project-blue-text);
+}
+.bell57 {
+  position: relative;
+}
+.bell57 i {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  border: 1px solid var(--panel);
+}
+.legend57 {
+  margin-top: 38px;
+  font-size: 12px;
+}
+.detail57 {
+  width: min(495px, 100vw);
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  padding: 0;
+}
+.head57,
+.formbody,
+.foot57 {
+  padding: 22px 26px;
+}
+.head57 {
+  border-bottom: 1px solid var(--line);
+  padding-right: 54px;
+}
+.head57 h2 {
+  font-size: 22px;
+}
+.head57 p {
+  margin: 5px 0 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+.formbody {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+.detail57 .formbody input,
+.formbody select,
+.workspace57 select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+  height: 41px;
+}
+.formbody #name,
+.formbody input[type="datetime-local"] {
+  width: 100%;
+}
+.formbody #name {
+  font-weight: 570;
+  font-size: 17px;
+}
+.formbody label,
+.field57 h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.projectline {
+  margin-top: 6px;
+}
+.field57 {
+  margin-top: 21px;
+  padding-top: 19px;
+  border-top: 1px solid var(--line);
+}
+.wrap57,
+.foot57 {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.wrap57 {
+  margin: 10px 0;
+}
+.line57 {
+  gap: 6px;
+}
+.line57 > input,
+.line57 > select {
+  flex: 1;
+  width: 0;
+}
+.line57 > input[type="time"] {
+  max-width: 120px;
+}
+.line57 small {
+  font-size: 12px;
+}
+.alert57 {
+  background: var(--bg);
+  border-radius: 11px;
+  padding: 10px 10px 4px;
+  margin-bottom: 10px;
+}
+.alert57 input[type="datetime-local"] {
+  margin-top: 6px;
+}
+.foot57 {
+  border-top: 1px solid var(--line);
+  justify-content: flex-end;
+  padding: 14px 24px max(14px, env(safe-area-inset-bottom));
+}
+.foot57 small {
+  width: 100%;
+}
+.confirm57 {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+
+  background: var(--panel);
+  color: var(--ink);
+  max-width: min(425px, 94vw);
+  border: 1px solid var(--line);
+  padding: 22px;
+  border-radius: 16px;
+  z-index: 99;
+}
+.confirm57 p {
+  margin: 12px 0;
+}
+.confirm57 label {
+  padding-block: 6px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.confirm57 input {
+  accent-color: var(--accent);
+}
+.toast57 {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: 95vw;
+  background: var(--ink);
+  color: var(--panel);
+  padding: 12px 18px;
+  border-radius: 11px;
+  box-shadow: 0 6px 26px #0002;
+  font-size: 13px;
+  width: max-content;
+}
+.toast57 button {
+  font-weight: 600;
+  padding: 4px;
+}
+.toast57 button:hover {
+  color: inherit;
+  text-decoration: underline;
+}
+@media (max-width: 960px) {
+  .workspace57 {
+    margin: 0;
+  }
+  .workspace57 article {
+    padding: 24px 4% 88px;
+  }
+  .workspace57 nav > button[data-slot="button"] {
+    display: flex;
+  }
+  .workspace57 nav .hamb {
+    display: flex;
+  }
+}
+@media (max-width: 740px) {
+  .grid57 {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .workspace57 nav {
+    height: 58px;
+    gap: 4px;
+    padding: 0 12px;
+  }
+  .workspace57 nav label {
+    display: flex;
+    flex: 1;
+    max-width: 340px;
+  }
+  .workspace57 nav input {
+    font-size: 16px;
+  }
+  .workspace57 article {
+    padding: 20px 18px 82px;
+  }
+  .workspace57 .day-title {
+    display: block;
+    margin-bottom: 16px;
+  }
+  .workspace57 .tabs {
+    display: flex;
+    margin-top: 12px;
+  }
+  .workspace57 .tabs button {
+    flex: 1;
+  }
+  .workspace57 .clock57 {
+    display: none;
+  }
+  .detail57 {
+    width: 100vw;
+    height: 100dvh;
+  }
+  .head57,
+  .formbody {
+    padding: 18px;
+  }
+  .head57 {
+    padding-right: 46px;
+  }
+  .detail57 .formbody input,
+  .formbody select {
+    font-size: 16px;
+  }
+  .line57 > input[type="time"] {
+    max-width: 103px;
+  }
+  .task57 {
+    gap: 7px;
+  }
+  .wrap57 button[data-slot="button"] {
+    min-height: 36px;
+  }
+  .meta57 {
+    gap: 3px 8px;
+  }
+}
+@media (max-width: 960px) {
+  .workspace57 .block57 {
+    padding: 14px 16px 6px;
+  }
+  .workspace57 .block57 > :last-child {
+    border-bottom: 0;
+  }
+}
+@media (max-width: 460px) {
+  .field57 > .line57 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .detail57 .field57 > .line57 > input {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+  .field57 > .line57 > input[type="time"] {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .field57 > .line57 > button:last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .field57 > .line57 > button:first-of-type:not(:last-child) {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .alert57 .line57 select {
+    font-size: 14px;
+    padding: 6px;
+  }
+  .wrap57 button[data-slot="button"] {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+}
+.toast57 button:hover {
+  color: var(--panel);
+}
+.confirm57 label {
+  cursor: pointer;
+}
+.confirm57 [data-slot="alert-dialog-footer"] {
+  margin-top: 14px;
+}
