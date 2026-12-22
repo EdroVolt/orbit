@@ -126,6 +126,38 @@ test("CRUD, project links, origin protection and restart", async () => {
     const schedules = async () =>
       (await (await fetch(base + "/api/plan")).json()).schedule;
     const initialSchedule = await schedules();
+    const exception = async (revision, id, item) =>
+      fetch(base + "/api/schedule-exception", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision, id, item }),
+      });
+    const id = crypto.randomUUID();
+    const entry = {
+      id,
+      kind: "temporary",
+      template: initialSchedule.templates[0],
+      name: "Example",
+      start: "2027-01-01",
+      end: "2027-01-04",
+    };
+    assert.equal(
+      (await exception(0, id, { ...entry, start: "2027-02-30" })).status,
+      400,
+    );
+    assert.equal((await exception(0, id, entry)).status, 200);
+    assert.equal((await exception(0, id, null)).status, 409);
+    const other = crypto.randomUUID();
+    assert.equal(
+      (await exception(1, other, { ...entry, id: other })).status,
+      400,
+    );
+    const shortened = { ...entry, end: "2027-01-02" };
+    assert.equal((await exception(1, id, shortened)).status, 200);
+    const planAfter = await (await fetch(base + "/api/plan")).json();
+    assert.deepEqual(planAfter.exceptions, { revision: 2, items: [shortened] });
+    assert.equal((await exception(2, id, null)).status, 200);
+    assert.equal((await exception(3, id, null)).status, 404);
     assert.equal(initialSchedule.revision, 0);
     const postSchedule = (data) =>
       fetch(base + "/api/working-schedule", {

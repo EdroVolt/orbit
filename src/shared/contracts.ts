@@ -228,6 +228,7 @@ export interface FeaturesState {
 }
 
 export interface PlanState {
+  exceptions?: import("./exceptions.ts").Exceptions;
   schedule?: import("./schedule.ts").Schedule;
   time?: import("./time.ts").WorkspaceTime;
   hours: QuietHours;

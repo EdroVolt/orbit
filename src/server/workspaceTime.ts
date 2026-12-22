@@ -1,3 +1,4 @@
+import { registerExceptions } from "./exceptions.ts";
 import { scheduleSchema } from "../shared/scheduleSchema.ts";
 import { regular } from "../shared/schedule.ts";
 import type { DatabaseSync } from "node:sqlite";
@@ -28,6 +29,7 @@ export function readSchedule(db: DatabaseSync) {
 }
 
 export function registerTime(api: Router, db: DatabaseSync) {
+  registerExceptions(api, db);
   api.post("/working-schedule", (req, res) => {
     const parsed = scheduleSchema.safeParse(req.body);
     if (!parsed.success)

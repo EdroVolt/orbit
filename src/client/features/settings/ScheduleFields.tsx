@@ -24,7 +24,7 @@ export function Hours({
   day: Template["days"][number];
   index: number;
   update: (value: Template["days"][number]) => void;
-  copy: () => void;
+  copy?: () => void;
 }) {
   const name = weekdays[index];
   const { periods, working } = day;
@@ -92,7 +92,7 @@ export function Hours({
                   >
                     Add period
                   </Button>
-                  {periods.length > 0 && (
+                  {copy && periods.length > 0 && (
                     <Button size="sm" variant="secondary" onClick={copy}>
                       Copy to all working days
                     </Button>

@@ -1,3 +1,4 @@
+import { workSuggestion } from "../../../shared/exceptions.ts";
 import { Input } from "../../components/ui/input.tsx";
 import { Label } from "../../components/ui/label.tsx";
 import { useState } from "react";
@@ -40,16 +41,16 @@ export function ReminderField({
   } | null>(null);
   const [error, fail] = useState("");
   const stamp = Date.parse(due || "");
-  function select(value: string) {
+  function select(value: string, inputZone = zone) {
     fail("");
     if (!value) {
       change("");
       return;
     }
     try {
-      const result = localChoices(value, zone);
+      const result = localChoices(value, inputZone);
       if (result.gap || result.options.length > 1)
-        choose({ zone, value, result });
+        choose({ zone: inputZone, value, result });
       else change(new Date(result.options[0].epochMilliseconds).toISOString());
     } catch {
       fail("Choose a valid local date and time.");
@@ -80,6 +81,37 @@ export function ReminderField({
             </Button>
           ),
         )}
+        {plan?.schedule &&
+          plan.exceptions &&
+          [false, true].map((nextWeek) => (
+            <Button
+              key={String(nextWeek)}
+              variant="plain"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (!plan.schedule || !plan.exceptions) return;
+                const value = workSuggestion(
+                  Date.now(),
+                  time,
+                  plan.schedule,
+                  plan.exceptions.items,
+                  nextWeek,
+                );
+                if (!value) {
+                  fail(
+                    nextWeek
+                      ? "No working days next week."
+                      : "No working days in the next 366 days.",
+                  );
+                  return;
+                }
+                select(value, time.zone);
+              }}
+            >
+              {nextWeek ? "Next week" : "Next working day"}
+            </Button>
+          ))}
       </div>
       {zone !== time.zone && <small>Day presets follow {time.zone}.</small>}
       <Input

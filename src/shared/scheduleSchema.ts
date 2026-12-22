@@ -28,3 +28,18 @@ export const scheduleSchema = shape.superRefine((value, ctx) => {
   const message = scheduleIssue(value);
   if (message) ctx.addIssue({ code: "custom", message });
 });
+const common = {
+  id: z.uuid(),
+  name: z.string().trim().min(1).max(80),
+  start: z.iso.date(),
+  end: z.iso.date(),
+};
+export const entry = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...common,
+    kind: z.enum(["holiday", "personal", "vacation"]),
+  }),
+  z.strictObject({ ...common, kind: z.literal("override"), day: workday }),
+  z.strictObject({ ...common, kind: z.literal("temporary"), template }),
+]);
+export type ExceptionData = z.infer<typeof entry>;
