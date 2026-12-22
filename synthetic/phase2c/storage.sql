@@ -69,4 +69,10 @@ BEGIN SELECT RAISE(ABORT,'Immutable ID'); END;
 CREATE TRIGGER schedule_requires_task BEFORE INSERT ON task_time
 WHEN NOT EXISTS (SELECT 1 FROM items WHERE id=NEW.task_id AND json_extract(data,'$.kind')='task')
 BEGIN SELECT RAISE(ABORT,'Expected task'); END;
+-- "*" denotes a workspace-wide evidence gap. No endpoint strings are stored.
+CREATE TABLE migration_hold(
+ subscription_key TEXT NOT NULL,
+ reason TEXT NOT NULL CHECK(reason IN ('ledger','changed','restored','inflight','unmatched','inactive')),
+ PRIMARY KEY(subscription_key,reason)
+) STRICT;
 PRAGMA user_version=7;

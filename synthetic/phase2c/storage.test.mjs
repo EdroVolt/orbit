@@ -11,7 +11,7 @@ const tables =
     " ",
   );
 const children =
-  "task_time task_alert alert_occurrence alert_delivery scheduling_gate retired_task".split(
+  "task_time task_alert alert_occurrence alert_delivery scheduling_gate retired_task migration_hold".split(
     " ",
   );
 function snapshot(db, names) {
@@ -131,7 +131,10 @@ test("B02 seven task schedules, five rules, no message schedule and unchanged so
   assert.ok(!after.task_time.some((row) => row.task_id === "inbox"));
   assert.equal(after.task_alert.length, 5);
   assert.equal(after.alert_occurrence.length, 5);
-  assert.equal(after.alert_delivery.length, 0);
+  assert.deepEqual(
+    after.alert_delivery.map((r) => r.status),
+    ["unknown", "unknown"],
+  );
   upgrade(db, now + 1000);
   assert.deepEqual(snapshot(db, children), after);
   assert.deepEqual(snapshot(db, tables), before);
@@ -235,7 +238,6 @@ test("B06 deletion rolls back on failure and retires the ID on success", (t) => 
     "task_time",
     "task_alert",
     "alert_occurrence",
-    "alert_delivery",
     "item_privacy",
     "inbox_links",
   ])
@@ -243,6 +245,10 @@ test("B06 deletion rolls back on failure and retires the ID on success", (t) => 
   assert.deepEqual(
     after.items,
     before.items.filter((r) => r.id !== "timed"),
+  );
+  assert.deepEqual(
+    after.alert_delivery,
+    before.alert_delivery.filter((r) => r.occurrence_id !== "first:timed"),
   );
   assert.deepEqual(after.reminders, before.reminders);
   assert.throws(() => put(db, "timed", {}), /Retired/);

@@ -1,6 +1,9 @@
-// Synthetic-only. No application imports, filesystem database paths or dispatch.
+// Synthetic-only. No application imports, caller-supplied paths or dispatch.
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { legacyTag, reconcile, report } from "./reconcile.mjs";
 import { z } from "zod";
 
 const sql = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
@@ -9,9 +12,40 @@ const steps = [...core.split("-- step"), sql("storage.sql")];
 const owned = new WeakSet();
 
 export function fixture(version = 0, optional = []) {
+  return create(":memory:", version, optional);
+}
+
+// Only a fresh, private temporary directory can be used for reopen tests.
+export function restartFixture() {
+  const root = mkdtempSync(join(tmpdir(), "orbit-b2-"));
+  const path = join(root, "synthetic.sqlite");
+  let db;
+  try {
+    db = create(path, 6, "all");
+    return {
+      get db() {
+        return db;
+      },
+      restart() {
+        db.close();
+        db = new DatabaseSync(path, { enableForeignKeyConstraints: true });
+        owned.add(db);
+      },
+      close() {
+        if (db.isOpen) db.close();
+        rmSync(root, { recursive: true, force: true, maxRetries: 4 });
+      },
+    };
+  } catch (error) {
+    if (db?.isOpen) db.close();
+    rmSync(root, { recursive: true, force: true, maxRetries: 4 });
+    throw error;
+  }
+}
+function create(path, version, optional) {
   if (!Number.isInteger(version) || version < 0 || version > 6)
     throw Error("Unsupported fixture");
-  const db = new DatabaseSync(":memory:", {
+  const db = new DatabaseSync(path, {
     enableForeignKeyConstraints: true,
   });
   owned.add(db);
@@ -114,7 +148,8 @@ const task = legacy.extend({
   archived: z.boolean().optional(),
 });
 
-function backfill(db, now) {
+function backfill(db, now, evidence) {
+  const tags = new Map();
   db.prepare("INSERT INTO scheduling_gate VALUES(1,1,?)").run(now);
   const schedule = db.prepare(
     "INSERT INTO task_time(task_id,deadline_ms) VALUES(?,?)",
@@ -140,6 +175,7 @@ function backfill(db, now) {
     const parsed = task.safeParse(raw);
     if (!parsed.success) throw Error("Invalid legacy task");
     const t = parsed.data;
+    if (t.due) tags.set(id, legacyTag(id, t.due));
     const ms = t.due ? Date.parse(t.due) : null;
     schedule.run(id, ms);
     if (ms === null) continue;
@@ -155,18 +191,53 @@ function backfill(db, now) {
     rule.run(alert, id);
     occurrence.run("first:" + id, alert, ms, expires, status);
   }
+  const exists = (name) =>
+    !!db
+      .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?")
+      .get(name);
+  const ledger = exists("reminders");
+  const { deliveries, holds } = reconcile({
+    now,
+    tags,
+    options: evidence,
+    ledger,
+    endpoints: exists("devices")
+      ? db.prepare("SELECT endpoint FROM devices").all()
+      : [],
+    historyRows: ledger
+      ? db.prepare("SELECT endpoint,tag FROM reminders").all()
+      : [],
+    rows: db
+      .prepare(
+        `SELECT task_id,occurrence_id,fire_ms,expires_ms,status
+ FROM alert_occurrence JOIN task_alert USING(alert_id)`,
+      )
+      .all(),
+  });
+  const record = db.prepare(
+    "INSERT INTO alert_delivery(occurrence_id,subscription_key,status,updated_ms) VALUES(?,?,?,?)",
+  );
+  const issue = db.prepare(
+    "INSERT INTO migration_hold(subscription_key,reason) VALUES(?,?)",
+  );
+  for (const hold of holds) issue.run(...hold);
+  for (const delivery of deliveries) record.run(...delivery);
 }
 
-export function upgrade(db, now) {
+export function upgrade(db, now, evidence = {}) {
   if (!Number.isSafeInteger(now)) throw Error("Expected synthetic clock");
+  let result;
   transaction(db, () => {
     const version = db.prepare("PRAGMA user_version").get().user_version;
     validateSchema(db, version);
-    if (version === 7) return;
-    for (const step of steps.slice(version)) db.exec(step);
-    backfill(db, now);
-    validateSchema(db, 7);
+    if (version !== 7) {
+      for (const step of steps.slice(version)) db.exec(step);
+      backfill(db, now, evidence);
+      validateSchema(db, 7);
+    }
+    result = report(db);
   });
+  return result;
 }
 
 function taskData(db, id) {
