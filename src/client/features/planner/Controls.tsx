@@ -1,3 +1,4 @@
+import { activeTrip } from "../../../shared/travel.ts";
 import { Input } from "../../components/ui/input.tsx";
 import {
   NativeSelect,
@@ -22,6 +23,7 @@ export function Controls({
 }) {
   const [posting, setPosting] = useState(false);
   if (!plan) return null;
+  const trip = activeTrip(plan.travel, Date.now());
   const submit = (path: string) => async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -73,6 +75,7 @@ export function Controls({
             <strong>{r.title}</strong>
             <small>
               {r.days} · {r.time}
+              {trip?.routineIds.includes(r.id) ? " · " + trip.zone : ""}
             </small>
           </div>
           <Button
@@ -94,6 +97,7 @@ export function Controls({
         </div>
       ))}
       <CardTitle>Quiet hours</CardTitle>
+      {trip?.quiet && <p>Following {trip.zone} during travel.</p>}
       <p>Use equal times to turn off. Alerts over an hour old expire.</p>
       <form key={plan.hours.start + plan.hours.end} onSubmit={submit("quiet")}>
         {(["start", "end"] as const).map((k) => (

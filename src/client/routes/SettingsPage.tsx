@@ -1,3 +1,4 @@
+import { TravelCard } from "../features/settings/TravelCard.tsx";
 import { ExceptionsCard } from "../features/settings/ExceptionsCard.tsx";
 import { ScheduleCard } from "../features/settings/ScheduleCard.tsx";
 import { WorkspaceTimeCard } from "../features/settings/WorkspaceTimeCard.tsx";
@@ -21,6 +22,7 @@ export function SettingsPage() {
   return (
     <>
       <h1>Settings</h1>
+      <TravelCard />
       <WorkspaceTimeCard />
       <ScheduleCard />
       <ExceptionsCard />
