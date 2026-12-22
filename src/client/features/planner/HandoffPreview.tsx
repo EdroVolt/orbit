@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Button } from "../../components/ui/button.tsx";
 import { apiFetch } from "../../api/client.ts";
 import type { OrbitRecord } from "../../lib/ui.ts";
-import { copyHandoff, handoff } from "./handoff.ts";
+import { copyHandoff, handoff, verifyAndCopy } from "./handoff.ts";
 
 export function HandoffPreview({ project }: { project: OrbitRecord }) {
   const [preview, setPreview] = useState("");
@@ -15,19 +15,29 @@ export function HandoffPreview({ project }: { project: OrbitRecord }) {
     setBusy(true);
     setStatus("");
     try {
-      const items = await apiFetch<OrbitRecord[]>("work");
-      const current = items.find(
-        (i) => i.id === project.id && i.kind === "project",
-      );
-      if (!current) {
+      const verified = apiFetch<OrbitRecord[]>("work").then((items) => {
+        const current = items.find(
+          (i) => i.id === project.id && i.kind === "project",
+        );
+        return current ? handoff(current, items) : "";
+      });
+      const writing =
+        copy &&
+        typeof ClipboardItem !== "undefined" &&
+        typeof navigator.clipboard?.write === "function"
+          ? verifyAndCopy(preview, verified)
+          : null;
+      const copied = await writing;
+      const next = await verified;
+      if (!next) {
         setPreview("");
         setStatus("This project is unavailable to assistants.");
         return;
       }
-      const next = handoff(current, items);
       setPreview(next);
       if (copy && next !== preview)
         setStatus("The handoff changed. Review it before copying.");
+      else if (copied) setStatus("Handoff copied.");
       else if (copy) setStatus(await copyHandoff(next, field.current));
     } catch {
       setPreview("");
