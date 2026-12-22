@@ -1,3 +1,4 @@
+import { dayAt, zoned } from "../src/shared/time.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -261,4 +262,92 @@ test("Full-stack workflow: API, routines, quiet hours, linked inbox tasks, secur
     })
   ).json();
   assert.equal(purgedRecent.deleted, 0);
+
+  // Exercise a non-default zone through the real isolated API and stdio bridge.
+  const zone =
+    zoned(Date.now(), "Pacific/Auckland").hour === 23
+      ? "Asia/Tokyo"
+      : "Pacific/Auckland";
+  assert.equal(
+    (
+      await call("workspace-time", "POST", {
+        ...plan.time,
+        zone,
+        confirmZone: zone,
+      })
+    ).status,
+    200,
+  );
+  const trip = {
+    zone: "America/New_York",
+    returnDate: null,
+    quiet: true,
+    presets: true,
+    routineIds: [],
+  };
+  assert.equal(
+    (
+      await call("travel", "POST", {
+        revision: 0,
+        home: zone,
+        trip,
+        confirmZone: trip.zone,
+      })
+    ).status,
+    200,
+  );
+  const id = crypto.randomUUID();
+  assert.equal(
+    (
+      await call("schedule-exception", "POST", {
+        revision: 0,
+        id,
+        item: {
+          id,
+          kind: "vacation",
+          name: "PRIVATE_TEST_LEAVE",
+          start: "2030-01-02",
+          end: "2030-01-05",
+        },
+      })
+    ).status,
+    200,
+  );
+  const todayTask = await call("items", "POST", {
+    kind: "task",
+    title: "Synthetic workspace due",
+    project: project.id,
+    due: new Date(Date.now() + 600000).toISOString(),
+  });
+  assert.equal(todayTask.ok, true);
+  const before = Date.now();
+  const response = await client.callTool({
+    name: "orbit_brief",
+    arguments: { project: project.id },
+  });
+  const after = Date.now();
+  const text = response.content[0].text;
+  assert.doesNotMatch(
+    text,
+    /PRIVATE_TEST_LEAVE|America\/New_York|SECRET_INBOX_TOKEN/,
+  );
+  const details = JSON.parse(text);
+  assert.equal(details.workspaceZone, zone);
+  assert.ok(details.dueTodayCount >= 1);
+  assert.ok(
+    [before, after].some(
+      (stamp) => dayAt(stamp, zone).toString() === details.today,
+    ),
+  );
+  const shared = (await (await call("work")).json()).filter(
+    (i) => i.project === project.id,
+  );
+  assert.equal(
+    details.dueTodayCount,
+    briefing(shared, [], new Date(after), zone).dueToday.length,
+  );
+  assert.equal(
+    (await (await call("items")).json()).find((t) => t.id === task.id).due,
+    task.due,
+  );
 });
