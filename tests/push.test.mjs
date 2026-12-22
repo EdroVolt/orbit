@@ -138,6 +138,28 @@ test("Service worker notificationclick focuses hash-routed Orbit windows", async
   await pending;
   assert.equal(focused, 1);
   assert.equal(opened, "/");
+  let notification;
+  sandbox.self.registration.showNotification = async (title, options) => {
+    notification = { title, ...options };
+  };
+  const tag = "review-" + "a".repeat(64);
+  listeners.get("push")({
+    data: { text: () => tag },
+    waitUntil: (p) => {
+      pending = p;
+    },
+  });
+  await pending;
+  assert.equal(notification.title, "Orbit");
+  assert.equal(notification.body, "Open Orbit to review your week.");
+  listeners.get("notificationclick")({
+    notification: { tag, close() {} },
+    waitUntil: (p) => {
+      pending = p;
+    },
+  });
+  await pending;
+  assert.equal(opened, "/#/insights");
 });
 
 test("setupPush migrates legacy SQLite VAPID privateKey into OS keyring and preserves access across restores", async () => {

@@ -1,3 +1,4 @@
+import { ReviewNotice } from "../features/planner/WeeklyReview.tsx";
 import { TravelNotice } from "../features/settings/TravelCard.tsx";
 import { defaults, zoned } from "../../shared/time.ts";
 import { Button } from "../components/ui/button.tsx";
@@ -71,6 +72,7 @@ export function TodayPage() {
         </div>
       </div>
       <TravelNotice />
+      <ReviewNotice />
       <div className={schedule ? "schedule-only" : "day-plan"}>
         <div hidden={schedule}>
           {quickAddForm}

@@ -273,6 +273,75 @@ test("CRUD, project links, origin protection and restart", async () => {
     assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 409]);
     assert.equal((await readPlan()).revision, 1);
     assert.deepEqual(await schedules(), { ...modified, revision: 1 });
+    const reviewRows = async () =>
+      (await (await fetch(base + "/api/plan")).json()).weekly;
+    assert.deepEqual(await reviewRows(), []);
+    const enabled = {
+      ...modified,
+      revision: 1,
+      review: { ...modified.review, enabled: true },
+    };
+    assert.equal(
+      (
+        await postSchedule({
+          ...enabled,
+          review: { ...enabled.review, time: null },
+        })
+      ).status,
+      400,
+    );
+    assert.equal((await postSchedule(enabled)).status, 200);
+    const [review] = await reviewRows();
+    assert.equal(review.zone, "Asia/Tokyo");
+    const changeReview = (body) =>
+      fetch(base + "/api/weekly-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const action = {
+      week: review.week,
+      revision: 0,
+      zone: review.zone,
+      expectedDue: review.due,
+      postpone: "2099-07-20T12:30",
+      offset: "+09:00",
+    };
+    assert.equal(
+      (await changeReview({ ...action, offset: "+04:00" })).status,
+      400,
+    );
+    assert.equal(
+      (await changeReview({ ...action, postpone: "2000-01-01T11:00" })).status,
+      400,
+    );
+    const results = await Promise.all([
+      changeReview(action),
+      changeReview(action),
+    ]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+    const [later] = await reviewRows();
+    assert.equal(later.due, Date.parse("2099-07-20T03:30Z"));
+    const complete = {
+      ...action,
+      revision: later.revision,
+      expectedDue: later.due,
+      postpone: null,
+    };
+    assert.equal((await changeReview(complete)).status, 200);
+    assert.equal((await changeReview(complete)).status, 409);
+    assert.equal((await reviewRows())[0].completed, true);
+    assert.equal(
+      (
+        await postSchedule({
+          ...enabled,
+          revision: 2,
+          review: { ...enabled.review, enabled: false },
+        })
+      ).status,
+      200,
+    );
+    assert.deepEqual(await reviewRows(), []);
     const capture = (body) =>
       fetch(base + "/api/capture", {
         method: "POST",

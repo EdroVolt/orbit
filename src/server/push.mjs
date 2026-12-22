@@ -1,3 +1,4 @@
+import { claimWeekly, releaseWeekly } from "./weekly.ts";
 // Web Push reminder scheduling and delivery.
 import * as webpush from "web-push";
 import { createHash, ECDH } from "node:crypto";
@@ -159,6 +160,15 @@ export function setupPush(
       const now = Date.now();
       const devices = db.prepare("SELECT sub FROM devices").all();
       if (!devices.length) return;
+      const options = {
+        TTL: 900,
+        timeout: 10000,
+        vapidDetails: {
+          publicKey: keys.publicKey,
+          privateKey,
+          subject: process.env.VAPID_SUBJECT || "mailto:orbit@example.com",
+        },
+      };
       const tasks = db
         .prepare(
           "SELECT id,data FROM items WHERE json_extract(data,'$.kind')='task'",
@@ -181,16 +191,7 @@ export function setupPush(
             continue;
           try {
             if (muted()) return;
-            await send(sub, tag, {
-              TTL: 900,
-              timeout: 10000,
-              vapidDetails: {
-                publicKey: keys.publicKey,
-                privateKey,
-                subject:
-                  process.env.VAPID_SUBJECT || "mailto:orbit@example.com",
-              },
-            });
+            await send(sub, tag, options);
             db.prepare("INSERT OR IGNORE INTO reminders VALUES(?,?)").run(
               sub.endpoint,
               tag,
@@ -204,6 +205,33 @@ export function setupPush(
               );
             break;
           }
+        }
+      }
+      // Weekly reviews are owner-wide. Prefer the most recently registered device.
+      const target = db
+        .prepare("SELECT sub FROM devices ORDER BY rowid DESC LIMIT 1")
+        .get();
+      if (!target || muted()) return;
+      const sub = JSON.parse(target.sub);
+      const rows = claimWeekly(db, Date.now());
+      if (rows) {
+        const tag =
+          "review-" +
+          createHash("sha256")
+            .update(JSON.stringify(rows.map((r) => [r.week, r.revision])))
+            .digest("hex");
+        try {
+          await send(sub, tag, options);
+        } catch (error) {
+          // A timeout may follow provider acceptance. Retry only definite rejections.
+          if (error.statusCode) {
+            releaseWeekly(db, rows, Date.now());
+            if ([404, 410].includes(error.statusCode)) remove(sub.endpoint);
+          }
+          console.warn(
+            "Weekly reminder failed",
+            error.statusCode || "unknown delivery status",
+          );
         }
       }
     } finally {

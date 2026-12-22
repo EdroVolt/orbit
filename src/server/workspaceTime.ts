@@ -22,11 +22,22 @@ export function readTime(db: DatabaseSync) {
   return row ? settings.parse(JSON.parse(String(row.value))) : defaults;
 }
 
+export function weeklyEnabledAt(db: DatabaseSync) {
+  return Number(
+    db
+      .prepare("SELECT value FROM preferences WHERE name='weeklyEnabledAt'")
+      .get()?.value ?? 0,
+  );
+}
 export function readSchedule(db: DatabaseSync) {
   const row = db
     .prepare("SELECT value FROM preferences WHERE name='workingSchedule'")
     .get();
-  return row ? scheduleSchema.parse(JSON.parse(String(row.value))) : regular;
+  if (!row) return regular;
+  const schedule = scheduleSchema.parse(JSON.parse(String(row.value)));
+  if (weeklyEnabledAt(db) && schedule.review.time)
+    schedule.review.enabled = true;
+  return schedule;
 }
 
 export function registerTime(api: Router, db: DatabaseSync) {
@@ -45,12 +56,25 @@ export function registerTime(api: Router, db: DatabaseSync) {
           .send(
             "Schedule changed elsewhere. Load the latest schedule before saving.",
           );
-      const next = { ...parsed.data, revision: current.revision + 1 };
+      const { enabled, ...review } = parsed.data.review;
+      if (current.review.enabled && enabled === undefined)
+        return res
+          .status(409)
+          .send("Reload your schedule before editing reminders.");
+      if (enabled && !current.review.enabled)
+        db.prepare(
+          "INSERT OR REPLACE INTO preferences VALUES('weeklyEnabledAt',?)",
+        ).run(String(Date.now()));
+      if (!enabled)
+        db.prepare(
+          "DELETE FROM preferences WHERE name='weeklyEnabledAt'",
+        ).run();
+      const next = { ...parsed.data, review, revision: current.revision + 1 };
       db.prepare(
         "INSERT OR REPLACE INTO preferences(name,value) VALUES('workingSchedule',?)",
       ).run(JSON.stringify(next));
       db.exec("COMMIT");
-      return res.json(next);
+      return res.json({ ...next, review: parsed.data.review });
     } finally {
       if (db.isTransaction) db.exec("ROLLBACK");
     }

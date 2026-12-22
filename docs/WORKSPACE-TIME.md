@@ -14,7 +14,7 @@ Run `node --test tests/workspace-time.test.mjs tests/daily.test.mjs` with Node 2
 
 ## Working schedule
 
-In Settings, select a day’s hours to add periods in chronological order. Gaps are breaks. Leave periods empty for unknown hours. Turning a day off retains its periods for reuse. Copying replaces hours on all working days in the selected template. Duplicate a schedule to customize another week. Saving activates the selected template. Cancel discards all pending template edits. Weekly review preferences do not send alerts yet.
+In Settings, select a day’s hours to add periods in chronological order. Gaps are breaks. Leave periods empty for unknown hours. Turning a day off retains its periods for reuse. Copying replaces hours on all working days in the selected template. Duplicate a schedule to customize another week. Saving activates the selected template. Cancel discards all pending template edits. Weekly reminders require a separate opt-in and a review time.
 
 GET /api/plan includes schedule. POST /api/working-schedule replaces the complete schedule with a matching revision or returns 409 on conflict. Reload the latest values before reapplying edits. Times are same-day workspace clock values. Weeks use Sunday index zero regardless of display order. Up to 16 templates and 12 periods per day are supported.
 
@@ -41,3 +41,15 @@ The return date is the first day back. Orbit stores the first instant of that da
 GET /api/plan returns travel state. POST /api/travel expects revision, home, trip and a matching confirmZone on activation or edit. Send a null trip to end it. On HTTP 409 reload the plan and review the latest choices. The travelMode preference is private to the owner interface and excluded from assistant responses. Device dismissal uses local browser storage.
 
 Existing databases start with travel off. No schema migration is required. End active travel before rolling back server and client together, as older versions ignore the preference. Verify a restored copy separately and review travel settings before resuming scans. Run `node --test tests/travel.test.mjs tests/server.test.mjs tests/workspace-time.test.mjs` with Node 24 and synthetic fixtures.
+
+## Weekly review reminders
+
+Under Settings → Working schedule → Weekly review, choose a day and workspace time, enable reminders and save the schedule. A previously saved time alone never activates delivery. Insights shows the reporting dates and the adjusted reminder. Today links to Insights once a review is due. Mark reviewed suppresses that week’s reminder without closing its totals. Full review notes and historical reports are separate features.
+
+The default Thursday reminder moves to the previous working day if Thursday is off. Other options are next working day, skip and keep the original day. A vacation covering the review date skips delivery by default. Remind on return uses the next working day. A date override has priority. Searches stop before the next weekly occurrence to avoid a backlog after long closures. An adjusted reminder may fall outside the reporting week. The original week stays attached.
+
+Travel mode never moves the weekly reminder. Scheduled times shift forward across a daylight-saving gap and use the first occurrence of a repeated hour. Postpone chooses a later explicit workspace time, including on days off. Pick an offset for repeated times and choose another time for a gap. A saved postponement preserves the instant across later edits.
+
+GET /api/plan includes weekly rows when enabled. POST /api/weekly-review takes week, zone, revision, expectedDue and postpone. Use null to complete or a local date and minute with a separate offset to postpone. A stale request returns 409. The owner-only weeklyEnabledAt and weeklyReviews preferences require no schema migration. State older than 90 days is pruned on writes except for pending postponements. No review information goes to assistant tools.
+
+Before rollback, turn off weekly reminders and restore the previous client, service worker and server together. Older builds ignore the separate preferences. Test backups in isolation. Restoring a snapshot from before a push was reserved could make that reminder eligible again. Check the restored week before enabling delivery.

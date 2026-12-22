@@ -13,6 +13,14 @@ Keep the server running on an awake host. Use a private, owner-only HTTPS revers
 
 Set VAPID_SUBJECT to a contact URI such as mailto:you@yourdomain.com before production use. Protect database backups as secrets because they include signing keys and device endpoints. After losing the signing keys, clear site data and re-enable reminders on each device.
 
-The server scans every 30 seconds, catches up for one hour, retries transient failures during that window and requests a 15-minute delivery lifetime. Delivery is best effort. Successful submissions are tracked per device and due time. A crash during submission may cause a duplicate. The notification omits task text. Offline launches show a retry screen. The service worker does not cache personal data.
+For tasks, the server scans every 30 seconds, catches up for one hour, retries transient failures during that window and requests a 15-minute delivery lifetime. Delivery is best effort. Successful submissions are tracked per device and due time. A crash during submission may cause a duplicate. The notification omits task text. Offline launches show a retry screen. The service worker does not cache personal data.
 
 Run `node --test tests/push.test.mjs` from the repository root to verify request encryption and scheduler logic without contacting a push service.
+
+## Weekly review delivery
+
+[Weekly reviews](WORKSPACE-TIME.md#weekly-review-reminders) use the existing push subscription and quiet hours, including travel quiet hours. Enable push on the preferred device last. The most recently registered subscription receives a single generic weekly notification. Tap it to open Insights. The notification contains no task, schedule or vacation details. The in-app prompt works without push.
+
+The server reserves due reviews in SQLite before contacting the provider. Concurrent scans, restarts and other devices share that reservation. Simultaneously due reviews share one notification. Explicit postponement schedules a new reminder. Disabled or completed reviews are suppressed. Reminders predating activation or at least an hour late are ineligible. A definite provider rejection releases the reservation for retry. An expired endpoint is removed, allowing another subscription to take over. An ambiguous timeout or a crash after reservation can lose an alert because Orbit avoids retrying a possibly accepted notification. A push already submitted cannot be withdrawn.
+
+Run `node --test tests/weekly.test.mjs tests/push.test.mjs tests/server.test.mjs tests/workspace-time.test.mjs` for synthetic provider, API and recovery checks.

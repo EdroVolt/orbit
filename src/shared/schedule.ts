@@ -8,7 +8,9 @@ export const weekdays = [
   "Saturday",
 ];
 export type Schedule = import("./scheduleSchema.ts").ScheduleData;
-export function scheduleIssue({ templates, active }: Schedule) {
+export function scheduleIssue({ templates, active, review }: Schedule) {
+  if (review.enabled && !review.time)
+    return "Choose a weekly review time or turn off reminders.";
   if (!templates[active]) return "Choose a schedule.";
   const names = new Set<string>();
   for (const template of templates) {
