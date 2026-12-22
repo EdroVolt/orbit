@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
-const subscription = (endpoint) => digest("subscription:" + endpoint);
+export const subscription = (endpoint) => digest("subscription:" + endpoint);
 const endpoint = z.string().min(1);
 const flags = z.strictObject({
   ledgerIncomplete: z.boolean().default(false),

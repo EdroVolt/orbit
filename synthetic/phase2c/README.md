@@ -1,6 +1,6 @@
-# Phase 2C-B.1 and B.2 · Scheduling storage rehearsal
+# Phase 2C-B.1 through B.3 · Scheduling storage rehearsal
 
-Run `node --test synthetic/phase2c/storage.test.mjs` with Node 24. The [harness](storage.mjs) accepts only connections it created. It uses memory except for the restart test, which creates and removes its own temporary SQLite directory. No workspace path, provider or application startup is involved. Dispatch remains held throughout.
+Run `node --test synthetic/phase2c/*.test.mjs` with Node 24. The [harness](storage.mjs) accepts only connections it created. Restart and recovery tests use private disposable SQLite directories. All other fixtures use memory. No workspace path, provider or application startup is involved. Scanner tests enable mock reservations only.
 
 ## Scope and evidence
 
@@ -25,8 +25,22 @@ Run `node --test synthetic/phase2c/reconcile.test.mjs` for B.2 alone. The [recon
 
 A rerun reads the recorded result. It does not reclassify evidence against a later clock. New evidence discovered after import requires a separate review before any release. The restart test exercises a committed database. The injected interruptions are exceptions inside the transaction, not process kills or power failures.
 
+## B.3 backup and recovery
+
+Run `node --test synthetic/phase2c/recovery.test.mjs` for the [rehearsal](recovery.test.mjs) alone. It uses only generated records and a fixed time.
+
+| Check | Evidence |
+| --- | --- |
+| B07 | Leave WAL frames uncheckpointed, use SQLite online backup, compare every table and restore independently at v6 and v7. Verify version, integrity, foreign keys, 3,007 tasks and one message. Compare the full restored contents accounting for explicit recovery holds. |
+| B08 | Set privacy readiness off and v7 dispatch held on the private copy before invoking the [actual CLI](../../src/cli/restore.mjs) in a separate process. Run verification and restore, including a device reset. Merge a later submission, convert a reservation to unknown, and block elapsed work for replacement subscriptions. Confirm a future reminder remains eligible after simulated review. Reject inconsistent evidence or missing controls before publication. |
+| B09 | Perform a read-only version check before admitting writers. Exercise all eight maintenance, privacy and dispatch combinations. Synchronize two [scanner workers](scanner-worker.mjs) on the same synthetic database. One holds a separate SQLite lock for its lifetime. Durable per-device reservations prevent replay after ownership ends. |
+
+The [recovery policy](recovery.mjs) assumes a known synthetic snapshot and a matching set of later receipts. It holds past and uncertain occurrences for review. It cannot reconstruct missing post-backup edits or prove a provider displayed anything. Keep the original snapshot and later records separate. If verification fails, discard the private staging copy, correct the input and repeat. Never resume a restored old scanner.
+
+These checks exercise a proposed preflight and staging wrapper. The existing CLI alone does not apply these controls. The v6 restore is for comparison only. A future rollout must enforce the wrapper for every writer and prevent older processes from bypassing it. The lock coordinates cooperating workers on the same local path. No production CLI, launcher, worker or migration has been changed.
+
 ## Recovery and limits
 
 The fixture chain, backfill and checks run in a single transaction. Failure rolls back the attempted operation. Verify the original version and contents, correct the synthetic input and retry or recreate the fixture. Deletion tests inject a final-step failure and compare the entire pre-delete snapshot.
 
-The v4–v6 chain is modeled from pinned SQL. Version 7 is provisional. The strict schema comparison is specific to these fixtures. Reconfirm supported historical shapes, actual privacy cleanup, inbox request retention and the next free version on integrated main before registration. No production migration is registered. B.3 owns backup, restore and downgrade rehearsal. A pending row here never authorizes a send.
+The v4–v6 chain is modeled from pinned SQL. Version 7 is provisional. The strict schema comparison is specific to these fixtures. Reconfirm supported historical shapes, actual privacy cleanup, inbox request retention and the next free version on integrated main before registration. No production migration is registered. A pending row here never authorizes a send.

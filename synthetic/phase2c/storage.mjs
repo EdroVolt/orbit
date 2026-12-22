@@ -88,7 +88,7 @@ const inventory = (db) =>
       name,
       sql?.replace(/\s+/g, " ").trim(),
     ]);
-function validateSchema(db, version) {
+export function validateSchema(db, version) {
   if (!Number.isInteger(version) || version < 0 || version > 7)
     throw Error("Unexpected version");
   const actual = inventory(db);
