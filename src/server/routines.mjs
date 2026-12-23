@@ -1,3 +1,4 @@
+import { weeklyRows, registerWeekly } from "./weekly.ts";
 import { readTravel, expireTravel } from "./travel.ts";
 import { routineClock } from "../shared/travel.ts";
 import { zoned } from "../shared/time.ts";
@@ -99,9 +100,11 @@ export function routines(
       return "Snapshot unavailable";
     }
   }
+  registerWeekly(api, db);
   api.get("/plan", (req, res) =>
     res.json({
       time: readTime(db),
+      weekly: weeklyRows(db),
       travel: readTravel(db),
       schedule: readSchedule(db),
       exceptions: readExceptions(db),

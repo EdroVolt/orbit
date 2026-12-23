@@ -1,3 +1,4 @@
+import { weeklyRows, claimWeekly } from "../src/server/weekly.ts";
 import { readTravel } from "../src/server/travel.ts";
 import { readExceptions } from "../src/server/exceptions.ts";
 import { regular } from "../src/shared/schedule.ts";
@@ -138,6 +139,8 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
     end: "11:00",
   });
   savedSchedule.revision = 3;
+  savedSchedule.review.time = "15:00";
+  assert.deepEqual(weeklyRows(db), []);
   db.prepare("INSERT INTO preferences VALUES('workingSchedule',?)").run(
     JSON.stringify(savedSchedule),
   );
@@ -156,6 +159,11 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
   db.prepare("INSERT INTO preferences VALUES('travelMode',?)").run(
     JSON.stringify(travel),
   );
+  const scanTime = Date.parse("2027-01-07T06:00Z");
+  db.prepare("INSERT INTO preferences VALUES('weeklyEnabledAt',?)").run(
+    String(scanTime - 3600000),
+  );
+  assert.equal(claimWeekly(db, scanTime)?.length, 1);
   const history = JSON.stringify({
     previous: {
       ...exceptions.items[0],
@@ -177,7 +185,11 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
   try {
     assert.deepEqual(readTime(recovered), next);
     assert.deepEqual(readTravel(recovered), travel);
-    assert.deepEqual(readSchedule(recovered), savedSchedule);
+    assert.deepEqual(readSchedule(recovered), {
+      ...savedSchedule,
+      review: { ...savedSchedule.review, enabled: true },
+    });
+    assert.equal(weeklyRows(recovered, scanTime)[0].sent, true);
     assert.deepEqual(readExceptions(recovered), exceptions);
     assert.equal(
       recovered

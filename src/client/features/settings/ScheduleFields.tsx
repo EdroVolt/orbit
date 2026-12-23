@@ -145,6 +145,13 @@ export function Review({
         Weekly review · {weekdays[review.day]}
       </CollapsibleTrigger>
       <CollapsibleContent>
+        <Label className="flex gap-2 mt-3">
+          <Checkbox
+            checked={!!review.enabled}
+            onCheckedChange={(v) => set({ ...review, enabled: v === true })}
+          />
+          Weekly review reminders
+        </Label>
         <div className="grid gap-3 sm:grid-cols-2 mt-3">
           <Label className="grid gap-1">
             Review day
@@ -160,7 +167,7 @@ export function Review({
             </NativeSelect>
           </Label>
           <Label className="grid gap-1">
-            Preferred time (optional)
+            {review.enabled ? "Review time" : "Preferred time (optional)"}
             <Input
               type="time"
               value={review.time ?? ""}
@@ -198,7 +205,9 @@ export function Review({
           </Label>
         </div>
         <small>
-          Reminders are off. Saving preferences won’t send notifications.
+          {review.enabled
+            ? "Workspace time. Manage this week in Insights. Push goes to the most recently registered device."
+            : "Choose a time and enable reminders to receive weekly prompts."}
         </small>
       </CollapsibleContent>
     </Collapsible>

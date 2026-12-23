@@ -1,3 +1,4 @@
+import { readLedger, saveLedger } from "./reviewLedger.ts";
 import { registerTravel } from "./travel.ts";
 import { registerExceptions } from "./exceptions.ts";
 import { scheduleSchema } from "../shared/scheduleSchema.ts";
@@ -22,11 +23,22 @@ export function readTime(db: DatabaseSync) {
   return row ? settings.parse(JSON.parse(String(row.value))) : defaults;
 }
 
+export function weeklyEnabledAt(db: DatabaseSync) {
+  return Number(
+    db
+      .prepare("SELECT value FROM preferences WHERE name='weeklyEnabledAt'")
+      .get()?.value ?? 0,
+  );
+}
 export function readSchedule(db: DatabaseSync) {
   const row = db
     .prepare("SELECT value FROM preferences WHERE name='workingSchedule'")
     .get();
-  return row ? scheduleSchema.parse(JSON.parse(String(row.value))) : regular;
+  if (!row) return regular;
+  const schedule = scheduleSchema.parse(JSON.parse(String(row.value)));
+  if (weeklyEnabledAt(db) && schedule.review.time)
+    schedule.review.enabled = true;
+  return schedule;
 }
 
 export function registerTime(api: Router, db: DatabaseSync) {
@@ -45,12 +57,25 @@ export function registerTime(api: Router, db: DatabaseSync) {
           .send(
             "Schedule changed elsewhere. Load the latest schedule before saving.",
           );
-      const next = { ...parsed.data, revision: current.revision + 1 };
+      const { enabled, ...review } = parsed.data.review;
+      if (current.review.enabled && enabled === undefined)
+        return res
+          .status(409)
+          .send("Reload your schedule before editing reminders.");
+      if (enabled && !current.review.enabled)
+        db.prepare(
+          "INSERT OR REPLACE INTO preferences(name,value) VALUES('weeklyEnabledAt',?)",
+        ).run(String(Date.now()));
+      if (!enabled)
+        db.prepare(
+          "DELETE FROM preferences WHERE name='weeklyEnabledAt'",
+        ).run();
+      const next = { ...parsed.data, review, revision: current.revision + 1 };
       db.prepare(
         "INSERT OR REPLACE INTO preferences(name,value) VALUES('workingSchedule',?)",
       ).run(JSON.stringify(next));
       db.exec("COMMIT");
-      return res.json(next);
+      return res.json({ ...next, review: parsed.data.review });
     } finally {
       if (db.isTransaction) db.exec("ROLLBACK");
     }
@@ -73,6 +98,16 @@ export function registerTime(api: Router, db: DatabaseSync) {
           );
       if (input.zone !== current.zone && confirmZone !== input.zone)
         return res.status(409).send("Preview the new time zone before saving.");
+      if (input.weekStart !== current.weekStart) {
+        const ledger = readLedger(
+          db,
+          readSchedule(db).review.day,
+          input.weekStart,
+        );
+        if (!ledger)
+          return res.status(503).send("Weekly reviews need recovery.");
+        if (Object.keys(ledger).length) saveLedger(db, ledger);
+      }
       const next = { ...input, revision: current.revision + 1 };
       db.prepare(
         "INSERT OR REPLACE INTO preferences(name,value) VALUES('workspaceTime',?)",

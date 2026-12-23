@@ -228,6 +228,7 @@ export interface FeaturesState {
 }
 
 export interface PlanState {
+  weekly?: import("./weekly.ts").WeeklyRow[];
   travel?: import("./travel.ts").TravelState;
   exceptions?: import("./exceptions.ts").Exceptions;
   schedule?: import("./schedule.ts").Schedule;

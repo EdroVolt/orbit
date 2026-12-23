@@ -16,6 +16,7 @@ const shape = z.strictObject({
   templates: z.array(template).min(1).max(16),
   review: z.strictObject({
     day: z.number().int().min(0).max(6),
+    enabled: z.boolean().optional(),
     time: clock.nullable(),
     off: z.enum(["previous", "next", "skip", "keep"]),
     vacation: z.enum(["skip", "return"]),

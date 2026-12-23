@@ -135,7 +135,9 @@ self.addEventListener("push", (event) => {
   const tag = event.data?.text() || "orbit";
   event.waitUntil(
     self.registration.showNotification("Orbit", {
-      body: "You have a task due. Open Orbit to review it.",
+      body: tag.startsWith("review-")
+        ? "Open Orbit to review your week."
+        : "You have a task due. Open Orbit to review it.",
       icon: "/icon-192.png",
       tag,
     }),
@@ -149,6 +151,13 @@ self.addEventListener("notificationclick", (event) => {
         type: "window",
         includeUncontrolled: true,
       });
+      if (event.notification.tag?.startsWith("review-")) {
+        const path = "/#/insights";
+        const existing = windows.find(
+          (w) => w.url === self.location.origin + path,
+        );
+        return existing ? existing.focus() : clients.openWindow(path);
+      }
       const app = windows.find((w) => {
         try {
           const u = new URL(w.url);
