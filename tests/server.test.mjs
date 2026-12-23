@@ -125,6 +125,78 @@ test("CRUD, project links, origin protection and restart", async () => {
       });
     const schedules = async () =>
       (await (await fetch(base + "/api/plan")).json()).schedule;
+    const readTravel = async () =>
+      (await (await fetch(base + "/api/plan")).json()).travel;
+    const travel = (payload) =>
+      fetch(base + "/api/travel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    assert.deepEqual(await readTravel(), { revision: 0, trip: null });
+    const home = "Africa/Cairo";
+    const journey = {
+      zone: "Europe/London",
+      returnDate: "2099-01-01",
+      presets: true,
+      quiet: true,
+      routineIds: [],
+    };
+    const activation = {
+      home,
+      revision: 0,
+      trip: journey,
+      confirmZone: journey.zone,
+    };
+    assert.equal(
+      (await travel({ ...activation, confirmZone: undefined })).status,
+      400,
+    );
+    assert.equal(
+      (
+        await travel({
+          ...activation,
+          trip: { ...journey, zone: "Mars/Orbit" },
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await travel({
+          ...activation,
+          trip: { ...journey, returnDate: "2001-01-01" },
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await travel({
+          ...activation,
+          trip: { ...journey, routineIds: ["absent"] },
+        })
+      ).status,
+      409,
+    );
+    assert.equal((await travel({ ...activation, home: "UTC" })).status, 409);
+    const race = await Promise.all([travel(activation), travel(activation)]);
+    assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
+    const savedTrip = await readTravel();
+    assert.equal(savedTrip.trip.zone, journey.zone);
+    assert.equal(
+      (
+        await travel({
+          ...activation,
+          revision: 1,
+          trip: { ...journey, returnDate: "2099-01-02" },
+        })
+      ).status,
+      200,
+    );
+    assert.ok((await readTravel()).trip.endsAt > savedTrip.trip.endsAt);
+    assert.equal((await travel({ home, revision: 2, trip: null })).status, 200);
+    assert.deepEqual(await readTravel(), { revision: 3, trip: null });
     const initialSchedule = await schedules();
     const exception = async (revision, id, item) =>
       fetch(base + "/api/schedule-exception", {
@@ -164,6 +236,24 @@ test("CRUD, project links, origin protection and restart", async () => {
       "UPDATE preferences SET value=? WHERE name='scheduleExceptions'",
     );
     try {
+      const tripRow = fixture.prepare(
+        "UPDATE preferences SET value=? WHERE name='travelMode'",
+      );
+      tripRow.run("{");
+      const degraded = await (await fetch(base + "/api/plan")).json();
+      assert.equal(degraded.travel, undefined);
+      assert.deepEqual(degraded.schedule, initialSchedule);
+      assert.equal(
+        (await travel({ home, revision: 3, trip: null })).status,
+        503,
+      );
+      assert.equal(
+        fixture
+          .prepare("SELECT value FROM preferences WHERE name='travelMode'")
+          .get().value,
+        "{",
+      );
+      tripRow.run(JSON.stringify({ revision: 3, trip: null }));
       for (const broken of [
         "{",
         JSON.stringify({ revision: 3, items: [entry, entry] }),

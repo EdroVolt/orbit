@@ -12,7 +12,7 @@ import { setupPush } from "./push.mjs";
 import { registerInboxRoutes } from "./routes/inbox.ts";
 import { registerItemRoutes } from "./routes/items.ts";
 import { registerSystemRoutes, registerHealth } from "./routes/system.ts";
-import { quiet, routines } from "./routines.mjs";
+import { routines } from "./routines.mjs";
 import { createOriginGuard, registerApiJsonMiddleware } from "./security.ts";
 import { semantic } from "./semantic.mjs";
 import { createItemStore, openDatabase } from "./store.ts";
@@ -62,13 +62,7 @@ function startServices() {
   );
   registerSystemRoutes(api, { db, env: process.env, syncState });
 
-  const push = setupPush(
-    api,
-    db,
-    undefined,
-    () => quiet(plan.hours(), new Date()),
-    dir,
-  );
+  const push = setupPush(api, db, undefined, () => plan.isQuiet(), dir);
 
   let scanning: Promise<unknown> | null = null;
   function scan() {

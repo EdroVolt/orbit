@@ -1,3 +1,6 @@
+import { readTravel, expireTravel } from "./travel.ts";
+import { routineClock } from "../shared/travel.ts";
+import { zoned } from "../shared/time.ts";
 import { readExceptions } from "./exceptions.ts";
 import { readTime, readSchedule } from "./workspaceTime.ts";
 // Recurring tasks, quiet hours, and SQLite snapshots.
@@ -6,8 +9,10 @@ import { quietHoursSchema, routineRuleSchema } from "../shared/contracts.ts";
 import { join } from "node:path";
 import { backup } from "node:sqlite";
 import { readdirSync, unlinkSync, renameSync, rmSync } from "node:fs";
-export function quiet({ start, end }, date) {
-  const time = date.toTimeString().slice(0, 5);
+export function quiet({ start, end }, date, zone) {
+  const time = zone
+    ? zoned(+date, zone).toPlainTime().toString({ smallestUnit: "minute" })
+    : date.toTimeString().slice(0, 5);
   return start > end
     ? time >= start || time < end
     : time >= start && time < end;
@@ -97,6 +102,7 @@ export function routines(
   api.get("/plan", (req, res) =>
     res.json({
       time: readTime(db),
+      travel: readTravel(db),
       schedule: readSchedule(db),
       exceptions: readExceptions(db),
       hours: hours(),
@@ -169,10 +175,23 @@ export function routines(
       writing = false;
     }
   }
+  let warnedTravel = false;
   function tick(now = new Date()) {
-    const day = new Date(+now - now.getTimezoneOffset() * 60000)
+    expireTravel(db, +now);
+    const travel = readTravel(db, +now);
+    const snapshotDay = new Date(+now - now.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 10);
+    if (!travel) {
+      if (!warnedTravel)
+        console.warn(
+          "Travel settings invalid. Routines and push paused pending recovery.",
+        );
+      warnedTravel = true;
+      return snapshot(snapshotDay, now);
+    }
+    warnedTravel = false;
+    const { trip } = travel;
     let rules = [];
     try {
       rules = list();
@@ -180,13 +199,20 @@ export function routines(
       console.warn("Routine list failed");
     }
     for (const r of rules) {
+      const { day, weekday, due } = trip?.routineIds.includes(r.id)
+        ? routineClock(+now, r.time, trip.zone)
+        : {
+            day: snapshotDay,
+            weekday: now.getDay(),
+            due: new Date(snapshotDay + "T" + r.time),
+          };
       if (
         (r.last && r.last >= day) ||
-        (r.days === "Monday" && now.getDay() !== 1) ||
-        (r.days === "Weekdays" && [0, 6].includes(now.getDay()))
+        (r.days === "Monday" && weekday !== 1) ||
+        (r.days === "Weekdays" && [0, 6].includes(weekday))
       )
         continue;
-      const due = new Date(day + "T" + r.time);
+
       if (due > now) continue;
       try {
         db.exec("BEGIN IMMEDIATE");
@@ -218,11 +244,17 @@ export function routines(
         diagnostic("Recurring task failed, retrying on the next scan", e);
       }
     }
-    return snapshot(day, now);
+    return snapshot(snapshotDay, now);
   }
   return {
     tick,
     hours,
+    isQuiet(now = new Date()) {
+      const travel = readTravel(db, +now);
+      if (!travel) return true;
+      const { trip } = travel;
+      return quiet(hours(), now, trip?.quiet ? trip.zone : undefined);
+    },
     record(status) {
       const health = read("health", {});
       for (const [name, v] of Object.entries(status)) {

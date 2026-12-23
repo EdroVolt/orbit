@@ -1,3 +1,4 @@
+import { registerTravel } from "./travel.ts";
 import { registerExceptions } from "./exceptions.ts";
 import { scheduleSchema } from "../shared/scheduleSchema.ts";
 import { regular } from "../shared/schedule.ts";
@@ -30,6 +31,7 @@ export function readSchedule(db: DatabaseSync) {
 
 export function registerTime(api: Router, db: DatabaseSync) {
   registerExceptions(api, db);
+  registerTravel(api, db, () => readTime(db).zone);
   api.post("/working-schedule", (req, res) => {
     const parsed = scheduleSchema.safeParse(req.body);
     if (!parsed.success)

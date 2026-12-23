@@ -1,3 +1,4 @@
+import { presetZone } from "../../../shared/travel.ts";
 import { workSuggestion } from "../../../shared/exceptions.ts";
 import { Input } from "../../components/ui/input.tsx";
 import { Label } from "../../components/ui/label.tsx";
@@ -34,6 +35,7 @@ export function ReminderField({
   const { plan, nowTick } = useWorkspace();
   const time = plan?.time ?? defaults;
   const zone = displayZone(time);
+  const clock = presetZone(plan?.travel, nowTick, time.zone);
   const [choice, choose] = useState<{
     zone: string;
     value: string;
@@ -60,27 +62,26 @@ export function ReminderField({
     <div className="field-block">
       <Label htmlFor="orbit-remind-at">Remind me · {zone}</Label>
       <div className="presets" role="group" aria-label="Reminder presets">
-        {reminderOptions(new Date(nowTick), time.zone).map(
-          ([preset, label]) => (
-            <Button
-              variant="plain"
-              type="button"
-              key={preset}
-              disabled={busy}
-              onClick={() => {
-                const now = new Date();
-                if (preset === "today" && zoned(+now, time.zone).hour >= 17) {
-                  fail("Choose a future time.");
-                  return;
-                }
-                fail("");
-                change(reminderPreset(preset, now, time.zone));
-              }}
-            >
-              {label}
-            </Button>
-          ),
-        )}
+        {reminderOptions(new Date(nowTick), clock).map(([preset, label]) => (
+          <Button
+            variant="plain"
+            type="button"
+            key={preset}
+            disabled={busy}
+            onClick={() => {
+              const now = new Date();
+              const current = presetZone(plan?.travel, +now, time.zone);
+              if (preset === "today" && zoned(+now, current).hour >= 17) {
+                fail("Choose a future time.");
+                return;
+              }
+              fail("");
+              change(reminderPreset(preset, now, current));
+            }}
+          >
+            {label}
+          </Button>
+        ))}
         {plan?.schedule &&
           plan.exceptions &&
           [false, true].map((nextWeek) => (
@@ -113,7 +114,14 @@ export function ReminderField({
             </Button>
           ))}
       </div>
-      {zone !== time.zone && <small>Day presets follow {time.zone}.</small>}
+      {clock !== time.zone ? (
+        <small>
+          Day presets follow {clock}. Next working day and Next week follow{" "}
+          {time.zone}.
+        </small>
+      ) : (
+        zone !== time.zone && <small>Day presets follow {time.zone}.</small>
+      )}
       <Input
         id="orbit-remind-at"
         type="datetime-local"

@@ -1,3 +1,4 @@
+import { TravelNotice } from "../features/settings/TravelCard.tsx";
 import { defaults, zoned } from "../../shared/time.ts";
 import { Button } from "../components/ui/button.tsx";
 import { useSearch } from "@tanstack/react-router";
@@ -69,6 +70,7 @@ export function TodayPage() {
           </Button>
         </div>
       </div>
+      <TravelNotice />
       <div className={schedule ? "schedule-only" : "day-plan"}>
         <div hidden={schedule}>
           {quickAddForm}

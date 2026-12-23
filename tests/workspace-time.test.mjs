@@ -1,3 +1,4 @@
+import { readTravel } from "../src/server/travel.ts";
 import { readExceptions } from "../src/server/exceptions.ts";
 import { regular } from "../src/shared/schedule.ts";
 import { readSchedule } from "../src/server/workspaceTime.ts";
@@ -140,6 +141,21 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
   db.prepare("INSERT INTO preferences VALUES('workingSchedule',?)").run(
     JSON.stringify(savedSchedule),
   );
+  const travel = {
+    revision: 1,
+    trip: {
+      home: defaults.zone,
+      zone: "Europe/London",
+      routineIds: [],
+      presets: true,
+      quiet: false,
+      returnDate: null,
+      endsAt: null,
+    },
+  };
+  db.prepare("INSERT INTO preferences VALUES('travelMode',?)").run(
+    JSON.stringify(travel),
+  );
   const history = JSON.stringify({
     previous: {
       ...exceptions.items[0],
@@ -160,6 +176,7 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
   });
   try {
     assert.deepEqual(readTime(recovered), next);
+    assert.deepEqual(readTravel(recovered), travel);
     assert.deepEqual(readSchedule(recovered), savedSchedule);
     assert.deepEqual(readExceptions(recovered), exceptions);
     assert.equal(

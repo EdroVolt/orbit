@@ -195,9 +195,10 @@ declare module "*routines.mjs" {
   export interface RoutinesController {
     tick(now?: Date): Promise<void>;
     hours(): QuietHours;
+    isQuiet(now?: Date): boolean;
     record(status: Record<string, string>): Record<string, string>;
   }
-  export function quiet(hours: QuietHours, date: Date): boolean;
+  export function quiet(hours: QuietHours, date: Date, zone?: string): boolean;
   export function routines(
     api: Router,
     db: DatabaseSync,
