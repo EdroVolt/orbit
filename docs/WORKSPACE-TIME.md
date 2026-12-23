@@ -28,7 +28,7 @@ An explicit date override wins over vacations and other days off, then temporary
 
 In the reminder editor, Next working day looks ahead up to 366 days. Next week searches only the following workspace week. Both suggest the first period start, or 09:00 as a reminder preset when hours are unset. No availability is inferred. Existing Tomorrow and Next Mon presets, appointments and routines remain unchanged.
 
-GET /api/plan includes exceptions. POST /api/schedule-exception accepts a revision, UUID id and item (null to remove). Refresh after a 409 conflict. SQLite stores scheduleExceptions in preferences and retains superseded temporary schedules and date overrides under scheduleExceptionHistory for historical reporting. Removed holidays and vacations are not separately archived. These preferences stay outside assistant tools. Roll back client and server together. Older builds ignore these rows. Test backup recovery on a separate synthetic database before any release.
+GET /api/plan includes exceptions. POST /api/schedule-exception accepts a revision, UUID id and item (null to remove). Refresh after a 409 conflict. SQLite stores scheduleExceptions in preferences and retains superseded temporary schedules and date overrides under `scheduleExceptionHistory.<revision>` for historical reporting. If stored exceptions fail validation, the plan omits exceptions and writes return 503. Recover from a verified snapshot before editing exceptions. Removed holidays and vacations are not separately archived. These preferences stay outside assistant tools. Roll back client and server together. Older builds ignore these rows. Test backup recovery on a separate synthetic database before any release.
 
 ## Travel mode
 
@@ -42,6 +42,8 @@ GET /api/plan returns travel state. POST /api/travel expects revision, home, tri
 
 Existing databases start with travel off. No schema migration is required. End active travel before rolling back server and client together, as older versions ignore the preference. Verify a restored copy separately and review travel settings before resuming scans. Run `node --test tests/travel.test.mjs tests/server.test.mjs tests/workspace-time.test.mjs` with Node 24 and synthetic fixtures.
 
+If stored travel settings fail validation, the plan omits travel and travel writes return 503. Orbit preserves the row, pauses routines and push notifications, and continues local snapshots. Recover from a verified snapshot in isolation before resuming.
+
 ## Weekly review reminders
 
 Under Settings → Working schedule → Weekly review, choose a day and workspace time, enable reminders and save the schedule. A previously saved time alone never activates delivery. Insights shows the reporting dates and the adjusted reminder. Today links to Insights once a review is due. Mark reviewed suppresses that week’s reminder without closing its totals. Full review notes and historical reports are separate features.
@@ -53,3 +55,7 @@ Travel mode never moves the weekly reminder. Scheduled times shift forward acros
 GET /api/plan includes weekly rows when enabled. POST /api/weekly-review takes week, zone, revision, expectedDue and postpone. Use null to complete or a local date and minute with a separate offset to postpone. A stale request returns 409. The owner-only weeklyEnabledAt and weeklyReviews preferences require no schema migration. State older than 90 days is pruned on writes except for pending postponements. No review information goes to assistant tools.
 
 Before rollback, turn off weekly reminders and restore the previous client, service worker and server together. Older builds ignore the separate preferences. Test backups in isolation. Restoring a snapshot from before a push was reserved could make that reminder eligible again. Check the restored week before enabling delivery.
+
+Weekly push reservations use private claim IDs. Only user actions change the review revision. Invalid review records or schedule exceptions pause weekly reminders and block review edits with HTTP 503. Verify recovery in isolation before resuming.
+
+Changing the week start moves review state with the original scheduled weekday. Pending delivery claims, completed reviews and explicit postponements remain attached even if the reminder moved across a boundary. Skipped reminders cannot be postponed.

@@ -1,8 +1,6 @@
 import { z } from "zod";
-import { scheduleIssue } from "./schedule.ts";
-const clock = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a start and end time.");
+import { clockPattern, scheduleIssue } from "./schedule.ts";
+const clock = z.string().regex(clockPattern, "Enter a start and end time.");
 const period = z.strictObject({ start: clock, end: clock });
 const workday = z.strictObject({
   working: z.boolean(),

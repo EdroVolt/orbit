@@ -81,7 +81,7 @@ test("in-flight rejection follows the claim across edits without clearing a late
       week: "2027-01-03",
       zone: defaults.zone,
       expectedDue: due,
-      revision: 1,
+      revision: first[0].revision,
       postpone: null,
     }),
     409,

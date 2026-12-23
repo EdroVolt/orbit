@@ -35,7 +35,14 @@ export function ExceptionsCard() {
     return (
       <Card className="planner">
         <CardTitle>Schedule exceptions</CardTitle>
-        <p role="status">Reconnect to manage exceptions.</p>
+        {plan?.time && schedule ? (
+          <p role="alert">
+            Schedule exceptions are unavailable. Recover from a verified
+            snapshot before editing exceptions.
+          </p>
+        ) : (
+          <p role="status">Reconnect to manage exceptions.</p>
+        )}
       </Card>
     );
   const today = dayAt(nowTick, plan.time.zone).toString();

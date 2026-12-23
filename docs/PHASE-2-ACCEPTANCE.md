@@ -1,13 +1,14 @@
 # Phase 2A–2B acceptance and release safety review
 
-## O-53 · Phase 2B.5 verification
+## Checkpoint A integration
 
-**The continuity blocker is resolved in the synthetic candidate. Release approval remains pending.** The O-52 evidence below describes the original failure. Its 2A check 4 and all three additional weekly scenarios now pass. The original 2A wording remains unavailable. This rerun uses the reconstructed scope.
+PR #48 merged as 7c13334 with the week-start fix. The standalone synthetic gate passed all three scenarios on the integrated code. The original hold and measurements below describe the earlier candidate. Final verification on main and owner review remain required before rollout.
 
-- Changing the reporting boundary now moves each record with its nominal review weekday in the same transaction as the setting. Closure adjustments and postponements do not change its identity. No schema upgrade is required. Older conflicting entries favor completion, then the furthest postponement, retaining reservations for the same target. Legacy keys are interpreted using the configured review weekday because they lack historical weekday metadata.
-- The three standalone cases now report zero duplicate claims and run during the standard test suite. review-continuity also exercises all seven starts, reverse edits, stale settings and review actions, two database connections, delayed rejection, a subsequent independent week, mixed legacy records, backup and reopening, and forced transaction rollback. A private reservation identifier lets a definite rejection release its own batch after a settings edit.
-- Repeated the synthetic upgrade, two backup checks, isolated restore and baseline rollback. Repeated the Chrome reproduction with Enter. The completed status survived the Sunday to Monday change while the reporting end moved from December 26 to 27. Desktop and mobile widths (1224, 375 and 390 px) retained completion in both themes including a mobile reload. Other UI evidence below comes from prior feature checks.
-- Keep the rollout and recovery precautions below. Before reverting to older software, pause delivery, preserve a verified snapshot and reconcile any intervening claims. The older candidate still has the week-change bug. The activation visibility observation remains separate. Physical push delivery, Neon and final integrated release approval remain outstanding.
+### O-53 weekly review continuity
+
+The integrated server moves completion, postponement and push reservations with the scheduled review day when the week start changes. If legacy entries overlap, completion takes priority, then the latest postponement. Old records lack the original review weekday, so reconciliation uses the configured weekday. Only the matching delivery claim can release a rejected batch.
+
+The standard suite runs the standalone gate through `tests/review-continuity.test.mjs`. Each case requires exactly one row for the new week, the expected state and no unexpected delivery. Separate tests cover all seven week starts, delayed rejections, two database connections, backup and reopening, and transactional rollback. The original candidate's browser and recovery evidence remains historical. Physical push delivery and production recovery require separate verification.
 
 ## Original O-52 review
 

@@ -64,7 +64,7 @@ export function registerTime(api: Router, db: DatabaseSync) {
           .send("Reload your schedule before editing reminders.");
       if (enabled && !current.review.enabled)
         db.prepare(
-          "INSERT OR REPLACE INTO preferences VALUES('weeklyEnabledAt',?)",
+          "INSERT OR REPLACE INTO preferences(name,value) VALUES('weeklyEnabledAt',?)",
         ).run(String(Date.now()));
       if (!enabled)
         db.prepare(
@@ -104,6 +104,8 @@ export function registerTime(api: Router, db: DatabaseSync) {
           readSchedule(db).review.day,
           input.weekStart,
         );
+        if (!ledger)
+          return res.status(503).send("Weekly reviews need recovery.");
         if (Object.keys(ledger).length) saveLedger(db, ledger);
       }
       const next = { ...input, revision: current.revision + 1 };

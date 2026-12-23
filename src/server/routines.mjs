@@ -178,12 +178,23 @@ export function routines(
       writing = false;
     }
   }
+  let warnedTravel = false;
   function tick(now = new Date()) {
     expireTravel(db, +now);
-    const { trip } = readTravel(db, +now);
+    const travel = readTravel(db, +now);
     const snapshotDay = new Date(+now - now.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 10);
+    if (!travel) {
+      if (!warnedTravel)
+        console.warn(
+          "Travel settings invalid. Routines and push paused pending recovery.",
+        );
+      warnedTravel = true;
+      return snapshot(snapshotDay, now);
+    }
+    warnedTravel = false;
+    const { trip } = travel;
     let rules = [];
     try {
       rules = list();
@@ -242,7 +253,9 @@ export function routines(
     tick,
     hours,
     isQuiet(now = new Date()) {
-      const { trip } = readTravel(db, +now);
+      const travel = readTravel(db, +now);
+      if (!travel) return true;
+      const { trip } = travel;
       return quiet(hours(), now, trip?.quiet ? trip.zone : undefined);
     },
     record(status) {

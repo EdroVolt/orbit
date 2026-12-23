@@ -1,27 +1,16 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { DatabaseSync } from "node:sqlite";
 
-type Entry = {
-  revision: number;
-  completed?: boolean;
-  postponed?: number;
-  sent?: boolean;
-  claim?: string;
-};
-export type Ledger = Record<string, Entry>;
-
+import { storedReviews, type Ledger } from "./weeklyStorage.ts";
 // Anchor to the nominal review date, even when a closure or postponement
 // moved delivery across a reporting boundary. Also handles old mixed keys.
 export function readLedger(
   db: DatabaseSync,
   day: number,
   weekStart: number,
-): Ledger {
-  const row = db
-    .prepare("SELECT value FROM preferences WHERE name='weeklyReviews'")
-    .get();
-  if (!row) return {};
-  const stored: Ledger = JSON.parse(String(row.value));
+): Ledger | undefined {
+  const stored = storedReviews(db);
+  if (!stored) return undefined;
   const ledger: Ledger = {};
   for (const [key, entry] of Object.entries(stored)) {
     const start = Temporal.PlainDate.from(key);
