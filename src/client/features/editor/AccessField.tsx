@@ -154,7 +154,10 @@ export function AccessField({
           >
             <NativeSelectOption
               value="inherit"
-              disabled={state?.mode === "private" && (locked || state.paused)}
+              disabled={
+                (state?.mode === "private" && locked) ||
+                (state?.paused && !state.visible && !locked)
+              }
             >
               {draft.project ? "Use project setting" : "Allow assistants"}
             </NativeSelectOption>
