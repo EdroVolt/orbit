@@ -1,3 +1,4 @@
+import { AssistantPrivacy } from "../features/settings/AssistantPrivacy.tsx";
 import { SettingsView } from "../features/settings/SettingsView.tsx";
 import { Controls } from "../features/planner/Controls.tsx";
 import { Recovery } from "../features/planner/Recovery.tsx";
@@ -17,6 +18,7 @@ export function SettingsPage() {
   return (
     <>
       <h1>Settings</h1>
+      <AssistantPrivacy />
       <SettingsView
         profileName={profileName}
         pushEnabled={pushEnabled}

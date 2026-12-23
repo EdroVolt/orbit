@@ -103,9 +103,30 @@ export const orbitRecordSchema = z.object({
   completedAt: z.string().optional(),
 });
 
-export type OrbitRecord = z.infer<typeof orbitRecordSchema>;
+export type Visibility = "private" | "inherit";
+export interface OwnerAccess {
+  mode: Visibility;
+  visible: boolean;
+  pending: boolean;
+  paused: boolean;
+  revision: string;
+}
+export interface AccessPreview {
+  revision: string;
+  titles: string[];
+}
+export type OrbitRecord = z.infer<typeof orbitRecordSchema> & {
+  access?: OwnerAccess;
+};
 
 export interface DraftRecord extends Omit<OrbitRecord, "id"> {
+  visibility?: Visibility;
+  privacyChange?: {
+    mode: Visibility;
+    revision?: string;
+    parent?: string;
+    confirmation?: string;
+  };
   id?: string;
 }
 

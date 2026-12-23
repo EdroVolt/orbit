@@ -1,14 +1,10 @@
+import { ConfirmAccess } from "./AccessField.tsx";
+import { useEditorSave } from "./useEditorSave.ts";
+import { EditorFields } from "./EditorFields.tsx";
 import { MessageReader } from "./MessageReader.tsx";
-import { Input } from "../../components/ui/input.tsx";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "../../components/ui/native-select.tsx";
-import { Label } from "../../components/ui/label.tsx";
-import { Textarea } from "../../components/ui/textarea.tsx";
 import { Sheet, SheetContent } from "../../components/ui/sheet.tsx";
 import { AlertDialog } from "../../components/ui/alert-dialog.tsx";
-import { ReminderField } from "./ReminderField.tsx";
+
 import { DiscardConfirmation } from "./DiscardConfirmation.tsx";
 import { detailView, messageChanged } from "./details.ts";
 import { EditorHeader } from "./EditorHeader.tsx";
@@ -60,24 +56,26 @@ export function EditorModal({
       : undefined;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [localError, setLocalError] = useState("");
-
+  const {
+    saving,
+    setSaving,
+    review,
+    setReview,
+    localError,
+    setLocalError,
+    converting,
+    submit,
+    confirm,
+  } = useEditorSave(draft, items, projects, onSave);
   useEffect(() => {
+    setReview(null);
     setReader(null);
     setDiscard(false);
     setConfirmDelete(false);
     setLocalError("");
-  }, [draft?.id]);
+  }, [draft?.id, setLocalError, setReview]);
 
   const busy = deleting || saving;
-  const field = <K extends keyof DraftRecord>(
-    key: K,
-    value: DraftRecord[K],
-  ) => {
-    if (localError) setLocalError("");
-    if (draft) onChange({ ...draft, [key]: value });
-  };
   const leave = () => {
     setDiscard(false);
     setLocalError("");
@@ -134,13 +132,7 @@ export function EditorModal({
                 setLocalError("Title cannot be empty.");
                 return;
               }
-              setSaving(true);
-              try {
-                const ok = await onSave(draft);
-                if (ok !== false) setConfirmDelete(false);
-              } finally {
-                setSaving(false);
-              }
+              await submit();
             }}
           >
             <EditorHeader
@@ -150,89 +142,32 @@ export function EditorModal({
               draft={draft}
             />
             {displayAlert && <p role="alert">{displayAlert}</p>}
-            {draft.kind === "task" &&
-              items.some((x) => x.id === draft.id && x.kind === "message") && (
-                <p
-                  role="note"
-                  className="rounded-xl bg-[var(--tint)] p-3 text-sm"
-                >
-                  Saving replaces this message with a task visible to connected
-                  assistants. Remove private details first.
-                </p>
-              )}
+            {converting && (
+              <p
+                role="note"
+                className="rounded-xl bg-[var(--tint)] p-3 text-sm"
+              >
+                Saving replaces this message with a private task.
+              </p>
+            )}
             {reading ? (
               <MessageReader draft={draft} projects={projects} />
             ) : (
-              <>
-                <Label>
-                  Title
-                  <Input
-                    autoFocus={!panel || editing}
-                    required
-                    disabled={busy}
-                    maxLength={500}
-                    value={draft.title}
-                    onChange={(e) => field("title", e.target.value)}
-                  />
-                </Label>
-                {draft.kind !== "project" && (
-                  <Label>
-                    Project
-                    <NativeSelect
-                      disabled={busy}
-                      value={draft.project || ""}
-                      onChange={(e) => field("project", e.target.value)}
-                    >
-                      <NativeSelectOption value="">
-                        No project
-                      </NativeSelectOption>
-                      {projects.map((p) => (
-                        <NativeSelectOption value={p.id} key={p.id}>
-                          {p.title}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  </Label>
-                )}
-                <Label>
-                  {draft.kind === "decision" ? "Rationale" : "Notes"}
-                  <Textarea
-                    rows={4}
-                    disabled={busy}
-                    maxLength={20000}
-                    value={draft.notes || ""}
-                    onChange={(e) => field("notes", e.target.value)}
-                  />
-                  <span className="char-count">
-                    {(draft.notes || "").length.toLocaleString()} / 20,000
-                  </span>
-                </Label>
-                {draft.kind === "task" && (
-                  <Label>
-                    Priority
-                    <NativeSelect
-                      disabled={busy}
-                      value={draft.priority || "Normal"}
-                      onChange={(e) =>
-                        field(
-                          "priority",
-                          e.target.value === "High" ? "High" : "Normal",
-                        )
-                      }
-                    >
-                      <NativeSelectOption>Normal</NativeSelectOption>
-                      <NativeSelectOption>High</NativeSelectOption>
-                    </NativeSelect>
-                  </Label>
-                )}
-                {draft.kind === "task" && (
-                  <ReminderField
-                    busy={busy}
-                    due={draft.due}
-                    change={(value) => field("due", value)}
-                  />
-                )}
-              </>
+              <EditorFields
+                {...{
+                  draft,
+                  items,
+                  projects,
+                  busy,
+                  panel,
+                  editing,
+                  converting,
+                }}
+                onChange={(next) => {
+                  setLocalError("");
+                  onChange(next);
+                }}
+              />
             )}
             {draft.url && /^https:\/\//i.test(draft.url) && (
               <a href={draft.url} target="_blank" rel="noreferrer">
@@ -308,6 +243,13 @@ export function EditorModal({
                 </Button>
               )}
             </div>
+            {review && (
+              <ConfirmAccess
+                preview={review.preview}
+                cancel={() => setReview(null)}
+                confirm={() => void confirm()}
+              />
+            )}
             {discard && (
               <DiscardConfirmation
                 cancel={() => setDiscard(false)}

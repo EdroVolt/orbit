@@ -1,4 +1,5 @@
 import type { Request, Response, Router } from "express";
+import { decideAccess } from "../privacyChanges.ts";
 import { z } from "zod";
 import { accessPolicy, privacyReady, restrict, workView } from "../privacy.ts";
 import { WORK_KINDS } from "../../shared/constants.ts";
@@ -8,6 +9,7 @@ import {
   itemInputSchema,
   workPatchSchema,
   type OrbitRecord,
+  type AccessPreview,
 } from "../../shared/contracts.ts";
 import type { ItemStore } from "../store.ts";
 
@@ -16,12 +18,18 @@ const workCreate = z.strictObject(mcpRecordInputShape);
 export function registerItemRoutes(api: Router, store: ItemStore): void {
   const { db, get, save } = store;
 
-  api.get("/items", (_req, res) =>
-    res.json(
+  api.get(
+    "/items",
+    guarded(false, (_req, _res, policy) =>
       db
         .prepare("SELECT data FROM items ORDER BY rowid DESC")
         .all()
-        .map((r) => JSON.parse(String(r.data)) as OrbitRecord),
+        .map((row) => {
+          const item = JSON.parse(String(row.data)) as OrbitRecord;
+          return item.kind === "message"
+            ? item
+            : { ...item, access: policy.describe(item) };
+        }),
     ),
   );
 
@@ -32,7 +40,7 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
       req: Request,
       res: Response,
       policy: ReturnType<typeof accessPolicy>,
-    ) => OrbitRecord | OrbitRecord[] | Response,
+    ) => OrbitRecord | OrbitRecord[] | AccessPreview | Response,
   ) {
     return (req: Request, res: Response) => {
       db.exec(
@@ -116,6 +124,7 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     res: Response,
     policy: ReturnType<typeof accessPolicy>,
     assistant = false,
+    previewOnly = false,
   ) {
     const id = req.params.id;
     const old = id ? get(id) : null;
@@ -155,6 +164,15 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     ) {
       return res.status(400).send("Invalid project");
     }
+    const recordId = old?.id || crypto.randomUUID();
+    const change = (req.body as Record<string, unknown>).privacyChange;
+    const decision =
+      !assistant && (previewOnly || change !== undefined)
+        ? decideAccess(store, policy, old, v, recordId, change, previewOnly)
+        : null;
+    if (decision && "error" in decision)
+      return res.status(409).send(decision.error);
+    if (decision && "preview" in decision) return decision.preview;
     const saved = save({
       ...v,
       completedAt:
@@ -163,12 +181,13 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
             ? old.completedAt
             : new Date().toISOString()
           : undefined,
-      id: old?.id || crypto.randomUUID(),
+      id: recordId,
       created: old?.created || new Date().toISOString(),
       updated: new Date().toISOString(),
     });
     // Existing owner clients cannot confirm a privacy expansion.
-    if (
+    if (decision) decision.apply();
+    else if (
       old &&
       ((old.kind === "message" && saved.kind !== "message") ||
         (!policy.visible(old) && policy.visible(saved)))
@@ -177,6 +196,10 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     return assistant ? workView(saved) : saved;
   }
 
+  api.post(
+    "/privacy/preview/:id",
+    guarded(false, (req, res, policy) => write(req, res, policy, false, true)),
+  );
   api.post("/items", guarded(false, write));
   api.patch("/items/:id", guarded(false, write));
   api.post(

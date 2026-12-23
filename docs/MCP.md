@@ -36,6 +36,12 @@ The bridge lists and creates through `/api/work` and edits through `/api/work/:i
 
 This boundary covers Orbit's MCP tools. Assistant names are self-reported. Separate permission to use the owner's browser, local HTTP API, shell or files can expose owner data. Remove the Orbit entry to disconnect. Previously shared content cannot be recalled.
 
+### Owner controls
+
+Choose Assistant access when creating or editing a project, task, decision or update. A private project keeps all its records private. Selecting Private on an individual record keeps it private even if its project later opens. Moving private work keeps it private by default. To share it, select Allow assistants or Use project setting, save and review the affected titles. Cancel to keep editing. If the content or access changes during review, refresh before trying again.
+
+Settings → Privacy & assistants → Preview assistant access loads a local snapshot from the same work endpoint as the bridge. Search titles, projects and notes or open a result to edit it. Refresh for changes made on another device. Hiding a record does not remove copies already shared.
+
 ### Upgrade and recovery
 
 Hold production deployment until Phase 1 is verified. Stop all older servers and bridges before upgrading. Make and verify a consistent SQLite backup. Preview matches locally with `previewPrivacy` on a copy. Schema 4 adds policy tables without rewriting items. Existing tasks pause assistant operations and handoffs (HTTP 503) until the approved review workflow calls `applyPrivacy` with the preview revision. These functions are internal. The owner review UI comes later.
