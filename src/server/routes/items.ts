@@ -145,7 +145,7 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
   ) {
     const id = req.params.id;
     const old = id ? get(id) : null;
-    if (id && !old) return res.sendStatus(404);
+    if (id && (!old || old.id !== id)) return res.sendStatus(404);
     if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
       return res.status(400).send("Check the title, date and notes.");
     }
@@ -211,7 +211,11 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     });
     // Existing owner clients cannot confirm a privacy expansion.
     if (decision) decision.apply();
-    else if (old && !policy.visible(old) && policy.visible(saved))
+    else if (
+      old &&
+      ((old.kind === "message" && saved.kind !== "message") ||
+        (!policy.visible(old) && policy.visible(saved)))
+    )
       restrict(db, saved.id);
     return assistant ? workView(saved) : saved;
   }
@@ -284,15 +288,18 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
 
   api.delete("/items/:id", (req, res) => {
     const id = req.params.id || "";
-    if (
-      db
-        .prepare("SELECT id FROM items WHERE json_extract(data,'$.project')=?")
-        .get(id)
-    ) {
-      return res.status(409).send("Move linked records first.");
-    }
     db.exec("BEGIN IMMEDIATE");
     try {
+      if (
+        db
+          .prepare(
+            "SELECT id FROM items WHERE json_extract(data,'$.project')=?",
+          )
+          .get(id)
+      ) {
+        db.exec("ROLLBACK");
+        return res.status(409).send("Move linked records first.");
+      }
       unlink(db, id);
       db.prepare("DELETE FROM items WHERE id=?").run(id);
       db.prepare("DELETE FROM item_privacy WHERE id=?").run(id);
