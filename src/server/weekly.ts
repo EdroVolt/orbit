@@ -7,16 +7,7 @@ import { readExceptions } from "./exceptions.ts";
 import { firstDay, localChoices } from "../shared/time.ts";
 import { reviewTime, type WeeklyRow } from "../shared/weekly.ts";
 
-type Ledger = Record<
-  string,
-  { revision: number; completed?: boolean; postponed?: number; sent?: boolean }
->;
-function read(db: DatabaseSync): Ledger {
-  const row = db
-    .prepare("SELECT value FROM preferences WHERE name='weeklyReviews'")
-    .get();
-  return row ? JSON.parse(String(row.value)) : {};
-}
+import { storedReviews as read, type Ledger } from "./weeklyStorage.ts";
 function write(db: DatabaseSync, state: Ledger, now: number) {
   for (const [key, value] of Object.entries(state)) {
     if (
@@ -38,6 +29,7 @@ export function weeklyRows(db: DatabaseSync, now = Date.now()): WeeklyRow[] {
     current = firstDay(now, time),
     items = exceptions.items;
   const ledger = read(db);
+  if (!ledger) return [];
   const weeks = new Set([
     current.toString(),
     current.subtract({ days: 7 }).toString(),
@@ -95,6 +87,9 @@ export function registerWeekly(api: Router, db: DatabaseSync) {
     const { week, revision, zone, expectedDue, postpone, offset } = parsed.data;
     db.exec("BEGIN IMMEDIATE");
     try {
+      const state = read(db);
+      if (!state || !readExceptions(db))
+        return res.status(503).send("Weekly reviews need recovery.");
       const now = Date.now(),
         row = weeklyRows(db, now).find((r) => r.week === week);
       if (
@@ -105,7 +100,7 @@ export function registerWeekly(api: Router, db: DatabaseSync) {
         row.due !== expectedDue
       )
         return res.status(409).send("Review changed. Reload and try again.");
-      const state = read(db);
+
       if (postpone) {
         if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(postpone))
           return res.status(400).send("Enter workspace time.");
@@ -156,35 +151,37 @@ export function claimWeekly(db: DatabaseSync, now: number) {
     );
     if (!rows.length) return;
     const ledger = read(db);
+    if (!ledger) return;
+    const claim = crypto.randomUUID();
     for (const row of rows)
       ledger[row.week] = {
         ...ledger[row.week],
-        revision: row.revision + 1,
+        revision: row.revision,
+        claim,
         sent: true,
       };
     write(db, ledger, now);
     db.exec("COMMIT");
-    return rows;
+    return rows.map((row) => ({ ...row, claim }));
   } finally {
     if (db.isTransaction) db.exec("ROLLBACK");
   }
 }
 export function releaseWeekly(
   db: DatabaseSync,
-  rows: WeeklyRow[],
+  rows: (WeeklyRow & { claim: string })[],
   now: number,
 ) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const ledger = read(db);
+    if (!ledger) return;
     for (const row of rows) {
       const entry = ledger[row.week];
-      if (entry?.sent && entry.revision === row.revision + 1)
-        ledger[row.week] = {
-          ...entry,
-          revision: entry.revision + 1,
-          sent: false,
-        };
+      if (entry?.sent && entry.claim && entry.claim === row.claim) {
+        entry.sent = false;
+        delete entry.claim;
+      }
     }
     write(db, ledger, now);
     db.exec("COMMIT");

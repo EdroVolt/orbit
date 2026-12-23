@@ -55,3 +55,5 @@ Travel mode never moves the weekly reminder. Scheduled times shift forward acros
 GET /api/plan includes weekly rows when enabled. POST /api/weekly-review takes week, zone, revision, expectedDue and postpone. Use null to complete or a local date and minute with a separate offset to postpone. A stale request returns 409. The owner-only weeklyEnabledAt and weeklyReviews preferences require no schema migration. State older than 90 days is pruned on writes except for pending postponements. No review information goes to assistant tools.
 
 Before rollback, turn off weekly reminders and restore the previous client, service worker and server together. Older builds ignore the separate preferences. Test backups in isolation. Restoring a snapshot from before a push was reserved could make that reminder eligible again. Check the restored week before enabling delivery.
+
+Weekly push reservations use private claim IDs. Only user actions change the review revision. Invalid review records or schedule exceptions pause weekly reminders and block review edits with HTTP 503. Verify recovery in isolation before resuming.

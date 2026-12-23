@@ -374,6 +374,23 @@ test("CRUD, project links, origin protection and restart", async () => {
       (await changeReview({ ...action, postpone: "2000-01-01T11:00" })).status,
       400,
     );
+    const damaged = new DatabaseSync(join(dir, "orbit.db"));
+    try {
+      damaged.exec(
+        "PRAGMA busy_timeout=5000; INSERT INTO preferences(name,value) VALUES('weeklyReviews','{')",
+      );
+      assert.deepEqual(await reviewRows(), []);
+      assert.equal((await changeReview(action)).status, 503);
+      assert.equal(
+        damaged
+          .prepare("SELECT value FROM preferences WHERE name='weeklyReviews'")
+          .get().value,
+        "{",
+      );
+      damaged.exec("DELETE FROM preferences WHERE name='weeklyReviews'");
+    } finally {
+      damaged.close();
+    }
     const results = await Promise.all([
       changeReview(action),
       changeReview(action),

@@ -224,3 +224,36 @@ test("unavailable exceptions prevent weekly claims without consuming the reminde
   put("scheduleExceptions", { revision: 1, items: [] });
   assert.equal(claimWeekly(db, due)?.length, 1);
 });
+
+test("weekly claims leave edits current and stale rejections cannot release a retry", (t) => {
+  const { db } = fixture(t);
+  const initial = weeklyRows(db, due)[0];
+  const first = claimWeekly(db, due);
+  assert.equal(weeklyRows(db, due)[0].revision, initial.revision);
+  releaseWeekly(db, first, due);
+  assert.equal(weeklyRows(db, due)[0].revision, initial.revision);
+  const second = claimWeekly(db, due);
+  assert.notEqual(second[0].claim, first[0].claim);
+  releaseWeekly(db, first, due);
+  assert.equal(claimWeekly(db, due), undefined);
+});
+test("invalid weekly records never generate or release claims", (t) => {
+  const { db, put } = fixture(t);
+  const rows = claimWeekly(db, due);
+  for (const value of [
+    { bad: { revision: 1 } },
+    { "2027-01-03": { revision: -1 } },
+    { "2027-01-03": { revision: 1, sent: "yes" } },
+  ]) {
+    put("weeklyReviews", value);
+    assert.deepEqual(weeklyRows(db, due), []);
+    assert.equal(claimWeekly(db, due), undefined);
+    releaseWeekly(db, rows, due);
+    assert.equal(
+      db
+        .prepare("SELECT value FROM preferences WHERE name='weeklyReviews'")
+        .get().value,
+      JSON.stringify(value),
+    );
+  }
+});
