@@ -584,6 +584,11 @@ test("CRUD, project links, origin protection and restart", async () => {
       "rules",
       "work",
       "push/test",
+      "workspace-time",
+      "working-schedule",
+      "schedule-exception",
+      "travel",
+      "weekly-review",
     ])
       assert.equal((await api(path, "POST")).status, 503);
     assert.equal((await api("work")).status, 503);
