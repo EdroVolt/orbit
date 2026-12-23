@@ -155,7 +155,7 @@ server.registerTool(
   respond(async (args) => {
     if (args.project && args.kind === "project") throw Error();
     if (args.due && args.kind !== "task") throw Error();
-    const item = await request("/api/items", "POST", args);
+    const item = await request("/api/work", "POST", args);
     if (!isWorkRecord(item)) throw Error();
     return summary(item);
   }),

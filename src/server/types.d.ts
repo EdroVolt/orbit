@@ -21,9 +21,17 @@ declare module "node:fs" {
   ): string | undefined;
 }
 
+declare module "node:crypto" {
+  export function createHash(algorithm: "sha256"): {
+    update(data: string): void;
+    digest(encoding: "hex"): string;
+  };
+}
+
 declare module "node:sqlite" {
   export interface StatementSync {
     get(...params: unknown[]): Record<string, unknown> | undefined;
+    iterate(...params: unknown[]): Iterable<Record<string, unknown>>;
     all(...params: unknown[]): Array<Record<string, unknown>>;
     run(...params: unknown[]): {
       changes: number | bigint;

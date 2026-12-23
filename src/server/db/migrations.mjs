@@ -1,5 +1,5 @@
 // SQLite schema migrations for Orbit.
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export function migrate(db) {
   db.exec(
@@ -43,6 +43,24 @@ export function migrate(db) {
  history TEXT, resume TEXT, page TEXT, trail TEXT NOT NULL DEFAULT '[]',
  scanned INTEGER NOT NULL DEFAULT 0
  ); PRAGMA user_version=3;`);
+    }
+    if (current < 4) {
+      db.exec(`
+        CREATE TABLE privacy_state(
+          singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+          ready INTEGER NOT NULL CHECK(ready IN (0,1))
+        );
+        INSERT INTO privacy_state SELECT 1, NOT EXISTS(
+          SELECT 1 FROM items WHERE json_extract(data,'$.kind')='task'
+        );
+        CREATE TABLE item_privacy(
+          id TEXT PRIMARY KEY,
+          restricted INTEGER NOT NULL DEFAULT 0 CHECK(restricted IN (0,1)),
+          evidence TEXT CHECK(evidence IN ('strong','moderate')),
+          reviewed INTEGER NOT NULL DEFAULT 0 CHECK(reviewed IN (0,1))
+        );
+        PRAGMA user_version=4;
+      `);
     }
     db.exec("COMMIT");
   } catch (error) {

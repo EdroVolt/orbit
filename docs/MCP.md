@@ -30,7 +30,19 @@ For ongoing use add this rule to the selected project's assistant instructions.
 
 > At session start, read the project's Orbit summaries. At handoff, record one concise update and any distinct decisions with rationale. Look for duplicates first. Include only high-level work details. Omit secrets and message content.
 
-The tools provide explicit reads and scoped work updates only. They read from `/api/work` and write via `/api/items` and `/api/work/:id`, enforcing server-side inbox exclusion. They never import previous sessions or modify inbox messages. Connected clients can read summaries across projects, including details copied into tasks. Assistant names are self-reported. Remove the orbit entry to disconnect. Test without accounts using `node --test tests/mcp.test.mjs`.
+## Assistant visibility
+
+The bridge lists and creates through `/api/work` and edits through `/api/work/:id`. The server filters before search, ranking, briefing and handoff counts. It rechecks writes against the current project and destination. Messages, private records, unresolved strong matches and invalid project links stay hidden. Standalone work and new projects default to visible. Private projects override child access. Existing owner clients preserve restrictions when moving work out of a private project or converting a message. Review titles and notes before sharing. Visible text can contain information copied manually from other sources.
+
+This boundary covers Orbit's MCP tools. Assistant names are self-reported. Separate permission to use the owner's browser, local HTTP API, shell or files can expose owner data. Remove the Orbit entry to disconnect. Previously shared content cannot be recalled.
+
+### Upgrade and recovery
+
+Hold production deployment until Phase 1 is verified. Stop all older servers and bridges before upgrading. Make and verify a consistent SQLite backup. Preview matches locally with `previewPrivacy` on a copy. Schema 4 adds policy tables without rewriting items. Existing tasks pause assistant operations and handoffs (HTTP 503) until the approved review workflow calls `applyPrivacy` with the preview revision. These functions are internal. The owner review UI comes later.
+
+A matching provider and HTTPS link flags a task for temporary protection. Either signal alone flags it for review without restricting access. A changed task invalidates the preview. An interrupted transaction leaves access paused. Retry with a fresh preview. For recovery, stop services, restore a verified snapshot in isolation and reapply the current schema and any later privacy decisions before reconnecting assistants. Never serve a restored copy with an older bridge or server. Restart all clients together.
+
+Run `node --test tests/privacy.test.mjs tests/mcp.test.mjs tests/e2e.test.mjs` with synthetic fixtures.
 
 ## Available MCP tools
 
