@@ -56,6 +56,9 @@ export function exceptionIssue(item: Exception, items: Exception[]) {
   }
   return "";
 }
+export function orderedExceptions(items: Exception[]) {
+  return [...items].sort((a, b) => a.start.localeCompare(b.start));
+}
 export function resolveDay(
   date: Temporal.PlainDate,
   schedule: Schedule,
