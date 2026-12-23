@@ -83,3 +83,13 @@ test("off-day repair tracks validation without discarding saved hours", () => {
     assert.deepEqual(scheduleSchema.parse(schedule).templates[0].days[5], day);
   }
 });
+
+test("invalid draft hours cannot overwrite other working days", () => {
+  const days = structuredClone(regular.templates[0].days);
+  days[1].periods = [{ start: "10:00", end: "13:00" }];
+  for (const start of ["", "12:00:00", "24:00", "14:00"]) {
+    days[0].periods = [{ start, end: "13:00" }];
+    assert.equal(copyHours(days, 0), days);
+    assert.equal(days[1].periods[0].start, "10:00");
+  }
+});

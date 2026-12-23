@@ -14,12 +14,14 @@ export function nextScheduleName(templates: Schedule["templates"]) {
   while (names.has("schedule " + n)) n++;
   return "Schedule " + n;
 }
+export const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function periodIssue(
   periods: Schedule["templates"][number]["days"][number]["periods"],
 ) {
   let previous = "";
   for (const { start, end } of periods) {
-    if (!start || !end) return "Enter a start and end time.";
+    if (!clockPattern.test(start) || !clockPattern.test(end))
+      return "Enter a start and end time.";
     if (start >= end || start < previous)
       return "Enter periods in order, with each end after its start and no overlaps.";
     previous = end;
@@ -56,6 +58,12 @@ export function copyHours(
   days: Schedule["templates"][number]["days"],
   source: number,
 ) {
+  if (
+    !days[source]?.working ||
+    !days[source].periods.length ||
+    periodIssue(days[source].periods)
+  )
+    return days;
   return days.map((day) =>
     day.working
       ? { ...day, periods: structuredClone(days[source].periods) }

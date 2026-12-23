@@ -32,7 +32,7 @@ export function Hours({
 }) {
   const name = weekdays[index];
   const { periods, working } = day;
-  const repair = !working && !!periodIssue(periods);
+  const issue = periodIssue(periods);
   const set = (next: typeof periods) => update({ ...day, periods: next });
   return (
     <div className="border-b py-2">
@@ -44,18 +44,20 @@ export function Hours({
           />
           {name}
         </Label>
-        {working || repair ? (
+        {working || periods.length > 0 ? (
           <Collapsible
-            key={String(repair)}
-            defaultOpen={repair}
+            key={String(working)}
+            defaultOpen={!working && !!issue}
             className="min-w-0 flex-1 group"
           >
             <CollapsibleTrigger
               aria-label={name + " hours"}
               className="cursor-pointer text-left after:content-['▾'] after:ml-1 text-sm py-1"
             >
-              {repair
-                ? "Day off · Fix or remove hours"
+              {!working
+                ? issue
+                  ? "Day off · Fix or remove hours"
+                  : "Day off · Saved hours"
                 : periods.length
                   ? periods
                       .map((p) => (p.start || "…") + "–" + (p.end || "…"))
@@ -65,7 +67,10 @@ export function Hours({
             <CollapsibleContent>
               <div className="grid gap-3 py-2 max-sm:-ml-35">
                 {periods.map((p, i) => (
-                  <div key={i} className="flex gap-1 items-end">
+                  <div
+                    key={periods.length + ":" + i}
+                    className="flex gap-1 items-end"
+                  >
                     {(["start", "end"] as const).map((k) => (
                       <Label key={k} className="grid min-w-0 gap-1">
                         {k === "start" ? "Start" : "End"}
@@ -105,7 +110,12 @@ export function Hours({
                       Add period
                     </Button>
                     {periods.length > 0 && (
-                      <Button size="sm" variant="secondary" onClick={copy}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={!!issue}
+                        onClick={copy}
+                      >
                         Copy to all working days
                       </Button>
                     )}
