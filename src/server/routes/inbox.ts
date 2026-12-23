@@ -1,3 +1,4 @@
+import { unlink } from "../inboxLinks.ts";
 import type { Router } from "express";
 import { category } from "../../shared/brief.ts";
 import {
@@ -35,6 +36,7 @@ export function registerInboxRoutes(api: Router, store: ItemStore): void {
         } else if (item.archived) {
           const stamp = Date.parse(item.updated || item.created || "");
           if (Number.isFinite(stamp) && stamp < cutoff) {
+            unlink(db, item.id);
             db.prepare("DELETE FROM items WHERE id=?").run(item.id);
             deleted++;
           }

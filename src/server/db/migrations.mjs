@@ -1,5 +1,5 @@
 // SQLite schema migrations for Orbit.
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export function migrate(db) {
   db.exec(
@@ -60,6 +60,18 @@ export function migrate(db) {
           reviewed INTEGER NOT NULL DEFAULT 0 CHECK(reviewed IN (0,1))
         );
         PRAGMA user_version=4;
+      `);
+    }
+    if (current < 5) {
+      db.exec(`
+        CREATE TABLE inbox_links(
+          request TEXT PRIMARY KEY,
+          fingerprint TEXT,
+          task TEXT UNIQUE,
+          message TEXT
+        );
+        CREATE INDEX inbox_links_message ON inbox_links(message);
+        PRAGMA user_version=5;
       `);
     }
     db.exec("COMMIT");

@@ -108,6 +108,10 @@ export function Mailbox({
           </Button>
           {confirmPurge ? (
             <>
+              <span>
+                Deleting archived messages removes their private links. Tasks
+                are kept.
+              </span>
               <Button
                 variant="plain"
                 type="button"

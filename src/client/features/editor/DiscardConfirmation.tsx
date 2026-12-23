@@ -8,9 +8,11 @@ import {
   AlertDialogFooter,
 } from "../../components/ui/alert-dialog.tsx";
 export function DiscardConfirmation({
+  linked,
   cancel,
   discard,
 }: {
+  linked: boolean;
   cancel: () => void;
   discard: () => void;
 }) {
@@ -22,7 +24,9 @@ export function DiscardConfirmation({
       }}
     >
       <AlertDialogContent>
-        <AlertDialogTitle>Discard message edits?</AlertDialogTitle>
+        <AlertDialogTitle>
+          {linked ? "Discard linked task?" : "Discard message edits?"}
+        </AlertDialogTitle>
         <AlertDialogDescription>
           Returning to the message will discard your unsaved changes.
         </AlertDialogDescription>

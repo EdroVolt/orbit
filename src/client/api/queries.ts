@@ -1,3 +1,4 @@
+import { linkedPayload } from "../features/editor/linkedTask.ts";
 import {
   QueryClient,
   useMutation,
@@ -205,11 +206,13 @@ export function useSaveItemMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (item: DraftRecord) =>
-      apiFetch<OrbitRecord>(
-        "items" + (item.id ? "/" + encodeURIComponent(item.id) : ""),
-        item.id ? "PATCH" : "POST",
-        item,
-      ),
+      item.link
+        ? apiFetch<OrbitRecord>("inbox/tasks", "POST", linkedPayload(item))
+        : apiFetch<OrbitRecord>(
+            "items" + (item.id ? "/" + encodeURIComponent(item.id) : ""),
+            item.id ? "PATCH" : "POST",
+            item,
+          ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: orbitKeys.items });
       invalidateSecondary(queryClient);

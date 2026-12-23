@@ -1,3 +1,5 @@
+import { InboxLinks } from "./InboxLinks.tsx";
+import { linkedDraft } from "./linkedTask.ts";
 import { ConfirmAccess } from "./AccessField.tsx";
 import { useEditorSave } from "./useEditorSave.ts";
 import { EditorFields } from "./EditorFields.tsx";
@@ -63,10 +65,9 @@ export function EditorModal({
     setReview,
     localError,
     setLocalError,
-    converting,
     submit,
     confirm,
-  } = useEditorSave(draft, items, projects, onSave);
+  } = useEditorSave(draft, projects, onSave);
   useEffect(() => {
     setReview(null);
     setReader(null);
@@ -79,6 +80,13 @@ export function EditorModal({
   const leave = () => {
     setDiscard(false);
     setLocalError("");
+    if (draft?.link) {
+      const source = items.find((i) => i.id === draft.link?.message);
+      if (source) {
+        onChange(source);
+        return;
+      }
+    }
     if (reader) {
       onChange(reader);
       setReader(null);
@@ -86,7 +94,10 @@ export function EditorModal({
   };
   const close = () => {
     if (busy) return;
-    if (reader && messageChanged(reader, draft)) {
+    if (
+      (reader && messageChanged(reader, draft)) ||
+      (draft?.link && (draft.title || draft.notes || draft.due))
+    ) {
       setDiscard(true);
       return;
     }
@@ -142,13 +153,13 @@ export function EditorModal({
               draft={draft}
             />
             {displayAlert && <p role="alert">{displayAlert}</p>}
-            {converting && (
-              <p
-                role="note"
-                className="rounded-xl bg-[var(--tint)] p-3 text-sm"
-              >
-                Saving replaces this message with a private task.
-              </p>
+            {(reading || draft.kind === "task") && (
+              <InboxLinks
+                draft={original ?? draft}
+                items={items}
+                busy={busy}
+                change={onChange}
+              />
             )}
             {reading ? (
               <MessageReader draft={draft} projects={projects} />
@@ -161,7 +172,6 @@ export function EditorModal({
                   busy,
                   panel,
                   editing,
-                  converting,
                 }}
                 onChange={(next) => {
                   setLocalError("");
@@ -216,24 +226,16 @@ export function EditorModal({
                   <Trash2 />
                 </Button>
               )}
-              {draft.kind === "message" && (
+              {reading && original && (
                 <Button
                   type="button"
-                  variant={reading ? "default" : "secondary"}
                   size="sm"
-                  disabled={busy}
-                  onClick={() => {
-                    setConfirmDelete(false);
-                    onChange({
-                      ...draft,
-                      kind: "task",
-                      done: false,
-                      archived: false,
-                      triage: "Automatic",
-                    });
-                  }}
+                  disabled={busy || !original.messageRevision}
+                  onClick={() => onChange(linkedDraft(original))}
                 >
-                  Convert to task
+                  {original.linkedTasks?.length
+                    ? "Create another task"
+                    : "Create linked task"}
                 </Button>
               )}
               <span className="spacer" />
@@ -252,6 +254,7 @@ export function EditorModal({
             )}
             {discard && (
               <DiscardConfirmation
+                linked={!!draft.link}
                 cancel={() => setDiscard(false)}
                 discard={leave}
               />
@@ -264,6 +267,9 @@ export function EditorModal({
                 }}
               >
                 <DeleteConfirmation
+                  linked={
+                    !!draft.originalMessage || !!draft.linkedTasks?.length
+                  }
                   id={draft.id}
                   busy={busy}
                   deleting={deleting}

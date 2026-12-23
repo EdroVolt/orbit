@@ -1,3 +1,4 @@
+import { linkedPayload } from "./linkedTask.ts";
 import { useState } from "react";
 import { accessChoice } from "./AccessField.tsx";
 import { apiFetch } from "../../api/client.ts";
@@ -8,7 +9,6 @@ import type {
 } from "../../../shared/contracts.ts";
 export function useEditorSave(
   draft: DraftRecord | null,
-  items: OrbitRecord[],
   projects: OrbitRecord[],
   onSave: (draft: DraftRecord) => Promise<boolean | void> | boolean | void,
 ) {
@@ -19,27 +19,24 @@ export function useEditorSave(
   } | null>(null);
   const [localError, setLocalError] = useState("");
 
-  const converting =
-    draft?.kind === "task" &&
-    !!draft.id &&
-    !draft.access &&
-    items.some((i) => i.id === draft.id && i.kind === "message");
   async function submit() {
     if (!draft || saving || review) return;
     setSaving(true);
     setLocalError("");
     try {
-      if (draft.kind === "message" || converting) {
+      if (draft.kind === "message") {
         await onSave(draft);
         return;
       }
       const { privacyChange, expansion } = accessChoice(draft, projects);
       const payload = { ...draft, privacyChange };
-      if (expansion && draft.id) {
+      if (expansion && (draft.id || draft.link)) {
         const preview = await apiFetch<AccessPreview>(
-          "privacy/preview/" + encodeURIComponent(draft.id),
+          draft.link
+            ? "inbox/tasks/preview"
+            : "privacy/preview/" + encodeURIComponent(draft.id || ""),
           "POST",
-          payload,
+          draft.link ? linkedPayload(payload) : payload,
         );
         setReview({ preview, payload });
       } else await onSave(payload);
@@ -75,7 +72,6 @@ export function useEditorSave(
     setReview,
     localError,
     setLocalError,
-    converting,
     submit,
     confirm,
   };

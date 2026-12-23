@@ -117,9 +117,18 @@ export interface AccessPreview {
 }
 export type OrbitRecord = z.infer<typeof orbitRecordSchema> & {
   access?: OwnerAccess;
+  originalMessage?: string;
+  linkedTasks?: string[];
+  messageRevision?: string;
 };
 
 export interface DraftRecord extends Omit<OrbitRecord, "id"> {
+  link?: {
+    message: string;
+    revision: string;
+    request: string;
+    archive: boolean;
+  };
   visibility?: Visibility;
   privacyChange?: {
     mode: Visibility;
