@@ -123,6 +123,35 @@ test("CRUD, project links, origin protection and restart", async () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
+    const schedules = async () =>
+      (await (await fetch(base + "/api/plan")).json()).schedule;
+    const initialSchedule = await schedules();
+    assert.equal(initialSchedule.revision, 0);
+    const postSchedule = (data) =>
+      fetch(base + "/api/working-schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+    assert.equal(
+      (await postSchedule({ ...initialSchedule, active: 1 })).status,
+      400,
+    );
+    const modified = structuredClone(initialSchedule);
+    modified.templates.push({
+      ...structuredClone(initialSchedule.templates[0]),
+      name: "Short week",
+    });
+    modified.active = 1;
+    modified.templates[1].days[4].working = false;
+    modified.review.day = 3;
+    modified.review.time = "15:00";
+    const saves = await Promise.all([
+      postSchedule(modified),
+      postSchedule(modified),
+    ]);
+    assert.deepEqual(saves.map((r) => r.status).sort(), [200, 409]);
+    assert.deepEqual(await schedules(), { ...modified, revision: 1 });
     const settings = await readPlan();
     assert.equal(settings.zone, "Africa/Cairo");
     assert.equal(settings.weekStart, 0);
@@ -139,6 +168,7 @@ test("CRUD, project links, origin protection and restart", async () => {
     ]);
     assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 409]);
     assert.equal((await readPlan()).revision, 1);
+    assert.deepEqual(await schedules(), { ...modified, revision: 1 });
     const capture = (body) =>
       fetch(base + "/api/capture", {
         method: "POST",

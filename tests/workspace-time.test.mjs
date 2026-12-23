@@ -1,3 +1,5 @@
+import { regular } from "../src/shared/schedule.ts";
+import { readSchedule } from "../src/server/workspaceTime.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -111,6 +113,16 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
   db.prepare("INSERT INTO preferences VALUES('workspaceTime',?)").run(
     JSON.stringify(next),
   );
+  assert.deepEqual(readSchedule(db), regular);
+  const savedSchedule = structuredClone(regular);
+  savedSchedule.templates[0].days[0].periods.push({
+    start: "08:00",
+    end: "11:00",
+  });
+  savedSchedule.revision = 3;
+  db.prepare("INSERT INTO preferences VALUES('workingSchedule',?)").run(
+    JSON.stringify(savedSchedule),
+  );
   const file = join(dir, "snapshot.db");
   await backup(db, file);
   const dest = join(dir, "restored");
@@ -120,6 +132,7 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
   });
   try {
     assert.deepEqual(readTime(recovered), next);
+    assert.deepEqual(readSchedule(recovered), savedSchedule);
     assert.equal(privacyReady(recovered), false);
     for (const table of ["items", "routines", "reminders", "item_privacy"])
       assert.deepEqual(

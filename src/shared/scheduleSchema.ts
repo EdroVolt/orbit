@@ -1,0 +1,28 @@
+import { z } from "zod";
+import { clockPattern, scheduleIssue } from "./schedule.ts";
+const clock = z.string().regex(clockPattern, "Enter a start and end time.");
+const period = z.strictObject({ start: clock, end: clock });
+const workday = z.strictObject({
+  working: z.boolean(),
+  periods: z.array(period).max(12),
+});
+const template = z.strictObject({
+  name: z.string().trim().min(1, "Name each schedule.").max(48),
+  days: z.array(workday).length(7),
+});
+const shape = z.strictObject({
+  revision: z.number().int().nonnegative(),
+  active: z.number().int().nonnegative(),
+  templates: z.array(template).min(1).max(16),
+  review: z.strictObject({
+    day: z.number().int().min(0).max(6),
+    time: clock.nullable(),
+    off: z.enum(["previous", "next", "skip", "keep"]),
+    vacation: z.enum(["skip", "return"]),
+  }),
+});
+export type ScheduleData = z.infer<typeof shape>;
+export const scheduleSchema = shape.superRefine((value, ctx) => {
+  const message = scheduleIssue(value);
+  if (message) ctx.addIssue({ code: "custom", message });
+});
