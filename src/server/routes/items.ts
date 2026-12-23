@@ -168,7 +168,11 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
       updated: new Date().toISOString(),
     });
     // Existing owner clients cannot confirm a privacy expansion.
-    if (old && !policy.visible(old) && policy.visible(saved))
+    if (
+      old &&
+      ((old.kind === "message" && saved.kind !== "message") ||
+        (!policy.visible(old) && policy.visible(saved)))
+    )
       restrict(db, saved.id);
     return assistant ? workView(saved) : saved;
   }

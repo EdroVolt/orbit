@@ -95,12 +95,18 @@ test("migration blocks reads and writes, rejects stale previews and rolls back i
     ["d", "e"],
   );
   assert.equal((await call("work/a", "PATCH", { done: false })).status, 404);
-  db.exec("UPDATE item_privacy SET reviewed=1 WHERE id='b'");
+  db.exec(
+    "UPDATE item_privacy SET reviewed=1,evidence='moderate' WHERE id='b';UPDATE privacy_state SET ready=0",
+  );
   migrate(db);
   applyPrivacy(db, revision);
   assert.equal(
     db.prepare("SELECT reviewed FROM item_privacy WHERE id='b'").get().reviewed,
     1,
+  );
+  assert.equal(
+    db.prepare("SELECT evidence FROM item_privacy WHERE id='b'").get().evidence,
+    "moderate",
   );
   const restored = new DatabaseSync(path);
   try {
@@ -235,4 +241,24 @@ test("item deletion rolls back privacy cleanup on failure and releases linked co
   assert.equal(await remove(), 200);
   for (const table of ["items", "item_privacy", "activity"])
     assert.equal(db.prepare("SELECT 1 FROM " + table).get(), undefined);
+});
+
+test("converted messages stay restricted after the destination project opens", async (t) => {
+  const { store, db, seed } = fixture(t);
+  migrate(db);
+  seed("private", { kind: "project" });
+  seed("mail", { kind: "message" });
+  restrict(db, "private");
+  const call = await serve(t, store);
+  assert.equal(
+    (await call("items/mail", "PATCH", { kind: "task", project: "private" }))
+      .status,
+    200,
+  );
+  db.exec("UPDATE item_privacy SET restricted=0 WHERE id='private'");
+  assert.deepEqual(
+    (await (await call("work")).json()).map((item) => item.id),
+    ["private"],
+  );
+  assert.equal((await call("work/mail", "PATCH", { done: true })).status, 404);
 });
