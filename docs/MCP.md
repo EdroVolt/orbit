@@ -82,3 +82,7 @@ The installer adds project-local [Codex](https://developers.openai.com/codex/hoo
 The hook receives the client event on standard input. Only the source, a hash of the session ID scoped to the project, project ID and event type are posted to the loopback server. No transcript files are opened. If the server is unavailable, events are dropped. Sessions show first and last observed events, not elapsed work or continuous presence. The latest 200 sessions are shown and the next event prunes sessions untouched for 30 days. Only explicit orbit_record handoffs contain notes.
 
 To disable, remove just the hook.mjs commands in each local config or the orbit-activity block for Antigravity. Moving Orbit requires replacing absolute hook paths.
+
+## Assistant maintenance
+
+Set `ORBIT_ASSISTANT_PAUSE=1` on the server and restart to return HTTP 503 for all work requests and activity submissions. Owner review and activity history remain available. Approval cannot clear this switch. Restart with the variable removed or set to `0` after verification. Other values abort startup before opening storage. Normal privacy checks still apply. This switch leaves provider sync, routines, push, and owner routes active. Use the [offline rehearsal](PHASE-1.md) for copies.

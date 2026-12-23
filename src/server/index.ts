@@ -1,3 +1,4 @@
+import { assistantMaintenance } from "./maintenance.ts";
 import process from "node:process";
 import express, { type ErrorRequestHandler } from "express";
 import { activity } from "./activity.mjs";
@@ -21,9 +22,6 @@ const port = Number(process.env.PORT || 4321);
 const dir = process.env.ORBIT_DATA || "data";
 const backupDir = process.env.ORBIT_BACKUP_DIR || dir;
 
-const db = openDatabase(dir, backupDir);
-const store = createItemStore(db);
-
 const app = express();
 const api = express.Router();
 
@@ -31,6 +29,9 @@ app.use(createOriginGuard(port, process.env));
 app.use("/api", api);
 registerApiJsonMiddleware(api);
 
+assistantMaintenance(api, process.env.ORBIT_ASSISTANT_PAUSE);
+const db = openDatabase(dir, backupDir);
+const store = createItemStore(db);
 registerItemRoutes(api, store);
 registerInboxRoutes(api, store);
 activity(api, db, store.get);
