@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { readdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -123,6 +123,9 @@ test("server scans apply only selected clocks, deduplicate repeated hours and re
   );
   for (const item of tasks.filter((x) => x.title === "other"))
     assert.equal(new Date(item.due).getHours(), 1);
+  db.prepare("UPDATE preferences SET value=? WHERE name='travelMode'").run(
+    JSON.stringify(state, null, 2),
+  );
   const atReturn = new Date(trip.endsAt);
   assert.equal(plan.isQuiet(atReturn), quiet(hours, atReturn));
   assert.deepEqual(readTravel(db, +atReturn), { revision: 2, trip: null });
@@ -137,4 +140,41 @@ test("server scans apply only selected clocks, deduplicate repeated hours and re
     ).due,
     new Date(2027, 0, 6, 1, 30).toISOString(),
   );
+});
+
+test("invalid travel preferences pause timing without dropping snapshots or rewriting data", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "orbit-invalid-trip-"));
+  const db = new DatabaseSync(join(dir, "fixture.db"));
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const tasks = [];
+  const plan = routines({ get() {}, post() {}, delete() {} }, db, dir, (item) =>
+    tasks.push(item),
+  );
+  db.prepare("INSERT INTO routines VALUES(?,?,NULL)").run(
+    "personal",
+    JSON.stringify({ title: "Synthetic", days: "Daily", time: "00:00" }),
+  );
+  for (const raw of [
+    "{",
+    JSON.stringify({ ...state, trip: { ...trip, zone: "invalid" } }),
+    JSON.stringify({ ...state, trip: { ...trip, routineIds: null } }),
+  ]) {
+    db.prepare("INSERT OR REPLACE INTO preferences VALUES('travelMode',?)").run(
+      raw,
+    );
+    assert.equal(readTravel(db), undefined);
+    const now = new Date(2026, 10, 2, 12);
+    assert.equal(plan.isQuiet(now), true);
+    await plan.tick(now);
+    assert.equal(tasks.length, 0);
+    assert.ok(readdirSync(dir).includes("orbit-auto-2026-11-02.db"));
+    assert.equal(
+      db.prepare("SELECT value FROM preferences WHERE name='travelMode'").get()
+        .value,
+      raw,
+    );
+  }
 });

@@ -32,9 +32,11 @@ function write(db: DatabaseSync, state: Ledger, now: number) {
 export function weeklyRows(db: DatabaseSync, now = Date.now()): WeeklyRow[] {
   const schedule = readSchedule(db);
   if (!schedule.review.enabled) return [];
+  const exceptions = readExceptions(db);
+  if (!exceptions) return [];
   const time = readTime(db),
     current = firstDay(now, time),
-    items = readExceptions(db).items;
+    items = exceptions.items;
   const ledger = read(db);
   const weeks = new Set([
     current.toString(),

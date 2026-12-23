@@ -16,6 +16,7 @@ const start = Temporal.PlainDate.from("2027-01-03");
 const schedule = { ...regular, review: { ...regular.review, time: "15:00" } };
 const enabled = { ...schedule, review: { ...schedule.review, enabled: true } };
 const holiday = {
+  id: crypto.randomUUID(),
   kind: "holiday",
   name: "Closure",
   start: "2027-01-07",
@@ -86,7 +87,15 @@ function fixture(t) {
   put("weeklyEnabledAt", due - 86400000);
   put("travelMode", {
     revision: 1,
-    trip: { zone: "America/New_York", endsAt: null, presets: true },
+    trip: {
+      zone: "America/New_York",
+      home: defaults.zone,
+      returnDate: null,
+      quiet: false,
+      routineIds: [],
+      endsAt: null,
+      presets: true,
+    },
   });
   return { db, put };
 }
@@ -205,4 +214,13 @@ test("previous workday can fall before a Sunday week start without changing the 
   assert.equal(upcoming.end, "2027-01-16");
   assert.equal(claimWeekly(db, due)[0].week, upcoming.week);
   assert.equal(claimWeekly(db, due), undefined);
+});
+
+test("unavailable exceptions prevent weekly claims without consuming the reminder", (t) => {
+  const { db, put } = fixture(t);
+  put("scheduleExceptions", { revision: 1, items: [{}] });
+  assert.deepEqual(weeklyRows(db, due), []);
+  assert.equal(claimWeekly(db, due), undefined);
+  put("scheduleExceptions", { revision: 1, items: [] });
+  assert.equal(claimWeekly(db, due)?.length, 1);
 });

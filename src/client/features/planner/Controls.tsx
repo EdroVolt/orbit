@@ -1,3 +1,4 @@
+import { useWorkspace } from "../../app/WorkspaceContext.ts";
 import { activeTrip } from "../../../shared/travel.ts";
 import { Input } from "../../components/ui/input.tsx";
 import {
@@ -22,8 +23,9 @@ export function Controls({
   ) => Promise<boolean>;
 }) {
   const [posting, setPosting] = useState(false);
+  const { nowTick } = useWorkspace();
   if (!plan) return null;
-  const trip = activeTrip(plan.travel, Date.now());
+  const trip = activeTrip(plan.travel, nowTick);
   const submit = (path: string) => async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;

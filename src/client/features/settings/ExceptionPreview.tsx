@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Temporal } from "@js-temporal/polyfill";
-import { resolveDay, type Exception } from "../../../shared/exceptions.ts";
+import {
+  orderedExceptions,
+  resolveDay,
+  type Exception,
+} from "../../../shared/exceptions.ts";
 import type { Schedule } from "../../../shared/schedule.ts";
 import { Button } from "../../components/ui/button.tsx";
 export function Preview({
@@ -14,7 +18,7 @@ export function Preview({
 }) {
   const start = Temporal.PlainDate.from(item.start);
   const count = start.until(item.end).days + 1;
-  const items = [...others, item];
+  const items = orderedExceptions([...others, item]);
   const [page, setPage] = useState(0);
   const offset = Math.min(page, Math.floor((count - 1) / 7)) * 7;
   return (
