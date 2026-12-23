@@ -1,15 +1,15 @@
 # Phase 1 rollout review
 
-**Status — synthetic verification only. Production approval is pending.** This covers the cumulative privacy foundation, owner controls, linked inbox tasks and historical review. The live database has not been scanned. Real match counts, provider behavior and physical phone behavior remain unknown.
+**Status — synthetic verification only. Production approval is pending.** This covers the cumulative privacy foundation, owner controls, linked inbox tasks historical review and controlled release maintenance. The live database has not been scanned. Real match counts, provider behavior and physical phone behavior remain unknown.
 
 ## Owner decisions at rollout
 
 1. Review the stacked changes together. Retarget in order, rerun checks on each final head, and complete independent review and both protected checks before merging. Do not deploy intermediate branches.
 2. After authorization, freeze edits and stop servers, background writers and assistant bridges. Keep the complete original directory including any WAL files. Record the release commit and previous service configuration privately. Confirm free space and an owner-only parent directory outside Git, sync and retention paths. On Windows verify inherited ACLs.
-3. Run the offline rehearsal below. Stop for any mismatch. Keep the verified backup separate. Never point a server at the rehearsal files. Stage the matching client and server together. The rollout script only replaces client assets. Confirm service paths and set `ORBIT_ASSISTANT_PAUSE=1` before the first server start. Normal startup enables sync, push and scheduled work, so restart only under separate deployment approval. Verify HTTP 503 on work and hook submissions before classification.
+3. Run the offline rehearsal below. Stop for any mismatch. Keep the verified backup separate and never serve the rehearsal files. If writes resume, repeat the rehearsal during the deployment freeze. Stage matching assets and server from the approved commit. The rollout script replaces only client assets. Confirm explicit `ORBIT_DATA` and both switches below before the first authorized restart. Check the maintenance banner, health count, blocked writes and HTTP 503 for work and hook submissions before approval.
 4. On the coordinated release, open Settings → Privacy & assistants → Preview migration. Existing task databases pause work reads, writes and handoffs. A fresh empty database starts normally. The preview is local. Strong matches require both a recognized provider and its HTTPS link. A single or conflicting signal gets a review flag without automatic restriction. An email address in notes alone has no effect.
 5. Confirm the backup only after checking it and reconciling newer restrictions. **Apply and resume** makes eligible work available to policy previews. The independent server pause continues to block assistant traffic. Without that switch eligible work resumes immediately. Strong matches remain private. If a possible match should be private before any assistant sees it, keep bridges disconnected and protect it before reconnecting. Review later preserves the current state. A stale preview requires another check.
-6. Compare Preview assistant access against expected tasks, counts and handoffs. Check a private project, a private override and an authorized update. After owner sign-off, restart with the pause removed, test filtered reads and a controlled write, then reconnect only current bridges. The owner API, direct shell, browser and filesystem access are separate trust boundaries. Orbit cannot recall previously shared text.
+6. Compare Preview assistant access against expected records, counts and handoffs. Sample records without matching evidence. Run post-migration verification below and review the actual decisions before resuming services. The owner API, shell, browser and filesystem remain separate trust boundaries. Orbit cannot recall previously shared text.
 
 ## Offline rehearsal and synthetic release safety report
 
@@ -30,9 +30,38 @@ The command opens the source read-only and uses SQLite backup, including committ
 
 The JSON report exposes counts on success or a failing stage on exit 1. It cannot verify OS secrets, production permissions, service configuration, actual matches or external delivery. Review those separately before release. See [rehearsal tests](../tests/rehearse.test.mjs) and [maintenance behavior](MCP.md).
 
+## Controlled maintenance and restart
+
+Both flags accept only `1` or `0`. Unset means off. Set them in the actual service environment. Each transition requires a restart.
+
+| Stage | ORBIT_RELEASE_MAINTENANCE | ORBIT_ASSISTANT_PAUSE | Behavior |
+| --- | --- | --- | --- |
+| Verify | 1 | 1 | Require an explicit existing v3 or v6 workspace. Startup migrates schema. Owner reads, privacy review and permission-only corrections remain available. |
+| Resume background work | 0 | 1 | Ordinary edits, provider connections, sync, routines, snapshot rotation and push resume together. Work API and hook writes stay paused. |
+| Resume assistants | 0 | 0 | Normal policy enforcement. Reconnect current bridges only after owner sign-off. |
+
+Full maintenance alone also blocks assistant traffic. Existing owner and origin checks remain active. Provider connections, meetings and feeds may appear empty while provider setup is skipped. The banner indicates a server write freeze. Some edit controls remain visible and device-local preferences can still change. Offline captures are retained on HTTP 503 and may retry after the freeze. Close older tabs, check pending captures and refresh installed clients. Direct database writers and external scripts must remain stopped separately.
+
+### Post-migration gate
+
+After classification and corrections, before background work resumes, leave the workspace idle and run from the approved release with absolute paths.
+
+```text
+node src/cli/reconcile.mjs <verified-pre-phase-1.db> <migrated-orbit.db>
+```
+
+The [read-only check](../src/cli/reconcile.mjs) uses SQLite read transactions. Require exit 0 and `reconciled`. It checks v3 and v6 integrity, table inventory, all original rows, absence of invented links, completed approval, matching evidence and exclusion of unresolved strong matches. Pending counts can change after decisions. Inspect remaining moderate matches and owner permissions separately. A pass cannot establish whether a release decision reflects owner intent. Repeat after further privacy changes. Stop on any discrepancy or interruption. Never retry against a different baseline just to pass.
+
+After approval for the second stage, monitor import deduplication, reminders, routines and snapshot retention. Check phone and desktop records, offline captures and provider health. Before the final stage confirm the server still rejects work requests and hook posts. After the final restart verify filtered reads and a controlled write before reconnecting bridges.
+
+### Additional synthetic evidence
+
+- A second fixture populated all ten tables with 3,005 items across two projects, Arabic and English titles, completed and archived tasks, two devices, reminder history, activity, preferences and a daily routine. A fresh restore and retry after interrupted approval yielded 501 pending strong and 501 pending moderate matches. Evidence tampering and a same-count reminder change stopped verification.
+- Server restart tests covered blocked writes, permission-only changes preserving original fields, independent assistant pause and normal resumption. Synthetic browser checks covered the banner in both themes at 390 and 1224 pixels, keyboard navigation and the mobile preview. No real accounts, physical phone or production database were verified.
+
 ## Recovery
 
-Freeze writes, preserve the failed directory and stop the server on any missing record, stale decision, unexpected visible title or failed integrity check. Keep assistant clients offline. An interrupted classification rolls back and can be retried. For recovery, use the [restore procedure](../README.md) to publish a verified snapshot to a new directory. Orbit's restore command pauses assistant access on the restored copy. A manual file copy lacks this safeguard. Restore from the verified pre-release backup into another new directory without clearing reminders. Reconcile changes since backup, especially deliveries that could repeat. Open only with the current privacy-aware release and assistant pause enabled, reconcile post-snapshot changes, verify the review queue and repeat the owner checks. Never revert to a server that ignores privacy state. A backup acknowledgement in the UI is an owner assertion, not a backup operation.
+Freeze writes, preserve the failed directory and stop the server on any missing record, stale decision, unexpected visible title or failed integrity check. Keep assistant clients offline. An interrupted classification rolls back and can be retried. For recovery, use the [restore procedure](../README.md) to publish a verified snapshot to a new directory. Orbit's restore command pauses assistant access on the restored copy. A manual file copy lacks this safeguard. Restore from the verified pre-release backup into another new directory without clearing reminders. Reconcile changes since backup, especially deliveries that could repeat. Open only with the current privacy-aware release and both maintenance switches enabled, reconcile post-snapshot changes, verify the review queue and repeat the owner checks. Never revert to a server that ignores privacy state. A backup acknowledgement in the UI is an owner assertion, not a backup operation.
 
 ## Synthetic acceptance evidence
 

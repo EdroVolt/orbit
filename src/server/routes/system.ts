@@ -6,16 +6,7 @@ import { calendarDisabled, calendarEnabled } from "../auth.mjs";
 import { SCHEMA_VERSION } from "../db/migrations.mjs";
 import type { SyncController } from "../sync.ts";
 
-export function registerSystemRoutes(
-  api: Router,
-  options: {
-    db: DatabaseSync;
-    env: Record<string, string | undefined>;
-    syncState: SyncController;
-  },
-): void {
-  const { db, env, syncState } = options;
-
+export function registerHealth(api: Router, db: DatabaseSync) {
   api.get("/health", (_req, res) => {
     const row = db.prepare("SELECT COUNT(*) AS count FROM items").get();
     const payload: HealthResponse = {
@@ -26,7 +17,18 @@ export function registerSystemRoutes(
     };
     res.json(payload);
   });
+}
+export function registerSystemRoutes(
+  api: Router,
+  options: {
+    db: DatabaseSync;
+    env: Record<string, string | undefined>;
+    syncState: SyncController;
+  },
+): void {
+  const { db, env, syncState } = options;
 
+  registerHealth(api, db);
   api.get("/features", (_req, res) => {
     const status = syncState.getStatus();
     const payload: FeaturesState = {

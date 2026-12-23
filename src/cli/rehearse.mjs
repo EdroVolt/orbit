@@ -40,7 +40,7 @@ const columns = {
 function requireCheck(ok) {
   if (!ok) throw Error("Release check failed");
 }
-function integrity(db, version) {
+export function integrity(db, version) {
   requireCheck(
     db.prepare("PRAGMA user_version").get().user_version === version,
   );
@@ -49,7 +49,7 @@ function integrity(db, version) {
   );
   requireCheck(!db.prepare("PRAGMA foreign_key_check").get());
 }
-function tables(db) {
+export function tables(db) {
   return db
     .prepare(
       "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name",
@@ -113,6 +113,20 @@ function simulate(original, db) {
   return { counts, strong, moderate: before.matches.length - strong };
 }
 
+export function validateSource(original) {
+  integrity(original, 3);
+  requireCheck(isDeepStrictEqual(tables(original), Object.keys(keys).sort()));
+  for (const [table, fields] of Object.entries(columns))
+    original.prepare("SELECT " + fields + " FROM " + table + " LIMIT 0").all();
+  requireCheck(
+    !original
+      .prepare(
+        "SELECT 1 FROM items WHERE id IS NULL OR json_extract(data,'$.id') IS NOT id OR json_type(data,'$.kind') IS NOT 'text' LIMIT 1",
+      )
+      .get(),
+  );
+}
+
 export async function rehearse(input, destination) {
   let stage = "inputs";
   try {
@@ -122,21 +136,7 @@ export async function rehearse(input, destination) {
     const original = new DatabaseSync(input, { readOnly: true });
     try {
       stage = "source";
-      integrity(original, 3);
-      requireCheck(
-        isDeepStrictEqual(tables(original), Object.keys(keys).sort()),
-      );
-      for (const [table, fields] of Object.entries(columns))
-        original
-          .prepare("SELECT " + fields + " FROM " + table + " LIMIT 0")
-          .all();
-      requireCheck(
-        !original
-          .prepare(
-            "SELECT 1 FROM items WHERE id IS NULL OR json_extract(data,'$.id') IS NOT id OR json_type(data,'$.kind') IS NOT 'text' LIMIT 1",
-          )
-          .get(),
-      );
+      validateSource(original);
       stage = "backup";
       mkdirSync(destination, { mode: 0o700 });
       const file = join(destination, "pre-phase-1.db");

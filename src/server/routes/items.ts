@@ -17,7 +17,11 @@ import type { ItemStore } from "../store.ts";
 
 const workCreate = z.strictObject(mcpRecordInputShape);
 
-export function registerItemRoutes(api: Router, store: ItemStore): void {
+export function registerItemRoutes(
+  api: Router,
+  store: ItemStore,
+  maintenance = false,
+): void {
   const { db, get, save } = store;
   registerPrivacyReview(api, store);
 
@@ -199,6 +203,21 @@ export function registerItemRoutes(api: Router, store: ItemStore): void {
     if (decision && "error" in decision)
       return res.status(409).send(decision.error);
     if (decision && "preview" in decision) return decision.preview;
+    if (maintenance) {
+      const previous = itemInputSchema.safeParse(old);
+      if (
+        !old ||
+        !previous.success ||
+        !decision ||
+        !("apply" in decision) ||
+        JSON.stringify(previous.data) !== JSON.stringify(v)
+      )
+        return res
+          .status(503)
+          .send("Release maintenance. Save privacy changes separately.");
+      decision.apply();
+      return old;
+    }
     const saved = save({
       ...v,
       completedAt:

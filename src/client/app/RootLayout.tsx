@@ -212,7 +212,31 @@ export function RootLayout() {
             </Button>
           </nav>
           <article>
-            {page !== "Settings" &&
+            {workspace.features.releaseMaintenance ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--tint)] p-3 text-sm"
+              >
+                <div className="flex-1 min-w-48">
+                  <strong>Release maintenance</strong>
+                  <p>
+                    Only privacy changes are available. Assistants, sync,
+                    routines and reminders are paused.
+                  </p>
+                </div>
+                {page !== "Settings" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => go("Settings")}
+                  >
+                    Review privacy
+                  </Button>
+                )}
+              </div>
+            ) : (
+              page !== "Settings" &&
               workspace.items.some((item) => item.access?.paused) && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--tint)] p-3 text-sm">
                   <span>Assistant access is paused for a privacy review.</span>
@@ -225,7 +249,8 @@ export function RootLayout() {
                     Review privacy
                   </Button>
                 </div>
-              )}
+              )
+            )}
             {alertMessage && !draft && <p role="alert">{alertMessage}</p>}
             {workspace.loading ? (
               <div aria-busy="true" aria-label="Loading workspace">
