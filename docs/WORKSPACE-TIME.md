@@ -28,7 +28,7 @@ An explicit date override wins over vacations and other days off, then temporary
 
 In the reminder editor, Next working day looks ahead up to 366 days. Next week searches only the following workspace week. Both suggest the first period start, or 09:00 as a reminder preset when hours are unset. No availability is inferred. Existing Tomorrow and Next Mon presets, appointments and routines remain unchanged.
 
-GET /api/plan includes exceptions. POST /api/schedule-exception accepts a revision, UUID id and item (null to remove). Refresh after a 409 conflict. SQLite stores scheduleExceptions in preferences and retains superseded temporary schedules and date overrides under scheduleExceptionHistory for historical reporting. Removed holidays and vacations are not separately archived. These preferences stay outside assistant tools. Roll back client and server together. Older builds ignore these rows. Test backup recovery on a separate synthetic database before any release.
+GET /api/plan includes exceptions. POST /api/schedule-exception accepts a revision, UUID id and item (null to remove). Refresh after a 409 conflict. SQLite stores scheduleExceptions in preferences and retains superseded temporary schedules and date overrides under `scheduleExceptionHistory.<revision>` for historical reporting. If stored exceptions fail validation, the plan omits exceptions and writes return 503. Recover from a verified snapshot before editing exceptions. Removed holidays and vacations are not separately archived. These preferences stay outside assistant tools. Roll back client and server together. Older builds ignore these rows. Test backup recovery on a separate synthetic database before any release.
 
 ## Travel mode
 

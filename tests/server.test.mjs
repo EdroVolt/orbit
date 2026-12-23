@@ -230,6 +230,47 @@ test("CRUD, project links, origin protection and restart", async () => {
     assert.deepEqual(planAfter.exceptions, { revision: 2, items: [shortened] });
     assert.equal((await exception(2, id, null)).status, 200);
     assert.equal((await exception(3, id, null)).status, 404);
+    const fixture = new DatabaseSync(join(dir, "orbit.db"));
+    fixture.exec("PRAGMA busy_timeout=5000");
+    const replace = fixture.prepare(
+      "UPDATE preferences SET value=? WHERE name='scheduleExceptions'",
+    );
+    try {
+      for (const broken of [
+        "{",
+        JSON.stringify({ revision: 3, items: [entry, entry] }),
+        JSON.stringify({ revision: 3, items: [{}] }),
+      ]) {
+        replace.run(broken);
+        const isolated = await (await fetch(base + "/api/plan")).json();
+        assert.deepEqual(isolated.schedule, initialSchedule);
+        assert.equal(isolated.exceptions, undefined);
+        assert.equal((await exception(3, id, entry)).status, 503);
+        assert.equal(
+          fixture
+            .prepare(
+              "SELECT value FROM preferences WHERE name='scheduleExceptions'",
+            )
+            .get().value,
+          broken,
+        );
+      }
+    } finally {
+      replace.run(JSON.stringify({ revision: 3, items: [] }));
+      fixture.close();
+    }
+    const override = {
+      id,
+      kind: "override",
+      name: "Working Saturday",
+      start: "2027-01-02",
+      end: "2027-01-02",
+      day: { working: true, periods: [] },
+    };
+    assert.equal((await exception(3, other, override)).status, 400);
+    assert.equal((await exception(3, id, override)).status, 200);
+    assert.equal((await exception(4, id, null)).status, 200);
+
     assert.equal(initialSchedule.revision, 0);
     const postSchedule = (data) =>
       fetch(base + "/api/working-schedule", {
@@ -384,6 +425,20 @@ test("CRUD, project links, origin protection and restart", async () => {
     await stop();
     const checkDb = new DatabaseSync(join(dir, "orbit.db"), { readOnly: true });
     try {
+      const history = checkDb.prepare(
+        "SELECT value FROM preferences WHERE name=?",
+      );
+      for (const [rev, previous] of [
+        [2, entry],
+        [3, shortened],
+        [5, override],
+      ]) {
+        const snapshot = JSON.parse(
+          history.get("scheduleExceptionHistory." + rev).value,
+        );
+        assert.deepEqual(snapshot.previous, previous);
+        assert.ok(Number.isFinite(Date.parse(snapshot.replacedAt)));
+      }
       assert.equal(
         checkDb.prepare("PRAGMA journal_mode").get().journal_mode,
         "wal",
