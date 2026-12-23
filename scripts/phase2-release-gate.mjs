@@ -1,4 +1,4 @@
-// Synthetic only. This command deliberately fails until all release checks hold.
+// Synthetic only. Exit nonzero if any continuity check fails.
 import { DatabaseSync } from "node:sqlite";
 import { regular } from "../src/shared/schedule.ts";
 import { defaults } from "../src/shared/time.ts";
@@ -52,7 +52,12 @@ function check(label, setup, verify) {
     post("/workspace-time", { ...defaults, weekStart: 1 });
     const rows = weeklyRows(db, now + 30000);
     const claims = claimWeekly(db, now + 30000) ?? [];
-    const ok = verify(rows, claims);
+    const ok =
+      rows.length === 1 &&
+      rows[0].week === "2027-01-04" &&
+      rows[0].current &&
+      !claims.length &&
+      verify(rows[0]);
     console.log(
       ok ? "PASS" : "FAIL",
       label,
@@ -73,17 +78,15 @@ check(
     if (claimWeekly(db, now)?.length !== 1 || claimWeekly(db, now + 1))
       throw Error("Invalid baseline");
   },
-  (_, claims) => !claims.length,
+  (row) => row.sent && !row.completed && row.due === now,
 );
 check(
   "Changing week start cannot reopen a completed review",
   (_, review) => review(null),
-  (rows, claims) =>
-    !claims.length && !rows.some((r) => r.due === now && !r.completed),
+  (row) => row.completed && row.due === now,
 );
 check(
   "Changing week start preserves a postponement without a second reminder",
   (_, review) => review("2027-01-08T15:00"),
-  (rows, claims) =>
-    !claims.length && rows.filter((r) => r.due === now + 86400000).length === 1,
+  (row) => !row.completed && !row.sent && row.due === now + 86400000,
 );

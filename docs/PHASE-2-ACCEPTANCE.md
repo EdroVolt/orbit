@@ -4,6 +4,12 @@
 
 PR #48 merged as 7c13334 with the week-start fix. The standalone synthetic gate passed all three scenarios on the integrated code. The original hold and measurements below describe the earlier candidate. Final verification on main and owner review remain required before rollout.
 
+### O-53 weekly review continuity
+
+The integrated server moves completion, postponement and push reservations with the scheduled review day when the week start changes. If legacy entries overlap, completion takes priority, then the latest postponement. Old records lack the original review weekday, so reconciliation uses the configured weekday. Only the matching delivery claim can release a rejected batch.
+
+The standard suite runs the standalone gate through `tests/review-continuity.test.mjs`. Each case requires exactly one row for the new week, the expected state and no unexpected delivery. Separate tests cover all seven week starts, delayed rejections, two database connections, backup and reopening, and transactional rollback. The original candidate's browser and recovery evidence remains historical. Physical push delivery and production recovery require separate verification.
+
 ## Original O-52 review
 
 **O-52 · Historical release hold.** Reviewed #48 at af6fa8f60b938a0384959d55024aea8005ae3689, including #44–47. This review adds tests and a release probe only. All fixtures were synthetic. No production access, delivery, backup, migration or deployment took place.
