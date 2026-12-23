@@ -73,7 +73,8 @@ export function useItemViews({
                 .filter(Boolean)
                 .join("  ·  ")}
             </small>
-            {(i.kind === "project" || (i.access && !i.access.visible)) && (
+            {(i.kind === "project" ||
+              (i.access && (i.access.paused || !i.access.visible))) && (
               <AccessBadge item={i} />
             )}
           </Button>
