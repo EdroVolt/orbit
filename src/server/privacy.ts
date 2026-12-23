@@ -40,12 +40,15 @@ function linkProvider(raw: string) {
   for (const [name, hosts] of providers) {
     if (
       !hosts.some(
-        (host) => url.hostname === host || url.hostname.endsWith("." + host),
+        (host) =>
+          url.hostname === host ||
+          (host !== "www.google.com" && url.hostname.endsWith("." + host)),
       )
     )
       continue;
     if (
       url.hostname === "www.google.com" &&
+      url.pathname !== "/calendar" &&
       !url.pathname.startsWith("/calendar/")
     )
       continue;

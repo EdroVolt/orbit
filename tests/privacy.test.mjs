@@ -180,3 +180,59 @@ test("work operations enforce current parent and record restrictions, including 
   );
   assert.deepEqual(await work(), []);
 });
+
+test("Calendar root links retain strong protection without accepting unrelated Google hosts", (t) => {
+  const { seed, db } = fixture(t);
+  for (const [id, url] of Object.entries({
+    a: "https://www.google.com/calendar?eid=42",
+    b: "https://www.google.com/calendar#event",
+    c: "https://www.google.com/calendar/event",
+    d: "https://other.www.google.com/search",
+    e: "https://www.google.com/calendarish",
+  }))
+    seed(id, { source: "Calendar", url });
+  assert.deepEqual(
+    previewPrivacy(db).matches.map((m) => m.evidence),
+    ["strong", "strong", "strong", "moderate", "moderate"],
+  );
+});
+
+test("owner PATCH rejects inconsistent identities without overwriting another row", async (t) => {
+  const { seed, db, store } = fixture(t);
+  migrate(db);
+  seed("other");
+  seed("wrong");
+  db.exec(
+    "UPDATE items SET data=json_set(data,'$.id','other') WHERE id='wrong'",
+  );
+  const call = await serve(t, store);
+  assert.equal(
+    (await call("items/wrong", "PATCH", { title: "changed" })).status,
+    404,
+  );
+  assert.equal(store.get("other").title, "other");
+});
+
+test("item deletion rolls back privacy cleanup on failure and releases linked conflicts", async (t) => {
+  const { seed, db, store } = fixture(t);
+  migrate(db);
+  seed("target", { kind: "project" });
+  seed("child", { project: "target" });
+  restrict(db, "target");
+  db.exec(
+    "CREATE TABLE activity(project TEXT); INSERT INTO activity VALUES('target'); CREATE TRIGGER fail BEFORE DELETE ON activity BEGIN SELECT RAISE(ABORT,'synthetic failure'); END",
+  );
+  const call = await serve(t, store);
+  const remove = async () => (await call("items/target", "DELETE")).status;
+  assert.equal(await remove(), 409);
+  assert.equal(db.isTransaction, false);
+  assert.equal((await call("items/child", "DELETE")).status, 200);
+  assert.equal(await remove(), 500);
+  assert.equal(db.isTransaction, false);
+  assert.ok(store.get("target"));
+  assert.ok(db.prepare("SELECT 1 FROM item_privacy WHERE id='target'").get());
+  db.exec("DROP TRIGGER fail");
+  assert.equal(await remove(), 200);
+  for (const table of ["items", "item_privacy", "activity"])
+    assert.equal(db.prepare("SELECT 1 FROM " + table).get(), undefined);
+});
