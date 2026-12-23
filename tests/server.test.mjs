@@ -159,6 +159,7 @@ test("CRUD, project links, origin protection and restart", async () => {
     assert.equal((await exception(2, id, null)).status, 200);
     assert.equal((await exception(3, id, null)).status, 404);
     const fixture = new DatabaseSync(join(dir, "orbit.db"));
+    fixture.exec("PRAGMA busy_timeout=5000");
     const replace = fixture.prepare(
       "UPDATE preferences SET value=? WHERE name='scheduleExceptions'",
     );
@@ -186,6 +187,17 @@ test("CRUD, project links, origin protection and restart", async () => {
       replace.run(JSON.stringify({ revision: 3, items: [] }));
       fixture.close();
     }
+    const override = {
+      id,
+      kind: "override",
+      name: "Working Saturday",
+      start: "2027-01-02",
+      end: "2027-01-02",
+      day: { working: true, periods: [] },
+    };
+    assert.equal((await exception(3, other, override)).status, 400);
+    assert.equal((await exception(3, id, override)).status, 200);
+    assert.equal((await exception(4, id, null)).status, 200);
 
     assert.equal(initialSchedule.revision, 0);
     const postSchedule = (data) =>
@@ -347,6 +359,7 @@ test("CRUD, project links, origin protection and restart", async () => {
       for (const [rev, previous] of [
         [2, entry],
         [3, shortened],
+        [5, override],
       ]) {
         const snapshot = JSON.parse(
           history.get("scheduleExceptionHistory." + rev).value,
