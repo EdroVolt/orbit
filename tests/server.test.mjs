@@ -236,6 +236,24 @@ test("CRUD, project links, origin protection and restart", async () => {
       "UPDATE preferences SET value=? WHERE name='scheduleExceptions'",
     );
     try {
+      const tripRow = fixture.prepare(
+        "UPDATE preferences SET value=? WHERE name='travelMode'",
+      );
+      tripRow.run("{");
+      const degraded = await (await fetch(base + "/api/plan")).json();
+      assert.equal(degraded.travel, undefined);
+      assert.deepEqual(degraded.schedule, initialSchedule);
+      assert.equal(
+        (await travel({ home, revision: 3, trip: null })).status,
+        503,
+      );
+      assert.equal(
+        fixture
+          .prepare("SELECT value FROM preferences WHERE name='travelMode'")
+          .get().value,
+        "{",
+      );
+      tripRow.run(JSON.stringify({ revision: 3, trip: null }));
       for (const broken of [
         "{",
         JSON.stringify({ revision: 3, items: [entry, entry] }),

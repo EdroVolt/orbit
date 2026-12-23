@@ -20,7 +20,7 @@ import {
   NativeSelectOption,
 } from "../../components/ui/native-select.tsx";
 
-const zones = ["UTC", ...Intl.supportedValuesOf("timeZone")];
+const zones = [...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])];
 const key = "orbit.travel.dismissed";
 function remember(value: string) {
   try {
@@ -96,14 +96,27 @@ export function TravelCard() {
   const state = plan?.travel,
     home = plan?.time?.zone;
   const device = deviceZone();
-  if (!state || !home || !plan) return null;
+  if (!home || !plan) return null;
+  if (!state)
+    return (
+      <Card className="planner">
+        <CardTitle>Travel mode</CardTitle>
+        <p role="alert">
+          Travel settings are unavailable. Routines and push notifications are
+          paused. Recover from a verified snapshot.
+        </p>
+      </Card>
+    );
   const active = activeTrip(state, nowTick);
   const min = dayAt(nowTick, home).add({ days: 1 }).toString();
   const stale =
     draft &&
     (draft.revision !== state.revision ||
       draft.home !== home ||
-      draft.editing !== !!active);
+      draft.editing !== !!active ||
+      draft.trip.routineIds.some(
+        (id) => !plan.rules.some((rule) => rule.id === id),
+      ));
   const trip = draft?.trip;
   const invalid =
     trip &&
@@ -304,7 +317,6 @@ export function TravelCard() {
                 onClick={() => {
                   edit(null);
                   notify("");
-                  remember(promptKey(home, device));
                 }}
               >
                 {stale ? "Load latest" : "Cancel"}

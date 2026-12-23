@@ -41,3 +41,5 @@ The return date is the first day back. Orbit stores the first instant of that da
 GET /api/plan returns travel state. POST /api/travel expects revision, home, trip and a matching confirmZone on activation or edit. Send a null trip to end it. On HTTP 409 reload the plan and review the latest choices. The travelMode preference is private to the owner interface and excluded from assistant responses. Device dismissal uses local browser storage.
 
 Existing databases start with travel off. No schema migration is required. End active travel before rolling back server and client together, as older versions ignore the preference. Verify a restored copy separately and review travel settings before resuming scans. Run `node --test tests/travel.test.mjs tests/server.test.mjs tests/workspace-time.test.mjs` with Node 24 and synthetic fixtures.
+
+If stored travel settings fail validation, the plan omits travel and travel writes return 503. Orbit preserves the row, pauses routines and push notifications, and continues local snapshots. Recover from a verified snapshot in isolation before resuming.
