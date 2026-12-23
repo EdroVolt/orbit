@@ -19,7 +19,7 @@ test("consolidated weekly release gate", () => {
   const result = spawnSync(
     process.execPath,
     ["scripts/phase2-release-gate.mjs"],
-    { encoding: "utf8" },
+    { cwd: new URL("../", import.meta.url), encoding: "utf8" },
   );
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
@@ -129,7 +129,7 @@ test("failed preference update rolls the ledger back with the week start", (t) =
     "2027-01-03": { revision: 1, sent: true },
   });
   db.exec(
-    "CREATE TRIGGER reject BEFORE INSERT ON preferences WHEN NEW.name='workspaceTime' BEGIN SELECT RAISE(ABORT,'synthetic failure'); END",
+    `CREATE TRIGGER reject BEFORE INSERT ON preferences WHEN NEW.name='workspaceTime' AND EXISTS (SELECT 1 FROM preferences WHERE name='weeklyReviews' AND json_type(value, '$."2027-01-04"')='object') BEGIN SELECT RAISE(ABORT,'synthetic failure'); END`,
   );
   assert.throws(() => move(1), /synthetic failure/);
   assert.equal(readTime(db).weekStart, 0);
@@ -138,4 +138,18 @@ test("failed preference update rolls the ledger back with the week start", (t) =
     .get();
   assert.deepEqual(Object.keys(JSON.parse(raw.value)), ["2027-01-03"]);
   assert.equal(claimWeekly(db, due), undefined);
+});
+
+test("competing postponements keep only the latest target and its reservation", (t) => {
+  const later = due + 7200000;
+  const { db, move } = fixture(t, {
+    "2027-01-03": { revision: 1, postponed: later, sent: true },
+    "2027-01-04": { revision: 2, postponed: due + 3600000 },
+  });
+  assert.equal(move(1), 200);
+  const rows = weeklyRows(db, due);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].due, later);
+  assert.equal(rows[0].sent, true);
+  assert.equal(claimWeekly(db, later), undefined);
 });
