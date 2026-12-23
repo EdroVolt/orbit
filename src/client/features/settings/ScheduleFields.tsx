@@ -1,5 +1,9 @@
 import { Trash2 } from "lucide-react";
-import { weekdays, type Schedule } from "../../../shared/schedule.ts";
+import {
+  periodIssue,
+  weekdays,
+  type Schedule,
+} from "../../../shared/schedule.ts";
 import {
   Collapsible,
   CollapsibleContent,
@@ -28,6 +32,7 @@ export function Hours({
 }) {
   const name = weekdays[index];
   const { periods, working } = day;
+  const repair = !working && !!periodIssue(periods);
   const set = (next: typeof periods) => update({ ...day, periods: next });
   return (
     <div className="border-b py-2">
@@ -39,17 +44,23 @@ export function Hours({
           />
           {name}
         </Label>
-        {working ? (
-          <Collapsible className="min-w-0 flex-1 group">
+        {working || repair ? (
+          <Collapsible
+            key={String(repair)}
+            defaultOpen={repair}
+            className="min-w-0 flex-1 group"
+          >
             <CollapsibleTrigger
               aria-label={name + " hours"}
               className="cursor-pointer text-left after:content-['▾'] after:ml-1 text-sm py-1"
             >
-              {periods.length
-                ? periods
-                    .map((p) => (p.start || "…") + "–" + (p.end || "…"))
-                    .join(", ")
-                : "Set hours"}
+              {repair
+                ? "Day off · Fix or remove hours"
+                : periods.length
+                  ? periods
+                      .map((p) => (p.start || "…") + "–" + (p.end || "…"))
+                      .join(", ")
+                  : "Set hours"}
             </CollapsibleTrigger>
             <CollapsibleContent>
               <div className="grid gap-3 py-2 max-sm:-ml-35">
@@ -83,21 +94,23 @@ export function Hours({
                     </Button>
                   </div>
                 ))}
-                <div className="flex gap-2 flex-wrap">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={periods.length >= 12}
-                    onClick={() => set([...periods, { start: "", end: "" }])}
-                  >
-                    Add period
-                  </Button>
-                  {periods.length > 0 && (
-                    <Button size="sm" variant="secondary" onClick={copy}>
-                      Copy to all working days
+                {working && (
+                  <div className="flex gap-2 flex-wrap">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={periods.length >= 12}
+                      onClick={() => set([...periods, { start: "", end: "" }])}
+                    >
+                      Add period
                     </Button>
-                  )}
-                </div>
+                    {periods.length > 0 && (
+                      <Button size="sm" variant="secondary" onClick={copy}>
+                        Copy to all working days
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             </CollapsibleContent>
           </Collapsible>

@@ -6,6 +6,7 @@ import { apiFetch, type PlanState } from "../../api/client.ts";
 import { orbitKeys } from "../../api/queries.ts";
 import {
   weekdays,
+  nextScheduleName,
   copyHours,
   scheduleIssue,
   type Schedule,
@@ -119,7 +120,7 @@ export function ScheduleCard() {
                   ...templates,
                   {
                     ...structuredClone(template),
-                    name: "Schedule " + (templates.length + 1),
+                    name: nextScheduleName(templates),
                   },
                 ],
               })

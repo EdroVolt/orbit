@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { scheduleSchema } from "../src/shared/scheduleSchema.ts";
-import { copyHours, regular } from "../src/shared/schedule.ts";
+import {
+  nextScheduleName,
+  periodIssue,
+  scheduleIssue,
+  copyHours,
+  regular,
+} from "../src/shared/schedule.ts";
 test("workdays copy split hours without linking days or filling weekends", () => {
   const schedule = structuredClone(regular);
   const t = schedule.templates[0];
@@ -48,5 +54,32 @@ test("schedule rejects invalid templates, review times and overlapping or revers
       { start, end: "17:00" },
     ];
     bad({ templates: [t] });
+  }
+});
+
+test("duplication skips occupied schedule numbers after deletion", () => {
+  const t = regular.templates[0];
+  assert.equal(
+    nextScheduleName([t, { ...t, name: " schedule 3 " }]),
+    "Schedule 4",
+  );
+});
+test("off-day repair tracks validation without discarding saved hours", () => {
+  const schedule = structuredClone(regular);
+  const day = schedule.templates[0].days[5];
+  day.periods = [{ start: "09:00", end: "12:00" }];
+  for (const invalid of [
+    { start: "", end: "" },
+    { start: "11:00", end: "13:00" },
+  ]) {
+    day.periods.push(invalid);
+    assert.ok(periodIssue(day.periods));
+    assert.equal(
+      scheduleIssue(schedule),
+      "Regular · Friday · " + periodIssue(day.periods),
+    );
+    day.periods.pop();
+    assert.equal(periodIssue(day.periods), "");
+    assert.deepEqual(scheduleSchema.parse(schedule).templates[0].days[5], day);
   }
 });
