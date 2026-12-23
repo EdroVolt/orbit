@@ -4,7 +4,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { week } from "../../../shared/focus.ts";
 import { type OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord, FeedMap, SessionRecord } from "../../api/client.ts";
-import { when } from "./when.ts";
+import { useWorkspace } from "../../app/WorkspaceContext.ts";
+import { defaults, formatInstant } from "../../../shared/time.ts";
 import { LinkedRow } from "./LinkedRow.tsx";
 
 export function Insights({
@@ -18,7 +19,15 @@ export function Insights({
   feeds: FeedMap;
   edit: (item: DraftRecord) => void;
 }) {
-  const { done, decisions, delayed, counts } = week(items, sessions);
+  const { nowTick, plan } = useWorkspace();
+  const time = plan?.time ?? defaults;
+  const [rolling, setRolling] = useState(false);
+  const { done, decisions, delayed, counts } = week(
+    items,
+    sessions,
+    nowTick,
+    rolling ? undefined : time,
+  );
   const metrics = [
     {
       label: "Tasks finished",
@@ -48,9 +57,20 @@ export function Insights({
       <Card className="planner">
         <CardTitle>Weekly review</CardTitle>
         <p>
-          Completions and decisions from the last seven days, plus all tasks
-          currently overdue.
+          {rolling ? "Last seven days" : "This week"} · {time.zone}. Overdue
+          tasks are current.
         </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setRolling(!rolling);
+            setLimit(10);
+          }}
+        >
+          {rolling ? "Show this week" : "Show last seven days"}
+        </Button>
         <div className="metrics" role="group" aria-label="Review activity">
           {metrics.map(({ label, records }, index) => (
             <Button
@@ -70,7 +90,7 @@ export function Insights({
         </div>
         <p>
           {counts.map(([agent, n]) => agent + " · " + n).join("  /  ") ||
-            "No assistant sessions this week"}
+            "No assistant sessions in this period"}
         </p>
         <h3 role="status">
           {current.label} · {Math.min(limit, current.records.length)} of{" "}
@@ -89,7 +109,7 @@ export function Insights({
             <span className="label text-left">
               <strong>{i.title}</strong>
               <small>
-                {current.verb} {when(i[current.date])}
+                {current.verb} {formatInstant(i[current.date], time)}
               </small>
             </span>
           </Button>
@@ -125,7 +145,7 @@ export function Insights({
                 : f.partial
                   ? "Partial update"
                   : "Updated"}{" "}
-            {f.updated && when(f.updated)}
+            {f.updated && formatInstant(f.updated, time)}
           </p>
           {f.rows?.map((r, index) => (
             <LinkedRow key={JSON.stringify([r.url, index])} url={r.url}>

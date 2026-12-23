@@ -1,3 +1,4 @@
+import { readTime } from "./workspaceTime.ts";
 // Recurring tasks, quiet hours, and SQLite snapshots.
 import { z } from "zod";
 import { quietHoursSchema, routineRuleSchema } from "../shared/contracts.ts";
@@ -94,6 +95,7 @@ export function routines(
   }
   api.get("/plan", (req, res) =>
     res.json({
+      time: readTime(db),
       hours: hours(),
       rules: list(),
       health: read("health", {}),

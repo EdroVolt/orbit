@@ -1,3 +1,4 @@
+import { atHour, dayAt, deviceZone } from "../../shared/time.ts";
 import type { OrbitRecord } from "../../shared/contracts.ts";
 
 export type { OrbitRecord };
@@ -97,34 +98,19 @@ export function buildRevertPatch<T extends { id: string }>(
 export function reminderPreset(
   preset: ReminderPreset,
   now: Date = new Date(),
+  zone = deviceZone(),
 ): string {
   if (preset === "clear") return "";
-  const target = new Date(now.getTime());
-  if (preset === "twoHours")
-    return new Date(now.getTime() + 7200000).toISOString();
-  if (preset === "hour") {
-    target.setMinutes(target.getMinutes() + 60, 0, 0);
-    return target.toISOString();
-  }
-  if (preset === "today") {
-    target.setHours(17, 0, 0, 0);
-    if (target.getTime() <= now.getTime()) {
-      const later = new Date(now.getTime());
-      later.setHours(later.getHours() + 2, 0, 0, 0);
-      return later.toISOString();
-    }
-    return target.toISOString();
-  }
-  if (preset === "tomorrow") {
-    target.setDate(target.getDate() + 1);
-    target.setHours(9, 0, 0, 0);
-    return target.toISOString();
-  }
-  const day = target.getDay();
-  const daysUntilMonday = (8 - day) % 7 || 7;
-  target.setDate(target.getDate() + daysUntilMonday);
-  target.setHours(9, 0, 0, 0);
-  return target.toISOString();
+  if (preset === "hour" || preset === "twoHours")
+    return new Date(+now + (preset === "hour" ? 1 : 2) * 3600000).toISOString();
+  const days =
+    preset === "today"
+      ? 0
+      : preset === "tomorrow"
+        ? 1
+        : 8 - dayAt(+now, zone).dayOfWeek;
+  const target = atHour(+now, zone, preset === "today" ? 17 : 9, days);
+  return new Date(target > +now ? target : +now + 7200000).toISOString();
 }
 
 export function applyOptimisticItem<T extends { id: string }>(

@@ -1,20 +1,34 @@
+import { Temporal } from "@js-temporal/polyfill";
+import {
+  dayStart,
+  defaults,
+  midnight,
+  type WorkspaceTime,
+} from "../../../shared/time.ts";
 import type { OrbitRecord } from "../../lib/ui.ts";
 import { currentWeek, localDay } from "./daily.ts";
 
-export function scheduleRange(now: number, rolling: boolean) {
-  const dates = rolling
-    ? Array.from({ length: 7 }, (_, i) => {
-        const day = new Date(now);
-        day.setHours(12, 0, 0, 0);
-        day.setDate(day.getDate() + i);
-        return day;
-      })
-    : currentWeek(now);
-  const start = new Date(dates[0]);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 7);
-  return { dates, start: +start, end: +end };
+export function scheduleRange(
+  now: number,
+  rolling: boolean,
+  time: WorkspaceTime = defaults,
+) {
+  const dates = currentWeek(now, time, rolling);
+  const zone = time.zone;
+  return {
+    dates,
+    zone,
+    start: dayStart(+dates[0], zone),
+    end: dayStart(+dates[0], zone, 7),
+  };
+}
+function startOfEvent(value: string, allDay: boolean, zone: string) {
+  if (!allDay) return Date.parse(value);
+  try {
+    return midnight(Temporal.PlainDate.from(value), zone);
+  } catch {
+    return NaN;
+  }
 }
 
 export function scheduleDays(
@@ -23,6 +37,7 @@ export function scheduleDays(
   expanded: boolean,
   range?: ReturnType<typeof scheduleRange>,
 ) {
+  const zone = range?.zone ?? defaults.zone;
   const rows = [
     ...meetings.filter((m) => m.status !== "cancelled"),
     ...deadlines.filter((task) => !task.archived && !task.done),
@@ -31,7 +46,7 @@ export function scheduleDays(
       const calendar = item.kind === "message" && item.source === "Calendar";
       const value = (calendar ? item.notes : item.due) ?? "";
       const allDay = calendar && /^\d{4}-\d\d-\d\d$/.test(value);
-      const start = Date.parse(allDay ? value + "T00:00" : value);
+      const start = startOfEvent(value, allDay, zone);
       return { item, calendar, allDay, start };
     })
     .filter(
@@ -42,7 +57,7 @@ export function scheduleDays(
     .sort((a, b) => a.start - b.start || Number(b.allDay) - Number(a.allDay));
   const groups = new Map<string, typeof rows>();
   for (const row of expanded ? rows : rows.slice(0, 6)) {
-    const key = localDay(row.start);
+    const key = localDay(row.start, zone);
     const group = groups.get(key);
     if (group) group.push(row);
     else groups.set(key, [row]);

@@ -71,6 +71,7 @@ export function RootLayout() {
     onPurgeInbox,
   } = useWorkspaceActions(state);
   const { row, card } = useItemViews({
+    plan: workspace.plan,
     go,
     nowTick,
     openDraft,

@@ -115,6 +115,30 @@ test("CRUD, project links, origin protection and restart", async () => {
     assert.equal(features.calendarDisabled, true);
     assert.equal(features.calendar, false);
     assert.deepEqual(features.meetings, []);
+    const readPlan = async () =>
+      (await (await fetch(base + "/api/plan")).json()).time;
+    const writeTime = (data) =>
+      fetch(base + "/api/workspace-time", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+    const settings = await readPlan();
+    assert.equal(settings.zone, "Africa/Cairo");
+    assert.equal(settings.weekStart, 0);
+    assert.equal(
+      (await writeTime({ ...settings, zone: "Mars/Orbit" })).status,
+      400,
+    );
+    const change = { ...settings, zone: "Asia/Tokyo", weekStart: 1 };
+    assert.equal((await writeTime(change)).status, 409);
+    const confirmations = { ...change, confirmZone: change.zone };
+    const attempts = await Promise.all([
+      writeTime(confirmations),
+      writeTime(confirmations),
+    ]);
+    assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 409]);
+    assert.equal((await readPlan()).revision, 1);
     const capture = (body) =>
       fetch(base + "/api/capture", {
         method: "POST",
@@ -234,6 +258,8 @@ test("CRUD, project links, origin protection and restart", async () => {
       checkDb.close();
     }
     await start(undefined, "1");
+    assert.equal((await readPlan()).zone, "Asia/Tokyo");
+    assert.equal((await writeTime({ ...settings, revision: 1 })).status, 503);
     const api = (path, method = "GET", body = {}) =>
       fetch(base + "/api/" + path, {
         method,
@@ -308,6 +334,10 @@ test("CRUD, project links, origin protection and restart", async () => {
     await stop();
     await start();
     assert.equal((await api("work")).status, 200);
+    assert.equal(
+      (await api("work")).headers.get("X-Orbit-Time-Zone"),
+      "Asia/Tokyo",
+    );
     assert.equal((await capture(payload)).status, 200);
     assert.equal(
       (await (await request("GET")).json()).filter(

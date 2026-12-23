@@ -1,0 +1,50 @@
+import type { DatabaseSync } from "node:sqlite";
+import type { Router } from "express";
+import { z } from "zod";
+import { defaults } from "../shared/time.ts";
+
+const zones = new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]);
+const settings = z.strictObject({
+  zone: z.string().refine((value) => zones.has(value)),
+  display: z.enum(["device", "workspace"]),
+  secondary: z.boolean(),
+  weekStart: z.number().int().min(0).max(6),
+  revision: z.number().int().nonnegative(),
+});
+export function readTime(db: DatabaseSync) {
+  const row = db
+    .prepare("SELECT value FROM preferences WHERE name='workspaceTime'")
+    .get();
+  return row ? settings.parse(JSON.parse(String(row.value))) : defaults;
+}
+
+export function registerTime(api: Router, db: DatabaseSync) {
+  api.post("/workspace-time", (req, res) => {
+    const parsed = settings
+      .extend({ confirmZone: z.string().optional() })
+      .safeParse(req.body);
+    if (!parsed.success)
+      return res.status(400).send("Invalid workspace time settings.");
+    const { confirmZone, ...input } = parsed.data;
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const current = readTime(db);
+      if (current.revision !== input.revision)
+        return res
+          .status(409)
+          .send(
+            "Settings changed elsewhere. Reload the latest settings before saving.",
+          );
+      if (input.zone !== current.zone && confirmZone !== input.zone)
+        return res.status(409).send("Preview the new time zone before saving.");
+      const next = { ...input, revision: current.revision + 1 };
+      db.prepare(
+        "INSERT OR REPLACE INTO preferences(name,value) VALUES('workspaceTime',?)",
+      ).run(JSON.stringify(next));
+      db.exec("COMMIT");
+      return res.json(next);
+    } finally {
+      if (db.isTransaction) db.exec("ROLLBACK");
+    }
+  });
+}

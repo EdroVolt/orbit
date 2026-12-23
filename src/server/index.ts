@@ -1,3 +1,4 @@
+import { registerTime, readTime } from "./workspaceTime.ts";
 import {
   assistantMaintenance,
   releaseMaintenance,
@@ -41,7 +42,8 @@ const maintenance = releaseMaintenance(
 if (maintenance) checkReleaseTarget(process.env.ORBIT_DATA);
 const db = openDatabase(dir, maintenance ? dir : backupDir);
 const store = createItemStore(db);
-registerItemRoutes(api, store, maintenance);
+registerTime(api, db);
+registerItemRoutes(api, store, maintenance, () => readTime(db).zone);
 registerInboxRoutes(api, store);
 activity(api, db, store.get);
 

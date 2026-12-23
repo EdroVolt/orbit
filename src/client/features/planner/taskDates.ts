@@ -1,12 +1,13 @@
+import { dayStart, defaults } from "../../../shared/time.ts";
 import type { BriefingSummary } from "../../../shared/brief.ts";
 
-export function taskDates(brief: BriefingSummary, now: number) {
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-  const end = new Date(now);
-  end.setDate(end.getDate() + 8);
-  end.setHours(0, 0, 0, 0);
+export function taskDates(
+  brief: BriefingSummary,
+  now: number,
+  zone = defaults.zone,
+) {
+  const tomorrow = dayStart(now, zone, 1);
+  const end = dayStart(now, zone, 8);
   return {
     "All open": brief.open,
     Overdue: brief.late,

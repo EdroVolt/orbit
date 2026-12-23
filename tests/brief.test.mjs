@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { briefing, category } from "../src/shared/brief.ts";
 import { activityUrl, metadata } from "../src/mcp/hook.mjs";
-test("Briefing uses local midnight and ranks overdue, today and priority", () => {
-  const now = new Date(2026, 11, 16, 12);
-  const time = (h) => new Date(2026, 11, 16, h).toISOString();
+test("Briefing uses workspace midnight and ranks overdue, today and priority", () => {
+  const now = new Date("2026-12-16T12:00+02:00");
+  const time = (h) => new Date(Date.UTC(2026, 11, 16, h - 2)).toISOString();
   const tasks = [
     { title: "later", due: time(24) },
     { title: "high", priority: "High" },

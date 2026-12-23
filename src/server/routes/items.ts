@@ -21,6 +21,7 @@ export function registerItemRoutes(
   api: Router,
   store: ItemStore,
   maintenance = false,
+  workZone?: () => string,
 ): void {
   const { db, get, save } = store;
   registerPrivacyReview(api, store);
@@ -79,8 +80,9 @@ export function registerItemRoutes(
 
   api.get(
     "/work",
-    guarded(true, (_req, _res, policy) =>
-      db
+    guarded(true, (_req, res, policy) => {
+      if (workZone) res.set("X-Orbit-Time-Zone", workZone());
+      return db
         .prepare(
           "SELECT id,data FROM items WHERE json_extract(data,'$.kind') IN (" +
             WORK_KINDS.map(() => "?").join(",") +
@@ -92,8 +94,8 @@ export function registerItemRoutes(
           return row.id === item.id && policy.visible(item)
             ? [workView(item)]
             : [];
-        }),
-    ),
+        });
+    }),
   );
 
   api.post(

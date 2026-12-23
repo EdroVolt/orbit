@@ -12,6 +12,7 @@ test("epoch is a deadline, not a missing date", () => {
 });
 
 test("open task filters follow local deadlines and exclude completed work", () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   for (const day of [
     new Date(2026, 11, 31, 12),
     new Date(2026, 2, 6, 12),
@@ -38,7 +39,7 @@ test("open task filters follow local deadlines and exclude completed work", () =
       { ...tasks[2], done: true },
       { ...tasks[2], kind: "decision" },
     ];
-    const views = taskDates(briefing(items, [], day), +day);
+    const views = taskDates(briefing(items, [], day, zone), +day, zone);
     assert.equal(views["All open"].length, 7);
     assert.deepEqual(views.Overdue, [tasks[0]]);
     assert.deepEqual(views.Today, [tasks[1]]);
@@ -46,7 +47,7 @@ test("open task filters follow local deadlines and exclude completed work", () =
     assert.deepEqual(views["No date"], tasks.slice(5));
     const midnight = new Date(at(1));
     assert.deepEqual(
-      taskDates(briefing(items, [], midnight), +midnight).Today,
+      taskDates(briefing(items, [], midnight, zone), +midnight, zone).Today,
       [tasks[2]],
     );
   }

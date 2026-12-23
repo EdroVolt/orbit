@@ -1,11 +1,29 @@
+import {
+  dayAt,
+  defaults,
+  firstDay,
+  type WorkspaceTime,
+} from "../../../shared/time.ts";
 import type { OrbitRecord } from "../../lib/ui.ts";
 
 export const dailyKey = "orbit.daily-focus";
 export const focusLimit = 3;
 
-export function localDay(now: number) {
-  const d = new Date(now);
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join("-");
+export function localDay(now: number, zone = defaults.zone) {
+  const d = dayAt(now, zone);
+  return [d.year, d.month, d.day].join("-");
+}
+
+export function focusDayAfterChange(
+  old: { zone?: string; day: string },
+  zone: string,
+  now: number,
+  device: string,
+) {
+  if (old.zone === zone) return old.day;
+  return old.day === localDay(now, old.zone ?? device)
+    ? localDay(now, zone)
+    : null;
 }
 
 export function readFocus(day: string, read: () => string | null) {
@@ -30,13 +48,20 @@ export function activeFocus(ids: string[], open: OrbitRecord[]) {
   return ids.flatMap((id) => tasks.get(id) ?? []);
 }
 
-export function currentWeek(now: number) {
-  const monday = new Date(now);
-  monday.setHours(12, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + index);
-    return date;
-  });
+export function currentWeek(
+  now: number,
+  time: WorkspaceTime = defaults,
+  rolling = false,
+) {
+  const first = rolling ? dayAt(now, time.zone) : firstDay(now, time);
+  return Array.from(
+    { length: 7 },
+    (_, days) =>
+      new Date(
+        first
+          .add({ days })
+          .toZonedDateTime({ timeZone: time.zone, plainTime: "12:00" })
+          .epochMilliseconds,
+      ),
+  );
 }

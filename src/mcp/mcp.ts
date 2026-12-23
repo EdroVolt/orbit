@@ -1,3 +1,4 @@
+import { defaults, dayAt } from "../shared/time.ts";
 import process from "node:process";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -45,6 +46,7 @@ async function request(
   path = "/api/work",
   method: "GET" | "POST" | "PATCH" = "GET",
   body?: unknown,
+  onZone?: (zone: string) => void,
 ): Promise<unknown> {
   const url = new URL(path, baseUrl);
   const res = await fetch(url, {
@@ -57,11 +59,14 @@ async function request(
     }),
   });
   if (!res.ok) throw Error();
+  onZone?.(res.headers.get("X-Orbit-Time-Zone") || defaults.zone);
   return res.json();
 }
 
-async function fetchWorkRecords(): Promise<WorkRecord[]> {
-  const payload = await request("/api/work");
+async function fetchWorkRecords(
+  onZone?: (zone: string) => void,
+): Promise<WorkRecord[]> {
+  const payload = await request("/api/work", "GET", undefined, onZone);
   if (!Array.isArray(payload)) throw Error();
   return payload.filter(isWorkRecord);
 }
@@ -231,11 +236,18 @@ server.registerTool(
     inputSchema: { project: mcpProjectIdSchema },
   },
   respond(async ({ project }) => {
-    const work = (await fetchWorkRecords()).filter(
-      (x) => !project || x.project === project,
-    );
-    const data = briefing(work);
+    let workspaceZone = defaults.zone;
+    const work = (
+      await fetchWorkRecords((zone) => {
+        workspaceZone = zone;
+      })
+    ).filter((x) => !project || x.project === project);
+    const now = new Date();
+    const data = briefing(work, [], now, workspaceZone);
     return {
+      workspaceZone,
+      today: dayAt(+now, workspaceZone).toString(),
+      dueTodayCount: data.dueToday.length,
       openCount: data.open.length,
       overdueCount: data.late.length,
       next: data.open.filter(isWorkRecord).slice(0, 5).map(summary),

@@ -1,3 +1,5 @@
+import { useWorkspace } from "../../app/WorkspaceContext.ts";
+import { defaults, formatInstant, dayAt } from "../../../shared/time.ts";
 import { Button } from "../../components/ui/button.tsx";
 import { Card, CardHeader, CardTitle } from "../../components/ui/card.tsx";
 import { localDay } from "./daily.ts";
@@ -40,7 +42,8 @@ export function Agenda({
   });
   const [expanded, setExpanded] = useState(false);
   const [rolling, setRolling] = useState(false);
-  const range = scheduleRange(now, rolling);
+  const time = useWorkspace().plan?.time ?? defaults;
+  const range = scheduleRange(now, rolling, time);
   const meetings = features.calendarError ? [] : features.meetings;
   const upcoming = features.calendarError
     ? undefined
@@ -86,11 +89,16 @@ export function Agenda({
               <span
                 key={+date}
                 aria-current={
-                  localDay(+date) === localDay(now) ? "date" : undefined
+                  localDay(+date, time.zone) === localDay(now, time.zone)
+                    ? "date"
+                    : undefined
                 }
               >
-                {date.toLocaleDateString(undefined, { weekday: "short" })}
-                <b>{date.getDate()}</b>
+                {date.toLocaleDateString(undefined, {
+                  timeZone: time.zone,
+                  weekday: "short",
+                })}
+                <b>{dayAt(+date, time.zone).day}</b>
               </span>
             ))}
           </div>
@@ -139,6 +147,7 @@ export function Agenda({
             <div className="agenda-day" key={day}>
               <h3 className="mt-4 mb-1 font-semibold">
                 {new Date(rows[0].start).toLocaleDateString(undefined, {
+                  timeZone: time.zone,
                   weekday: "short",
                   month: "short",
                   day: "numeric",
@@ -146,14 +155,12 @@ export function Agenda({
                 })}
               </h3>
               {rows.map(({ item, calendar, allDay, start }) => {
-                const time = allDay
+                const rowTime = allDay
                   ? "All day"
-                  : new Date(start).toLocaleTimeString(undefined, {
-                      timeStyle: "short",
-                    });
+                  : formatInstant(start, time, true);
                 return calendar ? (
                   <LinkedRow key={"event-" + item.id} url={item.url}>
-                    <small>{time}</small>
+                    <small>{rowTime}</small>
                     {item.title}
                   </LinkedRow>
                 ) : (
@@ -164,7 +171,7 @@ export function Agenda({
                     key={"task-" + item.id}
                     onClick={() => edit(item)}
                   >
-                    <small>Due {time}</small>
+                    <small>Due {rowTime}</small>
                     {item.title}
                   </Button>
                 );

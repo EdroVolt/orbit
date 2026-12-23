@@ -1,3 +1,4 @@
+import { deviceZone, zoned } from "../../../shared/time.ts";
 import type { ReminderPreset } from "../../lib/ui.ts";
 import type { DraftRecord } from "../../api/client.ts";
 export function detailView(
@@ -12,10 +13,11 @@ export function detailView(
 
 export function reminderOptions(
   now: Date,
+  zone = deviceZone(),
 ): ReadonlyArray<readonly [ReminderPreset, string]> {
   return [
     ["hour", "+1h"],
-    now.getHours() < 17 ? ["today", "Today 5pm"] : ["twoHours", "+2h"],
+    zoned(+now, zone).hour < 17 ? ["today", "Today 5pm"] : ["twoHours", "+2h"],
     ["tomorrow", "Tomorrow 9am"],
     ["monday", "Next Mon"],
     ["clear", "Clear"],

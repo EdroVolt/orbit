@@ -1,3 +1,4 @@
+import { dayStart, defaults } from "./time.ts";
 // Shared task briefing and inbox triage classification.
 import {
   TRIAGE_CATEGORIES,
@@ -49,11 +50,10 @@ export function briefing(
   items: OrbitRecord[],
   sessions: SessionRecord[] = [],
   now: Date = new Date(),
+  zone = defaults.zone,
 ): BriefingSummary {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
+  const start = dayStart(+now, zone);
+  const end = dayStart(+now, zone, 1);
   const today = (t: string | undefined) => {
     const parsed = Date.parse(t || "");
     return parsed >= +start && parsed < +end;

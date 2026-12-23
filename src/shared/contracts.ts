@@ -228,6 +228,7 @@ export interface FeaturesState {
 }
 
 export interface PlanState {
+  time?: import("./time.ts").WorkspaceTime;
   hours: QuietHours;
   rules: Array<RoutineRuleInput & { id: string; last?: string | null }>;
   health: Record<string, { checked?: string; success?: string }>;
