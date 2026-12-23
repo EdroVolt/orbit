@@ -7,16 +7,12 @@ import { readExceptions } from "./exceptions.ts";
 import { firstDay, localChoices } from "../shared/time.ts";
 import { reviewTime, type WeeklyRow } from "../shared/weekly.ts";
 
-type Ledger = Record<
-  string,
-  { revision: number; completed?: boolean; postponed?: number; sent?: boolean }
->;
-function read(db: DatabaseSync): Ledger {
-  const row = db
-    .prepare("SELECT value FROM preferences WHERE name='weeklyReviews'")
-    .get();
-  return row ? JSON.parse(String(row.value)) : {};
+import { maxPostpone, type Ledger } from "./weeklyStorage.ts";
+import { readLedger, saveLedger } from "./reviewLedger.ts";
+function read(db: DatabaseSync) {
+  return readLedger(db, readSchedule(db).review.day, readTime(db).weekStart);
 }
+
 function write(db: DatabaseSync, state: Ledger, now: number) {
   for (const [key, value] of Object.entries(state)) {
     if (
@@ -25,17 +21,18 @@ function write(db: DatabaseSync, state: Ledger, now: number) {
     )
       delete state[key];
   }
-  db.prepare(
-    "INSERT OR REPLACE INTO preferences(name,value) VALUES('weeklyReviews',?)",
-  ).run(JSON.stringify(state));
+  saveLedger(db, state);
 }
 export function weeklyRows(db: DatabaseSync, now = Date.now()): WeeklyRow[] {
   const schedule = readSchedule(db);
   if (!schedule.review.enabled) return [];
+  const exceptions = readExceptions(db);
+  if (!exceptions) return [];
   const time = readTime(db),
     current = firstDay(now, time),
-    items = readExceptions(db).items;
-  const ledger = read(db);
+    items = exceptions.items;
+  const ledger = readLedger(db, schedule.review.day, time.weekStart);
+  if (!ledger) return [];
   const weeks = new Set([
     current.toString(),
     current.subtract({ days: 7 }).toString(),
@@ -93,6 +90,9 @@ export function registerWeekly(api: Router, db: DatabaseSync) {
     const { week, revision, zone, expectedDue, postpone, offset } = parsed.data;
     db.exec("BEGIN IMMEDIATE");
     try {
+      const state = read(db);
+      if (!state || !readExceptions(db))
+        return res.status(503).send("Weekly reviews need recovery.");
       const now = Date.now(),
         row = weeklyRows(db, now).find((r) => r.week === week);
       if (
@@ -103,8 +103,10 @@ export function registerWeekly(api: Router, db: DatabaseSync) {
         row.due !== expectedDue
       )
         return res.status(409).send("Review changed. Reload and try again.");
-      const state = read(db);
+
       if (postpone) {
+        if (row.due === null)
+          return res.status(400).send("Skipped reviews cannot be postponed.");
         if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(postpone))
           return res.status(400).send("Enter workspace time.");
         const choices = localChoices(postpone, zone);
@@ -112,6 +114,7 @@ export function registerWeekly(api: Router, db: DatabaseSync) {
         if (
           choices.gap ||
           !target ||
+          target.epochMilliseconds > maxPostpone ||
           target.epochMilliseconds <= Math.max(now, row.due ?? 0)
         )
           return res.status(400).send("Choose a later, valid workspace time.");
@@ -154,35 +157,37 @@ export function claimWeekly(db: DatabaseSync, now: number) {
     );
     if (!rows.length) return;
     const ledger = read(db);
+    if (!ledger) return;
+    const claim = crypto.randomUUID();
     for (const row of rows)
       ledger[row.week] = {
         ...ledger[row.week],
-        revision: row.revision + 1,
+        revision: row.revision,
+        claim,
         sent: true,
       };
     write(db, ledger, now);
     db.exec("COMMIT");
-    return rows;
+    return rows.map((row) => ({ ...row, claim }));
   } finally {
     if (db.isTransaction) db.exec("ROLLBACK");
   }
 }
 export function releaseWeekly(
   db: DatabaseSync,
-  rows: WeeklyRow[],
+  rows: (WeeklyRow & { claim: string })[],
   now: number,
 ) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const ledger = read(db);
-    for (const row of rows) {
-      const entry = ledger[row.week];
-      if (entry?.sent && entry.revision === row.revision + 1)
-        ledger[row.week] = {
-          ...entry,
-          revision: entry.revision + 1,
-          sent: false,
-        };
+    if (!ledger) return;
+    const claims = new Set(rows.map((row) => row.claim));
+    for (const entry of Object.values(ledger)) {
+      if (entry.sent && entry.claim && claims.has(entry.claim)) {
+        entry.sent = false;
+        delete entry.claim;
+      }
     }
     write(db, ledger, now);
     db.exec("COMMIT");

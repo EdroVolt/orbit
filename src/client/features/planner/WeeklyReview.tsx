@@ -32,7 +32,14 @@ export function ReviewNotice() {
 export function WeeklyReview() {
   const { plan } = useWorkspace();
   if (!plan?.schedule?.review.enabled) return null;
-  return plan.weekly?.map((row) => <ReviewItem key={row.week} row={row} />);
+  if (!plan.weekly?.length)
+    return (
+      <p role="alert">
+        Weekly reviews are paused. Check schedule exceptions and review history
+        before recovering from a verified snapshot.
+      </p>
+    );
+  return plan.weekly.map((row) => <ReviewItem key={row.week} row={row} />);
 }
 function ReviewItem({ row }: { row: WeeklyRow }) {
   const { features, nowTick, pushEnabled } = useWorkspace();
@@ -127,7 +134,7 @@ function ReviewItem({ row }: { row: WeeklyRow }) {
                     value={value}
                     onChange={(e) => {
                       fail("");
-                      set(e.target.value);
+                      set(e.target.value.slice(0, 16));
                     }}
                   />
                 </Label>

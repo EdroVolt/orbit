@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { Temporal } from "@js-temporal/polyfill";
+import { registerTime } from "../src/server/workspaceTime.ts";
 import { defaults } from "../src/shared/time.ts";
 import { regular } from "../src/shared/schedule.ts";
 import { reviewTime } from "../src/shared/weekly.ts";
 import {
+  registerWeekly,
   claimWeekly,
   releaseWeekly,
   weeklyRows,
@@ -16,6 +18,7 @@ const start = Temporal.PlainDate.from("2027-01-03");
 const schedule = { ...regular, review: { ...regular.review, time: "15:00" } };
 const enabled = { ...schedule, review: { ...schedule.review, enabled: true } };
 const holiday = {
+  id: crypto.randomUUID(),
   kind: "holiday",
   name: "Closure",
   start: "2027-01-07",
@@ -86,7 +89,15 @@ function fixture(t) {
   put("weeklyEnabledAt", due - 86400000);
   put("travelMode", {
     revision: 1,
-    trip: { zone: "America/New_York", endsAt: null, presets: true },
+    trip: {
+      zone: "America/New_York",
+      home: defaults.zone,
+      returnDate: null,
+      quiet: false,
+      routineIds: [],
+      endsAt: null,
+      presets: true,
+    },
   });
   return { db, put };
 }
@@ -205,4 +216,119 @@ test("previous workday can fall before a Sunday week start without changing the 
   assert.equal(upcoming.end, "2027-01-16");
   assert.equal(claimWeekly(db, due)[0].week, upcoming.week);
   assert.equal(claimWeekly(db, due), undefined);
+});
+
+test("unavailable exceptions prevent weekly claims without consuming the reminder", (t) => {
+  const { db, put } = fixture(t);
+  put("scheduleExceptions", { revision: 1, items: [{}] });
+  assert.deepEqual(weeklyRows(db, due), []);
+  assert.equal(claimWeekly(db, due), undefined);
+  put("scheduleExceptions", { revision: 1, items: [] });
+  assert.equal(claimWeekly(db, due)?.length, 1);
+});
+
+test("weekly claims leave edits current and stale rejections cannot release a retry", (t) => {
+  const { db } = fixture(t);
+  const initial = weeklyRows(db, due)[0];
+  const first = claimWeekly(db, due);
+  assert.equal(weeklyRows(db, due)[0].revision, initial.revision);
+  releaseWeekly(db, first, due);
+  assert.equal(weeklyRows(db, due)[0].revision, initial.revision);
+  const second = claimWeekly(db, due);
+  assert.notEqual(second[0].claim, first[0].claim);
+  releaseWeekly(db, first, due);
+  assert.equal(claimWeekly(db, due), undefined);
+});
+test("invalid weekly records never generate or release claims", (t) => {
+  const { db, put } = fixture(t);
+  const rows = claimWeekly(db, due);
+  for (const value of [
+    { bad: { revision: 1 } },
+    { "2027-01-03": { revision: -1 } },
+    { "2027-01-03": { revision: 1, sent: "yes" } },
+  ]) {
+    put("weeklyReviews", value);
+    assert.deepEqual(weeklyRows(db, due), []);
+    assert.equal(claimWeekly(db, due), undefined);
+    releaseWeekly(db, rows, due);
+    assert.equal(
+      db
+        .prepare("SELECT value FROM preferences WHERE name='weeklyReviews'")
+        .get().value,
+      JSON.stringify(value),
+    );
+  }
+});
+
+function actions(db, t) {
+  t.mock.timers.enable({ apis: ["Date"], now: due });
+  const handlers = new Map();
+  const api = { post: (key, fn) => handlers.set(key, fn) };
+  registerTime(api, db);
+  registerWeekly(api, db);
+  return (path, body) => {
+    let code = 200;
+    handlers.get(path)(
+      { body },
+      {
+        status(c) {
+          code = c;
+          return { send() {} };
+        },
+        json() {},
+      },
+    );
+    return code;
+  };
+}
+test("a week-start edit preserves a Thursday claim and completion", (t) => {
+  const { db } = fixture(t);
+  const post = actions(db, t);
+  const first = claimWeekly(db, due);
+  assert.equal(first[0].week, "2027-01-03");
+  assert.equal(post("/workspace-time", { ...defaults, weekStart: 1 }), 200);
+  assert.equal(claimWeekly(db, due), undefined);
+  const [row] = weeklyRows(db, due);
+  assert.equal(row.week, "2027-01-04");
+  assert.equal(row.sent, true);
+  assert.equal(
+    post("/weekly-review", {
+      week: row.week,
+      zone: row.zone,
+      expectedDue: due,
+      revision: row.revision,
+      postpone: null,
+    }),
+    200,
+  );
+  releaseWeekly(db, first, due);
+  assert.equal(post("/workspace-time", { ...defaults, revision: 1 }), 200);
+  assert.equal(weeklyRows(db, due)[0].completed, true);
+  assert.equal(claimWeekly(db, due), undefined);
+});
+test("postponements reject instants outside storage bounds and skipped weeks", (t) => {
+  const { db, put } = fixture(t);
+  const post = actions(db, t);
+  put("workspaceTime", { ...defaults, zone: "America/New_York" });
+  function postpone(value) {
+    const [row] = weeklyRows(db, due);
+    return post("/weekly-review", {
+      week: row.week,
+      zone: row.zone,
+      revision: row.revision,
+      expectedDue: row.due,
+      postpone: value,
+      offset: "-05:00",
+    });
+  }
+  assert.equal(postpone("9999-12-31T23:59"), 400);
+  put("scheduleExceptions", { revision: 1, items: [vacation] });
+  assert.equal(weeklyRows(db, due)[0].due, null);
+  assert.equal(postpone("2027-01-08T14:30"), 400);
+  assert.equal(
+    db
+      .prepare("SELECT value FROM preferences WHERE name='weeklyReviews'")
+      .get(),
+    undefined,
+  );
 });

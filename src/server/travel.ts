@@ -23,14 +23,42 @@ const update = z.strictObject({
     })
     .nullable(),
 });
-function stored(db: DatabaseSync): TravelState {
+const tripSchema = update.shape.trip.unwrap();
+const storedSchema = z.strictObject({
+  revision: update.shape.revision,
+  trip: tripSchema
+    .extend({
+      home: tripSchema.shape.zone,
+      endsAt: z.number().int().nullable(),
+    })
+    .refine(
+      (t) =>
+        t.zone !== t.home &&
+        new Set(t.routineIds).size === t.routineIds.length &&
+        (t.endsAt === null) === (t.returnDate === null),
+    )
+    .nullable(),
+});
+function stored(db: DatabaseSync) {
   const row = db
     .prepare("SELECT value FROM preferences WHERE name='travelMode'")
     .get();
-  return row ? JSON.parse(String(row.value)) : noTravel;
+  if (!row) return { state: noTravel, raw: null };
+  const raw = String(row.value);
+  try {
+    const result = storedSchema.safeParse(JSON.parse(raw));
+    return result.success ? { state: result.data, raw } : undefined;
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
 }
-export function readTravel(db: DatabaseSync, now = Date.now()): TravelState {
-  const state = stored(db);
+export function readTravel(
+  db: DatabaseSync,
+  now = Date.now(),
+): TravelState | undefined {
+  const state = stored(db)?.state;
+  if (!state) return undefined;
   // Expiry invalidates open editors immediately, even between server scans.
   return state.trip && !activeTrip(state, now)
     ? { revision: state.revision + 1, trip: null }
@@ -42,14 +70,13 @@ function write(db: DatabaseSync, state: TravelState) {
   ).run(JSON.stringify(state));
 }
 export function expireTravel(db: DatabaseSync, now: number) {
-  const state = stored(db);
+  const record = stored(db);
+  if (!record) return;
+  const { state, raw } = record;
   if (state.trip && !activeTrip(state, now)) {
     db.prepare(
       "UPDATE preferences SET value=? WHERE name='travelMode' AND value=?",
-    ).run(
-      JSON.stringify({ revision: state.revision + 1, trip: null }),
-      JSON.stringify(state),
-    );
+    ).run(JSON.stringify({ revision: state.revision + 1, trip: null }), raw);
   }
 }
 export function registerTravel(
@@ -67,6 +94,8 @@ export function registerTravel(
     db.exec("BEGIN IMMEDIATE");
     try {
       const current = readTravel(db);
+      if (!current)
+        return res.status(503).send("Travel settings need recovery.");
       if (current.revision !== revision || workspaceZone() !== home)
         return res
           .status(409)

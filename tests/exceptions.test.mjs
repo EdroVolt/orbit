@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Temporal } from "@js-temporal/polyfill";
 import {
+  orderedExceptions,
   resolveDay,
   exceptionIssue,
   workSuggestion,
@@ -78,4 +79,23 @@ test("Thursday work suggestions skip closures, honor Saturday overrides and stay
   assert.equal(suggest([extra], true), "2027-01-03T09:00");
   assert.equal(suggest([{ ...holiday, end }], true), null);
   assert.equal(suggest([{ ...holiday, end: "2030-01-01" }]), null);
+});
+
+test("preview and saved closures select the earliest matching source", () => {
+  const earlier = {
+    ...holiday,
+    id: "early",
+    start: "2027-01-02",
+    name: "Earlier",
+  };
+  const items = [holiday, earlier];
+  assert.equal(
+    resolveDay(
+      Temporal.PlainDate.from(start),
+      regular,
+      orderedExceptions(items),
+    ).source,
+    "Earlier",
+  );
+  assert.equal(items[0], holiday);
 });

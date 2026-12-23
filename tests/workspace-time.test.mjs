@@ -164,6 +164,17 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
     String(scanTime - 3600000),
   );
   assert.equal(claimWeekly(db, scanTime)?.length, 1);
+  const history = JSON.stringify({
+    previous: {
+      ...exceptions.items[0],
+      kind: "override",
+      day: savedSchedule.templates[0].days[0],
+    },
+    replacedAt: "2027-01-04T00:00:00Z",
+  });
+  db.prepare(
+    "INSERT INTO preferences VALUES('scheduleExceptionHistory.1',?)",
+  ).run(history);
   const file = join(dir, "snapshot.db");
   await backup(db, file);
   const dest = join(dir, "restored");
@@ -180,6 +191,14 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
     });
     assert.equal(weeklyRows(recovered, scanTime)[0].sent, true);
     assert.deepEqual(readExceptions(recovered), exceptions);
+    assert.equal(
+      recovered
+        .prepare(
+          "SELECT value FROM preferences WHERE name='scheduleExceptionHistory.1'",
+        )
+        .get().value,
+      history,
+    );
     assert.equal(privacyReady(recovered), false);
     for (const table of ["items", "routines", "reminders", "item_privacy"])
       assert.deepEqual(
