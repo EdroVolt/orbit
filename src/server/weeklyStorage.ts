@@ -1,10 +1,11 @@
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
+export const maxPostpone = 253402300799999;
 const entry = z
   .strictObject({
     revision: z.number().int().nonnegative(),
     completed: z.boolean().optional(),
-    postponed: z.number().int().positive().max(253402300799999).optional(),
+    postponed: z.number().int().positive().max(maxPostpone).optional(),
     sent: z.boolean().optional(),
     claim: z.uuid().optional(),
   })

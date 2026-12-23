@@ -57,3 +57,5 @@ GET /api/plan includes weekly rows when enabled. POST /api/weekly-review takes w
 Before rollback, turn off weekly reminders and restore the previous client, service worker and server together. Older builds ignore the separate preferences. Test backups in isolation. Restoring a snapshot from before a push was reserved could make that reminder eligible again. Check the restored week before enabling delivery.
 
 Weekly push reservations use private claim IDs. Only user actions change the review revision. Invalid review records or schedule exceptions pause weekly reminders and block review edits with HTTP 503. Verify recovery in isolation before resuming.
+
+Changing the week start moves review state with the original scheduled weekday. Pending delivery claims, completed reviews and explicit postponements remain attached even if the reminder moved across a boundary. Skipped reminders cannot be postponed.

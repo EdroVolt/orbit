@@ -7,7 +7,12 @@ import { readExceptions } from "./exceptions.ts";
 import { firstDay, localChoices } from "../shared/time.ts";
 import { reviewTime, type WeeklyRow } from "../shared/weekly.ts";
 
-import { storedReviews as read, type Ledger } from "./weeklyStorage.ts";
+import { maxPostpone, type Ledger } from "./weeklyStorage.ts";
+import { readLedger, saveLedger } from "./reviewLedger.ts";
+function read(db: DatabaseSync) {
+  return readLedger(db, readSchedule(db).review.day, readTime(db).weekStart);
+}
+
 function write(db: DatabaseSync, state: Ledger, now: number) {
   for (const [key, value] of Object.entries(state)) {
     if (
@@ -16,9 +21,7 @@ function write(db: DatabaseSync, state: Ledger, now: number) {
     )
       delete state[key];
   }
-  db.prepare(
-    "INSERT OR REPLACE INTO preferences(name,value) VALUES('weeklyReviews',?)",
-  ).run(JSON.stringify(state));
+  saveLedger(db, state);
 }
 export function weeklyRows(db: DatabaseSync, now = Date.now()): WeeklyRow[] {
   const schedule = readSchedule(db);
@@ -28,7 +31,7 @@ export function weeklyRows(db: DatabaseSync, now = Date.now()): WeeklyRow[] {
   const time = readTime(db),
     current = firstDay(now, time),
     items = exceptions.items;
-  const ledger = read(db);
+  const ledger = readLedger(db, schedule.review.day, time.weekStart);
   if (!ledger) return [];
   const weeks = new Set([
     current.toString(),
@@ -102,6 +105,8 @@ export function registerWeekly(api: Router, db: DatabaseSync) {
         return res.status(409).send("Review changed. Reload and try again.");
 
       if (postpone) {
+        if (row.due === null)
+          return res.status(400).send("Skipped reviews cannot be postponed.");
         if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(postpone))
           return res.status(400).send("Enter workspace time.");
         const choices = localChoices(postpone, zone);
@@ -109,6 +114,7 @@ export function registerWeekly(api: Router, db: DatabaseSync) {
         if (
           choices.gap ||
           !target ||
+          target.epochMilliseconds > maxPostpone ||
           target.epochMilliseconds <= Math.max(now, row.due ?? 0)
         )
           return res.status(400).send("Choose a later, valid workspace time.");
@@ -176,9 +182,9 @@ export function releaseWeekly(
   try {
     const ledger = read(db);
     if (!ledger) return;
-    for (const row of rows) {
-      const entry = ledger[row.week];
-      if (entry?.sent && entry.claim && entry.claim === row.claim) {
+    const claims = new Set(rows.map((row) => row.claim));
+    for (const entry of Object.values(ledger)) {
+      if (entry.sent && entry.claim && claims.has(entry.claim)) {
         entry.sent = false;
         delete entry.claim;
       }

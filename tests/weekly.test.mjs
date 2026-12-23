@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { Temporal } from "@js-temporal/polyfill";
+import { registerTime } from "../src/server/workspaceTime.ts";
 import { defaults } from "../src/shared/time.ts";
 import { regular } from "../src/shared/schedule.ts";
 import { reviewTime } from "../src/shared/weekly.ts";
 import {
+  registerWeekly,
   claimWeekly,
   releaseWeekly,
   weeklyRows,
@@ -256,4 +258,77 @@ test("invalid weekly records never generate or release claims", (t) => {
       JSON.stringify(value),
     );
   }
+});
+
+function actions(db, t) {
+  t.mock.timers.enable({ apis: ["Date"], now: due });
+  const handlers = new Map();
+  const api = { post: (key, fn) => handlers.set(key, fn) };
+  registerTime(api, db);
+  registerWeekly(api, db);
+  return (path, body) => {
+    let code = 200;
+    handlers.get(path)(
+      { body },
+      {
+        status(c) {
+          code = c;
+          return { send() {} };
+        },
+        json() {},
+      },
+    );
+    return code;
+  };
+}
+test("a week-start edit preserves a Thursday claim and completion", (t) => {
+  const { db } = fixture(t);
+  const post = actions(db, t);
+  const first = claimWeekly(db, due);
+  assert.equal(first[0].week, "2027-01-03");
+  assert.equal(post("/workspace-time", { ...defaults, weekStart: 1 }), 200);
+  assert.equal(claimWeekly(db, due), undefined);
+  const [row] = weeklyRows(db, due);
+  assert.equal(row.week, "2027-01-04");
+  assert.equal(row.sent, true);
+  assert.equal(
+    post("/weekly-review", {
+      week: row.week,
+      zone: row.zone,
+      expectedDue: due,
+      revision: row.revision,
+      postpone: null,
+    }),
+    200,
+  );
+  releaseWeekly(db, first, due);
+  assert.equal(post("/workspace-time", { ...defaults, revision: 1 }), 200);
+  assert.equal(weeklyRows(db, due)[0].completed, true);
+  assert.equal(claimWeekly(db, due), undefined);
+});
+test("postponements reject instants outside storage bounds and skipped weeks", (t) => {
+  const { db, put } = fixture(t);
+  const post = actions(db, t);
+  put("workspaceTime", { ...defaults, zone: "America/New_York" });
+  function postpone(value) {
+    const [row] = weeklyRows(db, due);
+    return post("/weekly-review", {
+      week: row.week,
+      zone: row.zone,
+      revision: row.revision,
+      expectedDue: row.due,
+      postpone: value,
+      offset: "-05:00",
+    });
+  }
+  assert.equal(postpone("9999-12-31T23:59"), 400);
+  put("scheduleExceptions", { revision: 1, items: [vacation] });
+  assert.equal(weeklyRows(db, due)[0].due, null);
+  assert.equal(postpone("2027-01-08T14:30"), 400);
+  assert.equal(
+    db
+      .prepare("SELECT value FROM preferences WHERE name='weeklyReviews'")
+      .get(),
+    undefined,
+  );
 });
