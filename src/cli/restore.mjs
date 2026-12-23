@@ -54,17 +54,31 @@ export function restore(file, target, options = {}) {
       stageDir = fs.mkdtempSync(resolve(targetDir, ".orbit-restore-"));
       const stagePath = resolve(stageDir, "orbit.db");
       source.prepare("VACUUM INTO ?").run(stagePath);
-      if (options.clearReminders) {
+      {
         const staged = new DatabaseSync(stagePath);
         try {
-          for (const table of ["devices", "reminders", "vapid"]) {
-            const exists = staged
+          // Never publish a restored copy with assistant access already enabled.
+          if (
+            staged
               .prepare(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='privacy_state'",
               )
-              .get(table);
-            if (exists) staged.exec("DELETE FROM " + table);
-          }
+              .get()
+          ) {
+            staged.exec("UPDATE privacy_state SET ready=0");
+          } else
+            staged.exec(
+              "CREATE TABLE IF NOT EXISTS restore_hold(id INTEGER PRIMARY KEY)",
+            );
+          if (options.clearReminders)
+            for (const table of ["devices", "reminders", "vapid"]) {
+              const exists = staged
+                .prepare(
+                  "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                )
+                .get(table);
+              if (exists) staged.exec("DELETE FROM " + table);
+            }
         } finally {
           staged.close();
         }

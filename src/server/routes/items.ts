@@ -1,3 +1,4 @@
+import { registerPrivacyReview } from "./privacyReview.ts";
 import { createLinkedTask, ownerLinks, unlink } from "../inboxLinks.ts";
 import type { Request, Response, Router } from "express";
 import { decideAccess } from "../privacyChanges.ts";
@@ -18,6 +19,7 @@ const workCreate = z.strictObject(mcpRecordInputShape);
 
 export function registerItemRoutes(api: Router, store: ItemStore): void {
   const { db, get, save } = store;
+  registerPrivacyReview(api, store);
 
   api.get(
     "/items",

@@ -1,3 +1,4 @@
+import { PrivacyReview } from "./PrivacyReview.tsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { orbitKeys } from "../../api/queries.ts";
 import { useState, useEffect } from "react";
@@ -122,6 +123,7 @@ export function AssistantPrivacy() {
         Linked work follows its project unless you make it private. Inbox
         messages stay private.
       </p>
+      <PrivacyReview />
       <p>
         Preview what Orbit’s assistant tools can read and edit. This check runs
         locally and sends nothing to assistants.

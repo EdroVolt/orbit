@@ -1,5 +1,5 @@
 // SQLite schema migrations for Orbit.
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export function migrate(db) {
   db.exec(
@@ -73,6 +73,22 @@ export function migrate(db) {
         CREATE INDEX inbox_links_message ON inbox_links(message);
         PRAGMA user_version=5;
       `);
+    }
+    if (current < 6) {
+      db.exec(`
+        ALTER TABLE item_privacy ADD COLUMN decision TEXT
+          CHECK(decision IN ('private','inherit','unrelated'));
+        PRAGMA user_version=6;
+      `);
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='restore_hold'",
+          )
+          .get()
+      ) {
+        db.exec("UPDATE privacy_state SET ready=0; DROP TABLE restore_hold;");
+      }
     }
     db.exec("COMMIT");
   } catch (error) {

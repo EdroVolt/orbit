@@ -1,3 +1,7 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { fileURLToPath } from "node:url";
+import { restore } from "../src/cli/restore.mjs";
 import { registerInboxRoutes } from "../src/server/routes/inbox.ts";
 import {
   linkedDraft,
@@ -36,20 +40,23 @@ async function serve(t, store) {
   const app = express();
   app.use(express.json());
   store.db.exec("CREATE TABLE activity(project TEXT)");
-  registerItemRoutes(app, store);
-  registerInboxRoutes(app, store);
+  const api = express.Router();
+  registerItemRoutes(api, store);
+  app.use("/api", api);
+  registerInboxRoutes(api, store);
   app.use((err, _req, res, next) =>
     res.headersSent ? next(err) : res.sendStatus(500),
   );
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
-  return (path, method = "GET", body) =>
-    fetch("http://127.0.0.1:" + server.address().port + "/" + path, {
+  const call = (path, method = "GET", body) =>
+    fetch("http://127.0.0.1:" + server.address().port + "/api/" + path, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+  return Object.assign(call, { port: String(server.address().port) });
 }
 const draft = { kind: "task", title: "example", source: "Assistant" };
 test("migration blocks reads and writes, rejects stale previews and rolls back interrupted classification", async (t) => {
@@ -89,8 +96,8 @@ test("migration blocks reads and writes, rejects stale previews and rolls back i
   assert.throws(() => applyPrivacy(db, initial.revision), /Refresh/);
   const snapshot = () => db.prepare("SELECT * FROM items ORDER BY id").all();
   const before = snapshot();
-  const { revision } = previewPrivacy(db);
   restrict(db, "c");
+  const { revision } = previewPrivacy(db);
   db.exec(
     "CREATE TRIGGER interrupt BEFORE INSERT ON item_privacy WHEN NEW.id='b' BEGIN SELECT RAISE(ABORT,'stop'); END",
   );
@@ -109,7 +116,8 @@ test("migration blocks reads and writes, rejects stale previews and rolls back i
     "UPDATE item_privacy SET reviewed=1,evidence='moderate' WHERE id='b';UPDATE privacy_state SET ready=0",
   );
   migrate(db);
-  applyPrivacy(db, revision);
+  assert.throws(() => applyPrivacy(db, revision), /Refresh privacy preview/);
+  applyPrivacy(db, previewPrivacy(db).revision);
   assert.equal(
     db.prepare("SELECT reviewed FROM item_privacy WHERE id='b'").get().reviewed,
     1,
@@ -559,6 +567,291 @@ test("schema 4 upgrade and backup recovery preserve privacy without inventing in
   } finally {
     restored.close();
   }
+});
+
+test("owner review gates migration, rejects stale sharing and never releases multiple or independently private tasks", async (t) => {
+  const { store, db, seed } = fixture(t);
+  const strong = {
+    source: "Gmail",
+    url: "https://mail.google.com/mail/#all/42",
+    notes: "private marker",
+  };
+  seed("team", { kind: "project" });
+  seed("closed", { kind: "project" });
+  seed("completed", { ...strong, project: "team", done: true, archived: true });
+  seed("unrelated", strong);
+  seed("individual", strong);
+  seed("child", { ...strong, project: "closed" });
+  seed("possible", { source: "Gmail" });
+  seed("ordinary", { notes: "only@example.test" });
+  migrate(db);
+  restrict(db, "individual");
+  restrict(db, "closed");
+  const call = await serve(t, store);
+  const review = async () => (await call("privacy/review")).json();
+  const post = (action, body) => call("privacy/review/" + action, "POST", body);
+  const work = async () =>
+    (await (await call("work")).json()).map((i) => i.id).sort();
+  const initial = await review();
+  assert.equal(initial.ready, false);
+  assert.equal(initial.entries.length, 5);
+  assert.equal(
+    initial.entries.filter((e) => e.evidence === "strong").length,
+    4,
+  );
+  assert.equal(
+    (await post("apply", { revision: initial.revision })).status,
+    400,
+  );
+  seed("team", { kind: "project", title: "Updated" });
+  assert.equal(
+    (await post("apply", { revision: initial.revision, backupVerified: true }))
+      .status,
+    409,
+  );
+  assert.equal((await call("work")).status, 503);
+  const approval = {
+    revision: (await review()).revision,
+    backupVerified: true,
+  };
+  const items = () => db.prepare("SELECT * FROM items ORDER BY id").all();
+  const before = items();
+  assert.equal((await post("apply", approval)).status, 200);
+  assert.deepEqual(items(), before);
+  assert.deepEqual(await work(), ["ordinary", "possible", "team"]);
+  const target = async (id) => ({
+    id,
+    revision: (await review()).entries.find((i) => i.id === id).revision,
+  });
+  const unrelated = {
+    target: await target("unrelated"),
+    decision: "unrelated",
+  };
+  assert.equal((await post("decide", unrelated)).status, 400);
+  const preview = await (await post("preview", unrelated)).json();
+  assert.equal(preview.visible, true);
+  assert.equal(preview.task.url, undefined);
+  assert.equal(preview.task.notes, "private marker");
+  assert.equal(
+    (await call("work/unrelated", "PATCH", { done: true })).status,
+    404,
+  );
+  assert.equal(
+    (await call("items/unrelated", "PATCH", { notes: "Redacted" })).status,
+    200,
+  );
+  assert.equal(
+    (await post("decide", { ...unrelated, confirmation: preview.confirmation }))
+      .status,
+    409,
+  );
+  for (const [id, decision, visible] of [
+    ["unrelated", "unrelated", true],
+    ["child", "inherit", false],
+    ["individual", "unrelated", false],
+  ]) {
+    const body = { target: await target(id), decision };
+    const result = await (await post("preview", body)).json();
+    assert.equal(result.visible, visible);
+    assert.equal(
+      (await post("decide", { ...body, confirmation: result.confirmation }))
+        .status,
+      200,
+    );
+    assert.equal((await work()).includes(id), visible);
+    assert.equal(
+      (await post("decide", { ...body, confirmation: result.confirmation }))
+        .status,
+      409,
+    );
+  }
+  const targets = [await target("possible"), await target("completed")];
+  assert.equal(
+    (await post("decide", { decision: "inherit", targets })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await post("decide", {
+        decision: "private",
+        targets: [targets[0], { ...targets[1], revision: "stale" }],
+      })
+    ).status,
+    409,
+  );
+  assert.ok((await work()).includes("possible"));
+  assert.equal(
+    (await post("decide", { decision: "private", targets })).status,
+    200,
+  );
+  assert.deepEqual(await work(), ["ordinary", "team", "unrelated"]);
+  assert.equal((await post("apply", approval)).status, 200);
+  assert.ok((await review()).entries.every((row) => row.reviewed));
+  assert.equal(
+    (await call("work/possible", "PATCH", { reviewed: true })).status,
+    404,
+  );
+  assert.equal(
+    (await call("work/ordinary", "PATCH", { decision: "inherit" })).status,
+    400,
+  );
+  assert.equal(
+    (await call("work/ordinary", "PATCH", { done: true })).status,
+    200,
+  );
+});
+
+test("restore holds access across restart and preserves owner decisions, links and backup", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "phase-one-"));
+  const path = join(dir, "original.db");
+  const source = new DatabaseSync(path);
+  migrate(source);
+  const store = createItemStore(source);
+  store.save({ kind: "task", id: "task", title: "Protected" });
+  store.save({ kind: "message", id: "mail", title: "Inbox" });
+  store.save({ kind: "task", id: "pending", title: "Pending" });
+  source.exec(
+    "INSERT INTO item_privacy(id,restricted,evidence,reviewed,decision) VALUES('task',1,'strong',1,'private'),('pending',0,'strong',0,NULL); INSERT INTO inbox_links VALUES('key','stamp','task','mail')",
+  );
+  source.close();
+  const destination = join(dir, "restore");
+  restore(path, destination);
+  const original = new DatabaseSync(path, { readOnly: true });
+  try {
+    assert.equal(privacyReady(original), true);
+  } finally {
+    original.close();
+  }
+  const db = new DatabaseSync(join(destination, "orbit.db"));
+  migrate(db);
+  assert.equal(privacyReady(db), false);
+  applyPrivacy(db, previewPrivacy(db).revision);
+  db.close();
+  const reopened = new DatabaseSync(join(destination, "orbit.db"));
+  t.after(() => reopened.close());
+  migrate(reopened);
+  const call = await serve(t, createItemStore(reopened));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  assert.deepEqual(await (await call("work")).json(), []);
+  const review = await (await call("privacy/review")).json();
+  assert.equal(review.entries.find((i) => i.id === "task").decision, "private");
+  assert.equal(review.entries.find((i) => i.id === "pending").reviewed, false);
+  assert.equal(
+    (await (await call("items")).json()).find((i) => i.id === "task")
+      .originalMessage,
+    "mail",
+  );
+});
+test("real MCP bridge sees only eligible task counts and search results throughout review", async (t) => {
+  const { db, store, seed } = fixture(t);
+  seed("public", { title: "Report deadline", project: "team" });
+  seed("team", { kind: "project" });
+  seed("private", { kind: "project", title: "Private marker" });
+  seed("held", {
+    title: "Report",
+    notes: "Private marker",
+    project: "team",
+    source: "Gmail",
+    url: "https://mail.google.com/mail/#all/1",
+    due: "2020-01-01T00:00:00Z",
+  });
+  seed("inbox", { kind: "message", title: "Private marker" });
+  migrate(db);
+  restrict(db, "private");
+  const call = await serve(t, store);
+  assert.ok(Number(call.port) > 0);
+  const client = new Client({ name: "synthetic-privacy-review", version: "1" });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [fileURLToPath(new URL("../src/mcp/mcp.ts", import.meta.url))],
+      env: {
+        ORBIT_MCP_PORT: call.port,
+        SystemRoot: process.env.SystemRoot || "",
+      },
+    }),
+  );
+  t.after(() => client.close());
+  const tool = (name, args) => client.callTool({ name, arguments: args });
+  const read = async (name, args) => {
+    const result = await tool(name, args);
+    assert.notEqual(result.isError, true);
+    assert.doesNotMatch(
+      result.content[0].text,
+      /Private marker|originalMessage|messageRevision|linkedTasks/,
+    );
+    return JSON.parse(result.content[0].text);
+  };
+  assert.equal((await tool("orbit_list", {})).isError, true);
+  assert.equal((await tool("orbit_record", draft)).isError, true);
+  const state = await (await call("privacy/review")).json();
+  assert.equal(
+    (
+      await call("privacy/review/apply", "POST", {
+        backupVerified: true,
+        revision: state.revision,
+      })
+    ).status,
+    200,
+  );
+  assert.deepEqual(
+    (await read("orbit_list", { kind: "task", limit: 1 })).map((x) => x.id),
+    ["public"],
+  );
+  assert.deepEqual(
+    (await read("orbit_search", { query: "Report", limit: 1 })).map(
+      (x) => x.id,
+    ),
+    ["public"],
+  );
+  const brief = await read("orbit_brief", { project: "team" });
+  assert.equal(brief.openCount, 1);
+  assert.equal(brief.overdueCount, 0);
+  assert.equal(
+    (await tool("orbit_update", { id: "held", title: "Blocked" })).isError,
+    true,
+  );
+  assert.equal(
+    (await tool("orbit_record", { ...draft, project: "private" })).isError,
+    true,
+  );
+  const created = await read("orbit_record", { ...draft, project: "team" });
+  for (const done of [true, false])
+    assert.equal(
+      (await read("orbit_complete", { id: created.id, done })).done,
+      done,
+    );
+  const message = (await (await call("items")).json()).find(
+    (i) => i.id === "inbox",
+  );
+  const linked = {
+    message: message.id,
+    request: crypto.randomUUID(),
+    revision: message.messageRevision,
+    task: { title: "Check report", project: "team" },
+    parent: (await (await call("items")).json()).find((i) => i.id === "team")
+      .access.revision,
+    mode: "inherit",
+  };
+  const preview = await (
+    await call("inbox/tasks/preview", "POST", linked)
+  ).json();
+  assert.equal(
+    (
+      await call("inbox/tasks", "POST", {
+        ...linked,
+        confirmation: preview.revision,
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await read("orbit_brief", { project: "team" })).openCount, 3);
+  restrict(db, "team");
+  assert.deepEqual(await read("orbit_list", {}), []);
+  assert.equal(
+    (await tool("orbit_complete", { id: created.id, done: true })).isError,
+    true,
+  );
 });
 
 test("Calendar root links retain strong protection without accepting unrelated Google hosts", (t) => {
