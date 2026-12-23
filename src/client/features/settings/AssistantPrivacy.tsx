@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { orbitKeys } from "../../api/queries.ts";
 import { useState, useEffect } from "react";
 import { ShieldCheck } from "lucide-react";
 import { useWorkspace } from "../../app/WorkspaceContext.ts";
@@ -10,6 +12,7 @@ import { Label } from "../../components/ui/label.tsx";
 
 function VisibilityPreview() {
   const { items, openDraft } = useWorkspace();
+  const client = useQueryClient();
   const [work, setWork] = useState<OrbitRecord[] | null>(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -33,12 +36,13 @@ function VisibilityPreview() {
     return () => controller.abort();
   }, [items, attempt]);
   const owner = new Map(items.map((item) => [item.id, item]));
+  const titles = new Map(work?.map((item) => [item.id, item.title]));
   const results = work?.filter((item) =>
     [
       item.title,
       item.kind,
       item.notes,
-      item.project && owner.get(item.project)?.title,
+      item.project && titles.get(item.project),
     ].some((value) =>
       value?.toLowerCase().includes(search.trim().toLowerCase()),
     ),
@@ -67,7 +71,10 @@ function VisibilityPreview() {
           variant="outline"
           type="button"
           size="sm"
-          onClick={() => refresh((n) => n + 1)}
+          onClick={() => {
+            void client.invalidateQueries({ queryKey: orbitKeys.items });
+            refresh((n) => n + 1);
+          }}
         >
           Refresh
         </Button>
@@ -88,7 +95,9 @@ function VisibilityPreview() {
                   <span>{item.title}</span>
                   <span className="text-xs capitalize text-muted-foreground">
                     {KIND_NAMES[item.kind]}{" "}
-                    {item.project && " · " + owner.get(item.project)?.title}
+                    {item.project &&
+                      titles.has(item.project) &&
+                      " · " + titles.get(item.project)}
                   </span>
                 </Button>
               </li>

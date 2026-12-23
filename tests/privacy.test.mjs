@@ -419,3 +419,34 @@ test("converted messages stay restricted after the destination project opens", a
   );
   assert.equal((await call("work/mail", "PATCH", { done: true })).status, 404);
 });
+
+test("paused and pending access cannot expand through preview or direct saves", async (t) => {
+  const { store, db, seed } = fixture(t);
+  migrate(db);
+  seed("protected");
+  restrict(db, "protected");
+  const call = await serve(t, store);
+  for (const setup of [
+    "UPDATE privacy_state SET ready=0",
+    "UPDATE privacy_state SET ready=1; UPDATE item_privacy SET evidence='strong'",
+  ]) {
+    db.exec(setup);
+    const [item] = await (await call("items")).json();
+    const privacyChange = { mode: "inherit", revision: item.access.revision };
+    assert.equal(
+      (await call("privacy/preview/protected", "POST", { privacyChange }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (await call("items/protected", "PATCH", { privacyChange })).status,
+      409,
+    );
+    assert.equal(
+      db
+        .prepare("SELECT restricted FROM item_privacy WHERE id='protected'")
+        .get().restricted,
+      1,
+    );
+  }
+});
