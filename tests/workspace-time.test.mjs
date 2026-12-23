@@ -1,3 +1,4 @@
+import { readExceptions } from "../src/server/exceptions.ts";
 import { regular } from "../src/shared/schedule.ts";
 import { readSchedule } from "../src/server/workspaceTime.ts";
 import test from "node:test";
@@ -113,6 +114,22 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
   db.prepare("INSERT INTO preferences VALUES('workspaceTime',?)").run(
     JSON.stringify(next),
   );
+  assert.deepEqual(readExceptions(db), { revision: 0, items: [] });
+  const exceptions = {
+    revision: 1,
+    items: [
+      {
+        kind: "holiday",
+        id: crypto.randomUUID(),
+        name: "Closure",
+        start: "2027-01-03",
+        end: "2027-01-03",
+      },
+    ],
+  };
+  db.prepare("INSERT INTO preferences VALUES('scheduleExceptions',?)").run(
+    JSON.stringify(exceptions),
+  );
   assert.deepEqual(readSchedule(db), regular);
   const savedSchedule = structuredClone(regular);
   savedSchedule.templates[0].days[0].periods.push({
@@ -123,6 +140,17 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
   db.prepare("INSERT INTO preferences VALUES('workingSchedule',?)").run(
     JSON.stringify(savedSchedule),
   );
+  const history = JSON.stringify({
+    previous: {
+      ...exceptions.items[0],
+      kind: "override",
+      day: savedSchedule.templates[0].days[0],
+    },
+    replacedAt: "2027-01-04T00:00:00Z",
+  });
+  db.prepare(
+    "INSERT INTO preferences VALUES('scheduleExceptionHistory.1',?)",
+  ).run(history);
   const file = join(dir, "snapshot.db");
   await backup(db, file);
   const dest = join(dir, "restored");
@@ -133,6 +161,15 @@ test("legacy preference upgrade and restore preserve timestamps, routines, deliv
   try {
     assert.deepEqual(readTime(recovered), next);
     assert.deepEqual(readSchedule(recovered), savedSchedule);
+    assert.deepEqual(readExceptions(recovered), exceptions);
+    assert.equal(
+      recovered
+        .prepare(
+          "SELECT value FROM preferences WHERE name='scheduleExceptionHistory.1'",
+        )
+        .get().value,
+      history,
+    );
     assert.equal(privacyReady(recovered), false);
     for (const table of ["items", "routines", "reminders", "item_privacy"])
       assert.deepEqual(

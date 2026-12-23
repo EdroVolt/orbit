@@ -1,3 +1,4 @@
+import { readExceptions } from "./exceptions.ts";
 import { readTime, readSchedule } from "./workspaceTime.ts";
 // Recurring tasks, quiet hours, and SQLite snapshots.
 import { z } from "zod";
@@ -97,6 +98,7 @@ export function routines(
     res.json({
       time: readTime(db),
       schedule: readSchedule(db),
+      exceptions: readExceptions(db),
       hours: hours(),
       rules: list(),
       health: read("health", {}),
