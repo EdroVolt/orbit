@@ -1,4 +1,4 @@
-import { ToggleGroup as Primitive } from "radix-ui";
+import * as Primitive from "@radix-ui/react-toggle-group";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/utils.ts";
 export function ToggleGroup({

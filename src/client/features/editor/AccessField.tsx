@@ -1,4 +1,4 @@
-import { RadioGroup } from "radix-ui";
+import * as RadioGroup from "@radix-ui/react-radio-group";
 import { Bot, LockKeyhole, ShieldAlert } from "lucide-react";
 import type {
   AccessPreview,
