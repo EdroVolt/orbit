@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "../../lib/utils.ts";
 import { Circle, CheckCircle2, CircleMinus } from "lucide-react";
-import { Checkbox as CheckboxPrimitive } from "radix-ui";
+import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 
 function Checkbox({
   className,
