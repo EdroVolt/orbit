@@ -10,24 +10,24 @@ import {
   ToggleGroupItem,
 } from "../../components/ui/toggle-group.tsx";
 import { INBOX_LANES } from "../../../shared/constants.ts";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { orbitKeys } from "../../api/queries.ts";
+import { useEffect, useState, useRef } from "react";
 import { Archive, Inbox, Undo2 } from "lucide-react";
-import { category, lane, categories } from "../../../shared/brief.ts";
-import { mailboxRows, type OrbitRecord } from "../../lib/ui.ts";
+import { category, categories } from "../../../shared/brief.ts";
+import { type OrbitRecord } from "../../lib/ui.ts";
 import type { DraftRecord } from "../../api/client.ts";
-import { formatDate } from "../../api/client.ts";
+import { apiFetch, formatDate } from "../../api/client.ts";
 
 export function Mailbox({
-  items,
   edit,
   save,
   filter: controlled,
   onFilter,
   onPurge,
 }: {
-  items: OrbitRecord[];
   edit: (item: DraftRecord) => void;
-  save: (next: OrbitRecord) => void;
+  save: (next: OrbitRecord, previous: OrbitRecord) => void;
   filter?: string;
   onFilter?: (next: string) => void;
   onPurge?: (
@@ -40,21 +40,88 @@ export function Mailbox({
   const [term, setTerm] = useState("");
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [purging, setPurging] = useState(false);
-  const filter = onFilter ? controlled || "Inbox" : localFilter;
+  const validFilters: readonly string[] = ["Inbox", ...INBOX_LANES];
+  const rawFilter = onFilter ? controlled || "Inbox" : localFilter;
+  const filter = validFilters.includes(rawFilter) ? rawFilter : "Inbox";
   const setFilter = onFilter ?? setLocalFilter;
-  const { rows, sources, source } = mailboxRows(items, selected, term);
-  if (source !== selected) setSource(source);
-  const matches = (x: OrbitRecord, k: string) =>
-    k === "Inbox" ? !x.archived : lane(x) === k;
-  const visible = rows
-    .filter((x) => matches(x, filter))
-    .sort((a, b) => Date.parse(b.created || "") - Date.parse(a.created || ""));
-
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const top = useRef<HTMLDivElement>(null);
+  const previousFilter = useRef(filter);
+  useEffect(() => {
+    if (previousFilter.current !== filter) {
+      previousFilter.current = filter;
+      setPage(1);
+    }
+  }, [filter]);
+  useEffect(() => {
+    if (search === term) return;
+    const timer = setTimeout(() => {
+      setSearch(term);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [term, search]);
+  const input = { filter, term: search, source: selected, page };
+  const result = useQuery({
+    queryKey: [...orbitKeys.items, "mail", input],
+    queryFn: ({ signal }) =>
+      apiFetch<{
+        rows: OrbitRecord[];
+        sources: string[];
+        counts: Record<string, number>;
+        page: number;
+        pages: number;
+        total: number;
+      }>("inbox/page", "POST", input, signal),
+    gcTime: 60000,
+  });
+  const data = result.data;
+  const sources = data?.sources ?? (selected ? [selected] : []);
+  const visible = term === search ? (data?.rows ?? []) : [];
+  useEffect(() => {
+    if (!data) return;
+    if (selected && !data.sources.includes(selected)) {
+      setSource("");
+      setPage(1);
+    } else if (page !== data.page) setPage(data.page);
+  }, [data, page, selected]);
+  function move(next: number) {
+    setPage(next);
+    top.current?.scrollIntoView({ block: "start" });
+    top.current?.focus({ preventScroll: true });
+  }
+  const pager =
+    data && data.pages > 1 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+        <Button
+          type="button"
+          variant="plain"
+          disabled={data.page === 1}
+          onClick={() => move(data.page - 1)}
+        >
+          Previous
+        </Button>
+        <span role="status">
+          {(data.page - 1) * 50 + 1}–{Math.min(data.page * 50, data.total)} of{" "}
+          {data.total}
+        </span>
+        <Button
+          type="button"
+          variant="plain"
+          disabled={data.page === data.pages}
+          onClick={() => move(data.page + 1)}
+        >
+          Next
+        </Button>
+      </div>
+    ) : null;
   return (
     <Card className="mail">
-      <div className="filters">
+      <div ref={top} tabIndex={-1} className="filters scroll-mt-24">
         <Input
           type="search"
+          maxLength={500}
           value={term}
           aria-label="Search inbox"
           placeholder="Search subject or sender"
@@ -62,8 +129,11 @@ export function Mailbox({
         />
         <NativeSelect
           aria-label="Filter by source"
-          value={source}
-          onChange={(e) => setSource(e.target.value)}
+          value={selected}
+          onChange={(e) => {
+            setSource(e.target.value);
+            setPage(1);
+          }}
         >
           <NativeSelectOption value="">All sources</NativeSelectOption>
           {sources.map((k) => (
@@ -81,10 +151,11 @@ export function Mailbox({
             key={k}
             onClick={() => {
               setConfirmPurge(false);
+              setPage(1);
               setFilter(k);
             }}
           >
-            {k} <b>{rows.filter((x) => matches(x, k)).length}</b>
+            {k} <b>{data?.counts[k] ?? "…"}</b>
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -151,6 +222,18 @@ export function Mailbox({
           )}
         </div>
       )}
+      {result.isError ? (
+        <p role="alert">
+          Could not load inbox.{" "}
+          <Button type="button" onClick={() => void result.refetch()}>
+            Retry
+          </Button>
+        </p>
+      ) : result.isPending || term !== search ? (
+        <p role="status">Loading messages…</p>
+      ) : (
+        pager
+      )}
       {visible.map((m) => (
         <div className="row" key={m.id}>
           <Button
@@ -169,10 +252,13 @@ export function Mailbox({
             aria-label={"Category for " + m.title}
             value={m.triage || "Automatic"}
             onChange={(e) =>
-              save({
-                ...m,
-                triage: e.target.value as OrbitRecord["triage"],
-              })
+              save(
+                {
+                  ...m,
+                  triage: e.target.value as OrbitRecord["triage"],
+                },
+                m,
+              )
             }
           >
             <NativeSelectOption value="Automatic">
@@ -187,13 +273,14 @@ export function Mailbox({
             type="button"
             title={m.archived ? "Restore" : "Archive"}
             aria-label={m.archived ? "Restore" : "Archive"}
-            onClick={() => save({ ...m, archived: !m.archived })}
+            onClick={() => save({ ...m, archived: !m.archived }, m)}
           >
             {m.archived ? <Undo2 /> : <Archive />}
           </Button>
         </div>
       ))}
-      {!visible.length && (
+      {visible.length > 0 && pager}
+      {data && term === search && !visible.length && (
         <div className="empty">
           <Inbox />
           No messages in this view.

@@ -37,7 +37,7 @@ export function AppSidebar({ page }: { page: string }) {
       name,
       name,
       <Icon />,
-      name === "Inbox" ? brief.messages.length : 0,
+      name === "Inbox" ? (brief.mailCounts?.Inbox ?? brief.messages.length) : 0,
     );
   }
 

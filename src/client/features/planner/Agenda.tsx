@@ -109,7 +109,7 @@ export function Agenda({
                 (meetingCount === 1
                   ? " upcoming meeting"
                   : " upcoming meetings")}{" "}
-            · {waiting.length} waiting ·{" "}
+            · {brief.mailCounts?.Waiting ?? waiting.length} waiting ·{" "}
             <Button
               type="button"
               variant="plain"

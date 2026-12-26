@@ -1,3 +1,4 @@
+import { mailbox, pageInput } from "../mailbox.ts";
 import { registerPrivacyReview } from "./privacyReview.ts";
 import { createLinkedTask, ownerLinks, unlink } from "../inboxLinks.ts";
 import type { Request, Response, Router } from "express";
@@ -26,12 +27,45 @@ export function registerItemRoutes(
   const { db, get, save } = store;
   registerPrivacyReview(api, store);
 
+  api.post(
+    "/inbox/lookup",
+    guarded(
+      false,
+      (req, res) => {
+        const ids = z.array(z.string().min(1)).max(6).safeParse(req.body);
+        if (!ids.success) return res.sendStatus(400);
+        const decorate = ownerLinks(db);
+        return ids.data.flatMap((id) => {
+          const record = get(id);
+          return record?.kind === "message" ? [decorate(record)] : [];
+        });
+      },
+      true,
+    ),
+  );
+  api.post(
+    "/inbox/page",
+    guarded(
+      false,
+      (req, res) => {
+        const parsed = pageInput.safeParse(req.body);
+        if (!parsed.success) return res.sendStatus(400);
+        return mailbox(db, parsed.data);
+      },
+      true,
+    ),
+  );
   api.get(
     "/items",
-    guarded(false, (_req, _res, policy) => {
+    guarded(false, (req, _res, policy) => {
       const decorate = ownerLinks(db);
-      return db
-        .prepare("SELECT data FROM items ORDER BY rowid DESC")
+      const summary = req.query.view === "summary";
+      const records = db
+        .prepare(
+          summary
+            ? "SELECT data FROM items WHERE json_extract(data,'$.kind') IS NOT 'message' ORDER BY rowid DESC"
+            : "SELECT data FROM items ORDER BY rowid DESC",
+        )
         .all()
         .map((row) => {
           const item = JSON.parse(String(row.data)) as OrbitRecord;
@@ -41,6 +75,17 @@ export function registerItemRoutes(
               : { ...item, access: policy.describe(item) },
           );
         });
+      if (!summary) return records;
+      const { rows, counts } = mailbox(db);
+      const selected = req.query.selected;
+      if (
+        typeof selected === "string" &&
+        !rows.some((x) => x.id === selected)
+      ) {
+        const item = get(selected);
+        if (item?.kind === "message") rows.push(decorate(item));
+      }
+      return { items: [...records, ...rows], counts };
     }),
   );
 
@@ -51,11 +96,18 @@ export function registerItemRoutes(
       req: Request,
       res: Response,
       policy: ReturnType<typeof accessPolicy>,
-    ) => OrbitRecord | OrbitRecord[] | AccessPreview | Response,
+    ) =>
+      | OrbitRecord
+      | OrbitRecord[]
+      | ReturnType<typeof mailbox>
+      | { items: OrbitRecord[]; counts: Record<string, number> }
+      | AccessPreview
+      | Response,
+    readOnly = false,
   ) {
     return (req: Request, res: Response) => {
       db.exec(
-        req.method === "GET" || req.method === "HEAD"
+        req.method === "GET" || req.method === "HEAD" || readOnly
           ? "BEGIN"
           : "BEGIN IMMEDIATE",
       );

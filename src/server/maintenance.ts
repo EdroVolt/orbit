@@ -24,7 +24,11 @@ export function releaseMaintenance(api: Router, value: string | undefined) {
       return next();
     if (
       req.method === "POST" &&
-      /^\/privacy\/(review\/(apply|preview|decide)|preview\/[^/]+)$/.test(path)
+      (path === "/inbox/page" ||
+        path === "/inbox/lookup" ||
+        /^\/privacy\/(review\/(apply|preview|decide)|preview\/[^/]+)$/.test(
+          path,
+        ))
     )
       return next();
     if (

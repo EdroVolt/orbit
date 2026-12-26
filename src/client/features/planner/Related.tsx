@@ -21,6 +21,7 @@ export function Related({
   edit: (item: DraftRecord) => void;
   morning?: boolean;
 }) {
+  const [extra, setExtra] = useState<OrbitRecord[]>([]);
   const [ids, set] = useState<string[] | null>(null);
   const [state, status] = useState("");
   const pending = useRef<AbortController | null>(null);
@@ -46,6 +47,20 @@ export function Related({
         controller.signal,
       );
       if (pending.current !== controller) return;
+      const missing =
+        morning && Array.isArray(next)
+          ? next.filter((id) => !items.some((item) => item.id === id))
+          : [];
+      const messages = missing.length
+        ? await api<OrbitRecord[]>(
+            "inbox/lookup",
+            "POST",
+            missing,
+            controller.signal,
+          )
+        : [];
+      if (pending.current !== controller) return;
+      setExtra(messages);
       set(Array.isArray(next) ? next : []);
       status("");
     } catch (e) {
@@ -60,7 +75,7 @@ export function Related({
     }
   }
   const matches = ids
-    ? items
+    ? [...items, ...extra.filter((m) => !items.some((x) => x.id === m.id))]
         .filter(
           (x) => ids.includes(x.id) && (!morning || (!x.archived && !x.done)),
         )

@@ -50,6 +50,7 @@ declare module "node:sqlite" {
 
 declare module "express" {
   export interface Request {
+    query: Record<string, unknown>;
     method: string;
     path: string;
     headers: Record<string, string | undefined>;

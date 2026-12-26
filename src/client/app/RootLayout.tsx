@@ -92,9 +92,10 @@ export function RootLayout() {
       >
         <Icon />
         {p}
-        {p === "Inbox" && !!brief.messages.length && (
-          <em>{brief.messages.length}</em>
-        )}
+        {p === "Inbox" &&
+          !!(brief.mailCounts?.Inbox ?? brief.messages.length) && (
+            <em>{brief.mailCounts?.Inbox ?? brief.messages.length}</em>
+          )}
       </Button>
     );
   };
