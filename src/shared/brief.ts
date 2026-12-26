@@ -10,6 +10,7 @@ import type { OrbitRecord, SessionRecord } from "./contracts.ts";
 export type { InboxLane, TriageCategory };
 
 export interface BriefingSummary {
+  mailCounts?: Record<string, number>;
   open: OrbitRecord[];
   messages: OrbitRecord[];
   recent: OrbitRecord[];

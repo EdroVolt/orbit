@@ -17,10 +17,10 @@ import { isWorkspacePage } from "./navigation.ts";
 export function useWorkspaceState() {
   const navigate = useNavigate();
   const location = useLocation();
-  const workspace = useWorkspaceData();
+
   const saveMutation = useSaveItemMutation();
   const deleteMutation = useDeleteItemMutation();
-  const patchMutation = useOptimisticPatchMutation();
+
   const syncMutation = useSyncNowMutation();
   const purgeMutation = useInboxPurgeMutation();
 
@@ -52,6 +52,16 @@ export function useWorkspaceState() {
 
   const syncInFlight = useRef(false);
   const page = activePageForPath(location.pathname);
+  const selected =
+    draft?.link?.message ??
+    draft?.originalMessage ??
+    (draft?.kind === "message" ? draft.id : "") ??
+    "";
+  const workspace = useWorkspaceData(
+    (page === "Today" || page === "Inbox") && !query && !palette,
+    selected,
+  );
+  const patchMutation = useOptimisticPatchMutation(workspace.itemsKey);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -161,6 +171,7 @@ export function useWorkspaceState() {
     new Date(nowTick),
     workspace.plan?.time?.zone,
   );
+  brief.mailCounts = workspace.counts;
   const activeKind = (Object.keys(KIND_LABELS) as ItemKind[]).find(
     (k) => KIND_LABELS[k] === page,
   );

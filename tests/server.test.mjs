@@ -512,6 +512,45 @@ test("CRUD, project links, origin protection and restart", async () => {
         triage: "Waiting",
       })
     ).json();
+    const page = (body, origin = base) =>
+      fetch(base + "/api/inbox/page", {
+        method: "POST",
+        headers: { origin, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const input = {
+      filter: "Archived",
+      term: "requested",
+      source: "",
+      page: 1,
+    };
+    assert.equal((await page(input, "https://invalid.test")).status, 403);
+    assert.equal((await page({ ...input, page: 0 })).status, 400);
+    const mail = await (await page(input)).json();
+    assert.equal(mail.rows[0].id, msg.id);
+    assert.ok(mail.rows[0].messageRevision);
+    const summary = await (await request("GET", "?view=summary")).json();
+    assert.equal(summary.counts.Archived, 1);
+    assert.ok(!summary.items.some((i) => i.id === msg.id));
+    const opened = await (
+      await request("GET", "?view=summary&selected=" + msg.id)
+    ).json();
+    assert.ok(opened.items.some((i) => i.id === msg.id && i.messageRevision));
+    const lookup = (body, origin = base) =>
+      fetch(base + "/api/inbox/lookup", {
+        method: "POST",
+        headers: { origin, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    assert.equal((await lookup([msg.id], "https://invalid.test")).status, 403);
+    assert.equal(
+      (await lookup(["1", "2", "3", "4", "5", "6", "7"])).status,
+      400,
+    );
+    const lookedUp = await (await lookup([msg.id, task.id, "missing"])).json();
+    assert.equal(lookedUp.length, 1);
+    assert.equal(lookedUp[0].id, msg.id);
+    assert.ok(lookedUp[0].messageRevision);
     assert.equal(updated.triage, "Waiting");
     assert.equal(updated.archived, true);
     const legacyConversion = await request("PATCH", "/" + msg.id, {
@@ -573,6 +612,18 @@ test("CRUD, project links, origin protection and restart", async () => {
       "accounts",
     ])
       assert.equal((await api(path)).status, 200);
+    assert.equal(
+      (
+        await api("inbox/page", "POST", {
+          filter: "Inbox",
+          term: "",
+          source: "",
+          page: 1,
+        })
+      ).status,
+      200,
+    );
+    assert.equal((await api("inbox/lookup", "POST", [msg.id])).status, 200);
     for (const path of [
       "sync",
       "capture",
@@ -631,11 +682,11 @@ test("CRUD, project links, origin protection and restart", async () => {
     assert.ok(!(await (await api("features")).json()).releaseMaintenance);
     await stop();
     await start();
-    assert.equal((await api("work")).status, 200);
-    assert.equal(
-      (await api("work")).headers.get("X-Orbit-Time-Zone"),
-      "Asia/Tokyo",
-    );
+    const workRes = await api("work");
+    assert.equal(workRes.status, 200);
+    assert.equal(workRes.headers.get("X-Orbit-Time-Zone"), "Asia/Tokyo");
+    const workItems = await workRes.json();
+    assert.ok(!workItems.some((i) => i.id === msg.id || i.kind === "message"));
     assert.equal((await capture(payload)).status, 200);
     assert.equal(
       (await (await request("GET")).json()).filter(

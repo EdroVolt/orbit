@@ -59,10 +59,18 @@ export function Digest({
             className={color}
             aria-controls={view === label ? panelId : undefined}
             aria-expanded={view === label}
-            onClick={() => choose(view === label ? "" : label)}
+            onClick={() =>
+              label === "Needs action"
+                ? review()
+                : choose(view === label ? "" : label)
+            }
           >
             <Icon />
-            <b>{rows.length}</b>
+            <b>
+              {label === "Needs action"
+                ? (brief.mailCounts?.Action ?? rows.length)
+                : rows.length}
+            </b>
             <span>{label}</span>
           </Button>
         ))}
@@ -107,13 +115,15 @@ export function Digest({
           ) : (
             <span>You’re caught up on tasks.</span>
           )}
-          {actions.length > 0 && (
+          {(brief.mailCounts?.Action ?? actions.length) > 0 && (
             <Button variant="plain" type="button" onClick={review}>
               <Inbox />
               <span>
-                Review {actions.length}{" "}
-                {actions.length === 1 ? "message" : "messages"} flagged for
-                action
+                Review {brief.mailCounts?.Action ?? actions.length}{" "}
+                {(brief.mailCounts?.Action ?? actions.length) === 1
+                  ? "message"
+                  : "messages"}{" "}
+                flagged for action
               </span>
               <ChevronRight />
             </Button>

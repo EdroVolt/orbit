@@ -111,14 +111,41 @@ const EMPTY_STATUS: Record<string, string> = {};
 const EMPTY_ACCOUNTS: AccountMap = {};
 const EMPTY_SESSIONS: SessionRecord[] = [];
 
-export function useWorkspaceData() {
+export function useWorkspaceData(compact: boolean, selected: string) {
   const queryClient = useQueryClient();
 
-  const itemsQuery = useQuery({
-    queryKey: orbitKeys.items,
-    queryFn: async () => {
+  type WorkspaceItems = {
+    items: OrbitRecord[];
+    captureIssue: string;
+    counts?: Record<string, number>;
+  };
+  const itemsKey = compact
+    ? [...orbitKeys.items, "summary", selected]
+    : orbitKeys.items;
+  const itemsQuery = useQuery<WorkspaceItems>({
+    queryKey: itemsKey,
+    placeholderData: (previous, query) =>
+      compact && query?.queryKey[2] === "summary" ? previous : undefined,
+    queryFn: async ({ signal }): Promise<WorkspaceItems> => {
       const captureIssue = await flushOfflineCaptures();
-      const items = await apiFetch<OrbitRecord[]>("items");
+      if (compact) {
+        const data = await apiFetch<{
+          items: OrbitRecord[];
+          counts: Record<string, number>;
+        }>(
+          "items?view=summary&selected=" + encodeURIComponent(selected),
+          "GET",
+          undefined,
+          signal,
+        );
+        return { ...data, captureIssue };
+      }
+      const items = await apiFetch<OrbitRecord[]>(
+        "items",
+        "GET",
+        undefined,
+        signal,
+      );
       return { items, captureIssue };
     },
   });
@@ -175,6 +202,8 @@ export function useWorkspaceData() {
 
   return {
     items: itemsQuery.data?.items ?? EMPTY_ITEMS,
+    itemsKey,
+    counts: itemsQuery.data?.counts,
     loading: itemsQuery.isPending,
     plan: planQuery.data ?? null,
     features: featuresQuery.data ?? EMPTY_FEATURES,
@@ -234,7 +263,7 @@ export function useDeleteItemMutation() {
 
 const PATCH_MUTATION_KEY = ["orbit", "patch"] as const;
 
-export function useOptimisticPatchMutation() {
+export function useOptimisticPatchMutation(itemsKey: readonly unknown[]) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: PATCH_MUTATION_KEY,
@@ -245,7 +274,7 @@ export function useOptimisticPatchMutation() {
       const current = queryClient.getQueryData<{
         items: OrbitRecord[];
         captureIssue: string;
-      }>(orbitKeys.items);
+      }>(itemsKey);
       let revertPatch: Partial<OrbitRecord> | null = null;
       if (current) {
         const { next, previous } = applyOptimisticItem(
@@ -255,20 +284,20 @@ export function useOptimisticPatchMutation() {
         );
         if (previous) {
           revertPatch = buildRevertPatch(previous, patch);
-          queryClient.setQueryData(orbitKeys.items, {
+          queryClient.setQueryData(itemsKey, {
             ...current,
             items: next,
           });
         }
       }
-      return { id, revertPatch };
+      return { id, revertPatch, itemsKey };
     },
     onError: (_err, _vars, context) => {
       if (!context?.revertPatch) return;
       queryClient.setQueryData<{
         items: OrbitRecord[];
         captureIssue: string;
-      }>(orbitKeys.items, (curr) =>
+      }>(context.itemsKey, (curr) =>
         curr
           ? {
               ...curr,
